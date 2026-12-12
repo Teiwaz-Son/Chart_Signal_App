@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://data-api.binance.vision https://api.binance.com wss://data-stream.binance.vision; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://data-api.binance.vision https://api.binance.com wss://data-stream.binance.vision https://fapi.binance.com wss://fstream.binance.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Chart Signal</title>
@@ -114,7 +114,7 @@ aside{display:flex;flex-direction:column;gap:12px}
       </div>
       <h1><span id="symName">비트코인</span> 4시간봉 반전 신호</h1>
       <p class="symwarn" id="symWarn" hidden>이 규칙은 비트코인 데이터로만 검증했어요. 아래 '과거 데이터 분석'로 이 종목의 과거 성적을 먼저 확인하세요.</p>
-      <div><span class="price" id="px">—</span><span class="chg" id="chg"></span> <span class="live" id="live">연결 중…</span></div>
+      <div><span class="price" id="px">—</span><span class="chg" id="chg"></span> <span class="live" id="live">연결 중…</span> <span class="live" id="mkt"></span></div>
       <div class="close" id="close">—</div>
     </div>
   </header>
@@ -205,6 +205,6 @@ aside{display:flex;flex-direction:column;gap:12px}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 
 </html>
