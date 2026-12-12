@@ -27,7 +27,8 @@
 [hidden]{display:none!important}
 html,body{margin:0}
 /* 페이지 자체 확대·축소 막기: 세로·가로 스크롤만 허용, 두 번 탭 확대도 막음. 차트 안(#chart)은 차트가 직접 처리 */
-html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{touch-action:pan-y;overflow-x:clip;overscroll-behavior-x:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@supports not (overflow-x:clip){html,body{overflow-x:hidden}}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
 .wrap{padding-top:max(16px,calc(env(safe-area-inset-top,0px) + 8px));padding-bottom:max(28px,env(safe-area-inset-bottom,0px));padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px));max-width:1400px;margin:0 auto}
 header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
@@ -59,7 +60,7 @@ h1{font-size:clamp(24px,3.4vw,34px);line-height:1.1;letter-spacing:-.02em;margin
 .saverow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .saverow p{flex-basis:100%;margin:0}
 .btn2{font:inherit;font-size:15px;color:var(--ink);background:#2b3139;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 16px;cursor:pointer}
-.scroll{overflow-x:auto;margin-top:10px}
+.scroll{overflow-x:auto;margin-top:10px;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
 #btTab,.tab{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 .tab th,.tab td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
 .tab th{color:var(--mute);font-weight:500;font-size:13px}
@@ -82,7 +83,8 @@ aside{display:flex;flex-direction:column;gap:12px}
 .card h2{font-size:14px;color:var(--mute);font-weight:500;margin:0 0 6px}
 .state{font-size:24px;font-weight:700}
 .row{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:3px 0}
-.row span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.row span:last-child{font-variant-numeric:tabular-nums;white-space:normal;text-align:right;min-width:0;overflow-wrap:anywhere}
+.row span:first-child{flex-shrink:0;max-width:55%}
 .log{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto}
 .log li{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font-size:13px;padding:6px 0;border-top:1px solid var(--line)}
 .log li:first-child{border-top:0}
@@ -207,6 +209,6 @@ aside{display:flex;flex-direction:column;gap:12px}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=25"></script>
+<script src="app.js?v=26"></script>
 
 </html>
