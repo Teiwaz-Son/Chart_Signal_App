@@ -126,7 +126,8 @@ function render(){
   const closed=bars.slice(0,-1);if(closed.length<80)return;
   const P=PRESET[interval],a=analyse(closed,P.o);
   $('prule').textContent=P.name;$('pwarn').hidden=!P.warn;
-  const paint={};a.log.forEach(x=>{if(x.k==='확정')paint[x.t]=x.d==='up'?'#00e5ff':'#c13cff'});
+  // 진입이 실제로 일어난 봉만 색칠(상승 진입 하늘색, 하락 진입 보라색), 나머지는 회색
+  const paint={};a.trades.forEach(x=>{paint[x.t]=x.d==='up'?'#00e5ff':'#c13cff'});
   candle.setData(bars.map(b=>{const o={time:b.t,open:b.o,high:b.h,low:b.l,close:b.c};const p=paint[b.t];if(p){o.color=p;o.wickColor=p;o.borderColor=p}return o}));
   candle.setMarkers(a.marks.filter(m=>m.text!=='조짐'));
   const sv=new Map(),ev=new Map(),first=new Set(),lastT=bars[bars.length-1].t;
@@ -228,14 +229,27 @@ async function vpFetch(list){ // list: 4시간봉들(시간순), 최대 20개씩
     vpReq&&vpReq();
   }
 }
+// 그릴 선 목록: 거래량 급증 캔들의 선 + 돌파되면 돌파 이후 거래량이 가장 큰 캔들의 선을 이어서(그것도 돌파되면 또 이어서)
+function vpLines(from){
+  const n=bars.length,res=[],missing=new Set(),seen=new Set(),suf=new Int32Array(n);
+  for(let k=n-1;k>=0;k--)suf[k]=k===n-1||bars[k].v>=bars[suf[k+1]].v?k:suf[k+1];
+  const poc=i=>{const p=vpMap.get(bars[i].t);if(!p||!p.max)return null;return p.lo+(p.v.indexOf(p.max)+0.5)*p.step};
+  const brk=(i,pr)=>{let side=Math.sign(bars[i].c-pr);for(let j=i+1;j<n;j++){const s2=Math.sign(bars[j].c-pr);if(!s2)continue;if(!side){side=s2;continue}if(s2!==side)return j}return -1};
+  const follow=(i,chain)=>{while(i!=null&&!seen.has(i)){seen.add(i);const pr=poc(i);if(pr==null){missing.add(i);return}
+    const end=brk(i,pr);res.push({i,price:pr,end,chain});if(end<0)return;i=suf[end];chain=true}};
+  for(let i=Math.max(0,from);i<n;i++)if(vpBig(i))follow(i,false);
+  return{res,missing};
+}
 async function vpLoad(){
   if(!vpOn||vpBusy||!chart||bars.length<2)return;
   const r=chart.timeScale().getVisibleLogicalRange();if(!r)return;
   const sp=chart.timeScale().timeToCoordinate(bars[1].t)-chart.timeScale().timeToCoordinate(bars[0].t);if(!(sp>=VP_MIN_SPACING))return;
   const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to));
-  const need=[];for(let i=i1;i>=Math.max(0,i0-VP_BACK)&&need.length<VP_MAX;i--){const b=bars[i];if(!vpBig(i))continue;if(!vpMap.has(b.t)||i===bars.length-1&&Date.now()-vpLiveAt>60e3)need.push(b)}
+  const L=vpLines(i0-VP_BACK),need=[...L.missing].sort((a,b)=>b-a).slice(0,VP_MAX).map(i=>bars[i]);
+  const last=bars.length-1;if(L.res.some(x=>x.i===last)&&Date.now()-vpLiveAt>60e3&&!need.includes(bars[last]))need.unshift(bars[last]);
   if(!need.length)return;
   vpBusy=true;vpReq&&vpReq();try{if(need.includes(bars[bars.length-1]))vpLiveAt=Date.now();await vpFetch(need.reverse())}finally{vpBusy=false;vpReq&&vpReq()}
+  if(!vpErr&&need.some(b=>!vpMap.has(b.t))===false)vpSchedule(); // 이어지는 선에 필요한 캔들 더 불러오기
 }
 // 화면에 선이 몇 개인지 버튼 옆에 알려줌 (안 보일 때 원인 확인용)
 let vpLast='',vpErr=false;
@@ -251,11 +265,9 @@ const vpPrim={
       // 선은 이후 캔들 종가가 선 반대편으로 넘어갈 때(돌파)까지 오른쪽으로 연장
       const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to)),half=sp*0.45,lw=Math.max(1,Math.round(2*vr)),W=mediaSize.width;
       ctx.fillStyle='#ffffff';let shown=0;
-      for(let i=Math.max(0,i0-VP_BACK);i<=i1;i++){if(!vpBig(i))continue;const b=bars[i],p=vpMap.get(b.t);if(!p||!p.max)continue;
-        const k=p.v.indexOf(p.max),price=p.lo+(k+0.5)*p.step,y=candle.priceToCoordinate(price);if(y==null)continue;
-        let side=Math.sign(b.c-price),end=-1;
-        for(let j=i+1;j<bars.length;j++){const s2=Math.sign(bars[j].c-price);if(!s2)continue;if(!side){side=s2;continue}if(s2!==side){end=j;break}}
-        const x0=ts.logicalToCoordinate(i)-half,x1=end<0?W:ts.logicalToCoordinate(end);
+      for(const L of vpLines(i0-VP_BACK).res){if(L.i>i1)continue;
+        const y=candle.priceToCoordinate(L.price);if(y==null)continue;
+        const x0=ts.logicalToCoordinate(L.i)-half,x1=L.end<0?W:ts.logicalToCoordinate(L.end);
         if(x1==null||x0==null||x1<0||x0>W)continue;
         ctx.fillRect(Math.round(x0*hr),Math.round(y*vr)-(lw>>1),Math.max(1,Math.round((x1-x0)*hr)),lw);shown++}
       vpStatus(shown);
@@ -447,7 +459,7 @@ function init(){
   $('btSave').addEventListener('click',saveData);
   $('btCopy').addEventListener('click',copySummary);
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});
-  candle=chart.addCandlestickSeries({upColor:'#16c784',downColor:'#ea3943',borderVisible:false,wickUpColor:'#16c784',wickDownColor:'#ea3943'});
+  candle=chart.addCandlestickSeries({upColor:'#9aa3ad',downColor:'#535b67',borderVisible:false,wickUpColor:'#9aa3ad',wickDownColor:'#535b67'});
   candle.attachPrimitive(vpPrim);
   try{vpOn=localStorage.getItem('btcVp')!=='0'}catch(e){}$('vpBtn').setAttribute('aria-pressed',vpOn);
   chart.timeScale().subscribeVisibleLogicalRangeChange(vpSchedule);
