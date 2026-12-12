@@ -180,8 +180,8 @@ function head(){
 const toBar=k=>({t:Math.floor(k[0]/1000)+KST,o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]});
 
 let loadingOld=false, oldDone=false;
-// 현물(spot)에 없는 코인은 선물(USDⓈ-M)로 자동 전환
-let market='spot';
+// 바이낸스 선물(USDⓈ-M) 시세가 기본, 선물에 없는 코인은 현물로 자동 전환
+let market='futures';
 const KL={spot:['https://data-api.binance.vision/api/v3/klines','https://api.binance.com/api/v3/klines'],futures:['https://fapi.binance.com/fapi/v1/klines']};
 async function klines(extra,iv=interval,mk=market){
   for(const u of KL[mk]){
@@ -381,9 +381,10 @@ async function load(){
   $('msg').hidden=false;$('msg').textContent='바이낸스에서 시세를 불러오는 중…';
   if(ws){ws.onclose=null;ws.close();ws=null}
   oldDone=false;loadingOld=false;$('hist').textContent='';
-  market='spot';let data=await klines('');
+  // 선물 시세가 기본, 선물에 없는 코인만 현물로
+  market='futures';let data=await klines('');
   if(my!==token)return;
-  if(!data){const f=await klines('',interval,'futures');if(my!==token)return;if(f&&f.length){market='futures';data=f}}
+  if(!data){const f=await klines('',interval,'spot');if(my!==token)return;if(f&&f.length){market='spot';data=f}}
   showMarket();
   const dd=await loadDaily(1);
   if(my!==token)return;
