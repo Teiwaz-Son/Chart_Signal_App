@@ -204,8 +204,8 @@ async function loadOlder(){
   }finally{if(my===token)loadingOld=false}
 }
 function nav(a){if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
-// 캔들별 가격대 거래량: 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(12칸)마다 거래량을 나눠 담음
-const VP_BINS=12,VP_MIN_SPACING=14,VP_MAX=60;
+// 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
+const VP_BINS=24,VP_MIN_SPACING=5,VP_MAX=150;
 let vpOn=true,vpMap=new Map(),vpBusy=false,vpTimer=null,vpLiveAt=0,vpReq=null;
 function vpCompute(B,sub){
   const lo=B.l,hi=B.h;if(!(hi>lo)||!sub.length)return null;
@@ -242,13 +242,12 @@ const vpPrim={
     const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();if(!r)return;
     const sp=ts.timeToCoordinate(bars[1].t)-ts.timeToCoordinate(bars[0].t);if(!(sp>=VP_MIN_SPACING))return;
     target.useBitmapCoordinateSpace(({context:ctx,horizontalPixelRatio:hr,verticalPixelRatio:vr})=>{
-      const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to)),body=sp*0.3+1,len=sp*0.4-2;
+      const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to)),half=sp*0.45,lw=Math.max(1,Math.round(2*vr));
+      ctx.fillStyle='#ffffff';
       for(let i=i0;i<=i1;i++){const b=bars[i],p=vpMap.get(b.t);if(!p||!p.max)continue;
         const x=ts.timeToCoordinate(b.t);if(x==null)continue;
-        p.v.forEach((v,k)=>{if(!v)return;const y1=candle.priceToCoordinate(p.lo+(k+1)*p.step),y0=candle.priceToCoordinate(p.lo+k*p.step);if(y1==null||y0==null)return;
-          const top=Math.round(y1*vr)+1,h=Math.max(1,Math.round(y0*vr)-top-1);
-          ctx.fillStyle=v===p.max?'rgba(79,140,255,.9)':'rgba(68,114,196,.55)';
-          ctx.fillRect(Math.round((x+body)*hr),top,Math.max(1,Math.round(len*v/p.max*hr)),h)})}
+        const k=p.v.indexOf(p.max),y=candle.priceToCoordinate(p.lo+(k+0.5)*p.step);if(y==null)continue;
+        ctx.fillRect(Math.round((x-half)*hr),Math.round(y*vr)-(lw>>1),Math.max(1,Math.round(2*half*hr)),lw)}
     })}})}]}
 };
 const FEE=0.0008;
