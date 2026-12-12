@@ -239,7 +239,7 @@ async function loadOlder(){
     $('hist').textContent=(oldDone?'상장 시점까지 모두 불러왔어요 · ':'')+`${d0.getUTCFullYear()}.${String(d0.getUTCMonth()+1).padStart(2,'0')}부터 ${bars.length.toLocaleString()}봉`;
   }finally{if(my===token)loadingOld=false}
 }
-function nav(a){if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+function nav(a){if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);$('netCfg').hidden=!netOn;try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
@@ -341,16 +341,26 @@ const hmPrim={
     })}})}]}
 };
 let hmReq=null;
-// 그물망: 지수이동평균 10~200(10 간격, 20개)을 얇은 선으로. 선이 오르는 중이면 빨강, 내리는 중이면 파랑 (참고용, 신호와 무관)
-// 바깥 선(200)이 BTC 4시간봉에서 지지·저항으로 가장 잘 버텼던 길이라 여기까지 그림
-const NET_P=Array.from({length:20},(_,k)=>10+10*k);let netOn=false,netReq=null,netCache={key:'',es:null};
+// 그물망: 고른 이동평균들(시작·간격·개수, 지수/단순)을 얇은 선으로. 선이 오르는 중이면 빨강, 내리는 중이면 파랑 (참고용, 신호와 무관)
+// 기본은 지수 10~200(10 간격 20개). 설정은 기기에 저장
+const NET_DEF={kind:'E',start:10,step:10,count:20},NET_MAX=60;
+let netCfg={...NET_DEF},NET_P=[],netOn=false,netReq=null,netCache={key:'',es:null};
+const smaFast=(a,n)=>{const o=new Array(a.length).fill(null);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=n)s-=a[i-n];if(i>=n-1)o[i]=s/n}return o};
+function netFix(c){const n=(v,d,lo,hi)=>{v=Math.round(+v);return isFinite(v)&&v>=lo?Math.min(v,hi):d};
+  const k=c&&c.kind==='S'?'S':'E',st=n(c&&c.start,NET_DEF.start,2,2000),sp=n(c&&c.step,NET_DEF.step,1,2000),ct=n(c&&c.count,NET_DEF.count,1,NET_MAX);return{kind:k,start:st,step:sp,count:ct}}
+function netApply(c,save){netCfg=netFix(c);NET_P=Array.from({length:netCfg.count},(_,k)=>netCfg.start+netCfg.step*k);netCache.key='';
+  if(save)try{localStorage.setItem('btcNetCfg',JSON.stringify(netCfg))}catch(e){}
+  const f=$('netCfg');if(f){$('netKind').value=netCfg.kind;$('netStart').value=netCfg.start;$('netStep').value=netCfg.step;$('netCount').value=netCfg.count;
+    const last=NET_P[NET_P.length-1];$('netSum').textContent=(netCfg.kind==='E'?'지수':'단순')+' '+netCfg.start+(NET_P.length>1?'~'+last:'')+' · '+NET_P.length+'개';
+    document.querySelectorAll('#netCfg [data-np]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.np===netCfg.kind+netCfg.start+'/'+netCfg.step+'/'+netCfg.count))}
+  netReq&&netReq()}
 const netPrim={
   attached(p){netReq=p.requestUpdate},detached(){netReq=null},updateAllViews(){},
   paneViews(){return[{zOrder:()=>'bottom',renderer:()=>({draw:()=>{},drawBackground:target=>{
     if(!netOn||bars.length<2)return;
     const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();if(!r)return;
-    const key=bars.length+':'+bars[0].t+':'+bars[bars.length-1].c;
-    if(netCache.key!==key){const c=bars.map(b=>b.c),es=new Map();NET_P.forEach(p=>es.set(p,ema(c,p)));netCache={key,es}}
+    const key=netCfg.kind+NET_P.join(',')+':'+bars.length+':'+bars[0].t+':'+bars[bars.length-1].c;
+    if(netCache.key!==key){const c=bars.map(b=>b.c),es=new Map(),f=netCfg.kind==='S'?smaFast:ema;NET_P.forEach(p=>es.set(p,f(c,p)));netCache={key,es}}
     const es=netCache.es,ma=(i,p)=>i+1<p?null:es.get(p)[i];
     const i0=Math.max(1,Math.floor(r.from)-1),i1=Math.min(bars.length-1,Math.ceil(r.to)+1);
     target.useBitmapCoordinateSpace(({context:ctx,horizontalPixelRatio:hr,verticalPixelRatio:vr})=>{
@@ -552,7 +562,11 @@ function init(){
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});
   candle=chart.addCandlestickSeries({upColor:'#9aa3ad',downColor:'#535b67',borderVisible:false,wickUpColor:'#9aa3ad',wickDownColor:'#535b67'});
   candle.attachPrimitive(netPrim);candle.attachPrimitive(hmPrim);candle.attachPrimitive(vpPrim);
-  try{hmOn=localStorage.getItem('btcHm')==='1';netOn=localStorage.getItem('btcNet')==='1'}catch(e){}$('netBtn').setAttribute('aria-pressed',netOn);$('hmBtn').setAttribute('aria-pressed',hmOn);
+  try{hmOn=localStorage.getItem('btcHm')==='1';netOn=localStorage.getItem('btcNet')==='1'}catch(e){}$('netBtn').setAttribute('aria-pressed',netOn);$('netCfg').hidden=!netOn;
+  {let c=null;try{c=JSON.parse(localStorage.getItem('btcNetCfg')||'null')}catch(e){}netApply(c||NET_DEF,false)}
+  $('netCfg').addEventListener('change',()=>netApply({kind:$('netKind').value,start:$('netStart').value,step:$('netStep').value,count:$('netCount').value},true));
+  $('netCfg').addEventListener('click',e=>{const b=e.target.closest('[data-np]');if(!b)return;const m=b.dataset.np.match(/^([ES])(\d+)\/(\d+)\/(\d+)$/);netApply({kind:m[1],start:m[2],step:m[3],count:m[4]},true)});
+  $('hmBtn').setAttribute('aria-pressed',hmOn);
   try{vpOn=localStorage.getItem('btcVp')!=='0'}catch(e){}$('vpBtn').setAttribute('aria-pressed',vpOn);
   chart.timeScale().subscribeVisibleLogicalRangeChange(vpSchedule);
   chart.subscribeClick(vpExplain);
