@@ -393,7 +393,10 @@ async function load(){
   bars=data.map(toBar);$('msg').hidden=true;try{localStorage.setItem('btcSym',symbol)}catch(e){}
   const lp=bars[bars.length-1].c;PD=lp>=1000?2:lp>=10?3:lp>=1?4:lp>=0.01?5:7;
   const pf={type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)};candle.applyOptions({priceFormat:pf});stopS.applyOptions({priceFormat:pf});entS.applyOptions({priceFormat:pf});maS.applyOptions({priceFormat:pf});vwS.applyOptions({priceFormat:pf});
-  render();head();chart.timeScale().scrollToRealTime();
+  // 새 종목에 맞게 화면 초기화: 세로 가격 눈금 자동 맞춤, 가로 확대·위치를 기본값으로 되돌리고 최신 봉으로
+  chart.priceScale('right').applyOptions({autoScale:true});
+  render();head();
+  const ts=chart.timeScale();ts.applyOptions({barSpacing:8,rightOffset:6});ts.resetTimeScale();ts.scrollToRealTime();
   connect(my);
 }
 
