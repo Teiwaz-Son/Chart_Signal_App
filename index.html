@@ -113,7 +113,7 @@ aside{display:flex;flex-direction:column;gap:12px}
         <span id="symCustom" hidden><input id="symIn" placeholder="예: SUI" autocapitalize="characters"><button id="symGo" class="btn2">적용</button></span>
       </div>
       <h1><span id="symName">비트코인</span> 4시간봉 반전 신호</h1>
-      <p class="symwarn" id="symWarn" hidden>이 규칙은 비트코인 데이터로만 검증했어요. 아래 '과거 성적 보기'로 이 종목의 과거 성적을 먼저 확인하세요.</p>
+      <p class="symwarn" id="symWarn" hidden>이 규칙은 비트코인 데이터로만 검증했어요. 아래 '과거 데이터 분석'로 이 종목의 과거 성적을 먼저 확인하세요.</p>
       <div><span class="price" id="px">—</span><span class="chg" id="chg"></span> <span class="live" id="live">연결 중…</span></div>
       <div class="close" id="close">—</div>
     </div>
@@ -177,9 +177,9 @@ aside{display:flex;flex-direction:column;gap:12px}
     </aside>
   </div>
   <section class="card bt">
-    <h2>과거 성적 보기</h2>
+    <h2>과거 데이터 분석</h2>
     <p class="btd">바이낸스에 상장된 날부터 지금까지 4시간봉 전체(비트코인은 2017년 8월부터 약 2만 개)를 불러와, 지금 차트에 적용된 규칙으로 과거에 거래했다면 어땠는지 계산해요. 1분쯤 걸릴 수 있어요. 누적은 R 단위예요(손절 한 번 = −1R). 왕복 수수료 0.08%를 뺀 값입니다.</p>
-    <button id="btRun" class="btn">과거 성적 보기</button> <span id="btMsg" class="live"></span>
+    <button id="btRun" class="btn">과거 데이터 분석</button> <span id="btMsg" class="live"></span>
     <div id="save" class="saverow" hidden>
       <button id="btSave" class="btn2">데이터 파일로 저장</button>
       <button id="btCopy" class="btn2">결과 글로 복사</button>
@@ -190,6 +190,7 @@ aside{display:flex;flex-direction:column;gap:12px}
       <h2 style="margin-top:18px">전체 성적</h2>
       <label class="btd" for="riskAmt">한 번 손절될 때 잃을 금액 <input id="riskAmt" inputmode="numeric" value="100,000"> 원</label>
       <div class="scroll"><table id="rkTab" class="tab"></table></div>
+      <p class="btd">레버리지와 상관없는 성적이에요. R은 "손절 한 번에 잃는 금액"을 1로 둔 단위라서, 손절 금액을 매번 똑같이 맞춘다면 레버리지를 몇 배로 쓰든 결과가 같아요. 레버리지는 필요한 증거금만 바꿔요(청산가가 손절가보다 멀다는 전제). 왕복 수수료 0.08%는 뺐고, 선물 펀딩비와 슬리피지는 빠져 있어요.</p>
       <h2 style="margin-top:18px">복리 계산</h2>
       <label class="btd" for="compPct">매번 지금 계좌의 <input id="compPct" inputmode="decimal" value="1"> %를 손절 금액으로 걸 때</label>
       <div class="scroll"><table id="compTab" class="tab"></table></div>
@@ -204,6 +205,6 @@ aside{display:flex;flex-direction:column;gap:12px}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 
 </html>
