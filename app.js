@@ -54,11 +54,13 @@ function analyse(B,o={}){
     if(O.adx&&!(ad[i]>=O.adx))return false; // 추세가 약하면(ADX 낮음) 진입 안 함
     let st=d==='up'?Infinity:-Infinity;
     if(O.stop==='swing'){const sw=d==='up'?lastPL:lastPH;if(sw&&(d==='up'?sw.p<c[i]:sw.p>c[i]))st=sw.p}
-    if(O.stop==='atr')st=d==='up'?c[i]-O.k*atr[i]:c[i]+O.k*atr[i];
+    const side=sideOf(d,c[i],m200[i],vw[i]);
+    // 순방향/역방향 손절 따로: kA(순방향), kR(역방향·중립), 없으면 k
+    const kk=side==='순방향'?(O.kA??O.k):(O.kR??O.k);
+    if(O.stop==='atr')st=d==='up'?c[i]-kk*atr[i]:c[i]+kk*atr[i];
     if(!isFinite(st))for(let k=Math.max(0,ei-PIV*2);k<=i;k++)st=d==='up'?Math.min(st,lo[k]):Math.max(st,h[k]);
     if(O.cap){const lim=d==='up'?c[i]*(1-O.cap/100):c[i]*(1+O.cap/100);st=d==='up'?Math.max(st,lim):Math.min(st,lim)}
     const en=c[i],risk=Math.abs(en-st);if(!risk)return false;
-    const side=sideOf(d,c[i],m200[i],vw[i]);
     if(O.sideOnly&&side!=='순방향')return false; // 200일선·VWAP 순방향일 때만
     cur={t:B[i].t,d,en,st,r0:risk,ptR:O.pt||0,pt:false,side,al:side==='순방향',tg:O.tg?(d==='up'?en+O.tg*risk:en-O.tg*risk):null,res:null};trades.push(cur);return true;
   };
@@ -357,7 +359,7 @@ function stopTable(){
 function tableText(id){return [...document.querySelectorAll('#'+id+' tr')].map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join(' | ')).join('\n')}
 function summaryText(){
   const iv=$('stIv').value;
-  return `[${base()} 반전 차트 검증 결과 ${new Date().toLocaleString('ko-KR')}]\n수수료 왕복 ${FEE*100}% 반영\n\n## 규칙 비교\n${tableText('btTab')}\n\n## 위험 확인 (1회 손절 금액 ${$('riskAmt').value}원)\n${tableText('rkTab')}\n\n## 복리 계산 (1회 위험 ${$('compPct').value}%)\n${tableText('compTab')}\n\n## 승률 올리기 후보\n${tableText('winTab')}\n\n## 손절 후 같은 방향 재진입 비교\n${tableText('reTab')}\n\n## 손절 위치 비교 (${iv})\n${tableText('stTab')}\n\n## 적용 규칙\n`+IVS.map(([k,n])=>`${n}: ${PRESET[k].name}`).join('\n');
+  return `[${base()} 반전 차트 검증 결과 ${new Date().toLocaleString('ko-KR')}]\n수수료 왕복 ${FEE*100}% 반영\n\n## 규칙 비교\n${tableText('btTab')}\n\n## 위험 확인 (1회 손절 금액 ${$('riskAmt').value}원)\n${tableText('rkTab')}\n\n## 복리 계산 (1회 위험 ${$('compPct').value}%)\n${tableText('compTab')}\n\n## 순방향/역방향 손절 따로\n${tableText('ssTab')}\n\n## 승률 올리기 후보\n${tableText('winTab')}\n\n## 손절 후 같은 방향 재진입 비교\n${tableText('reTab')}\n\n## 손절 위치 비교 (${iv})\n${tableText('stTab')}\n\n## 적용 규칙\n`+IVS.map(([k,n])=>`${n}: ${PRESET[k].name}`).join('\n');
 }
 function saveData(){
   if(!lastData)return;
@@ -396,6 +398,18 @@ function winTable(){
   rows.forEach(({nm,k,win},ri)=>{html+=`<tr${ri?'':' class="cur"'}><td>${nm}${ri&&base>0&&k.sum<base*0.7?'<br><small>누적이 많이 줄어요</small>':''}</td><td${win===bw?' class="best"':''}>${win}%</td><td${k.sum===bs?' class="best"':''} style="color:${k.sum>=0?'var(--up)':'var(--dn)'}">${k.sum>=0?'+':''}${k.sum.toFixed(1)}R</td><td>${k.n}회</td><td>${k.maxRun}회</td><td style="color:var(--dn)">−${k.mdd.toFixed(1)}R</td></tr>`});
   $('winTab').innerHTML=html+'</tbody>';
 }
+// 순방향/역방향 손절 따로 정하기 비교 (ATR 배수)
+const SIDE_STOPS=[[2,2],[3,2],[2.5,1.5],[3,1.5],[2,1.5],[3,1],[2,1],[1.5,2]];
+function sideStopTable(){
+  if(!lastData)return;const d=lastData['4h'];
+  if(!d||d.length<300){$('ssTab').innerHTML='<tbody><tr><td>데이터 없음</td></tr></tbody>';return}
+  const P=PRESET['4h'].o,pc=t=>t.length?Math.round(t.filter(x=>rOf(x)>0).length/t.length*100):0,sum=t=>t.reduce((q,x)=>q+rOf(x),0),fr=x=>`<span style="color:${x>=0?'var(--up)':'var(--dn)'}">${x>=0?'+':''}${x.toFixed(1)}R</span>`;
+  const rows=SIDE_STOPS.map(([a,b])=>{const an=analyse(d,{...P,stop:'atr',kA:a,kR:b}),k=riskStats(an),t=an.trades.filter(x=>x.res),ta=t.filter(x=>x.side==='순방향'),tr=t.filter(x=>x.side!=='순방향');return{a,b,k,win:pc(t),ta,tr}});
+  const bs=Math.max(...rows.map(r=>r.k.sum)),bw=Math.max(...rows.map(r=>r.win));
+  let html='<thead><tr><th>손절 (순방향 / 역방향)</th><th>승률</th><th>누적</th><th>최대 낙폭</th><th>순방향<br><small>거래 · 승률 · 누적</small></th><th>역방향<br><small>거래 · 승률 · 누적</small></th></tr></thead><tbody>';
+  rows.forEach(({a,b,k,win,ta,tr},ri)=>{html+=`<tr${ri?'':' class="cur"'}><td>ATR×${a} / ATR×${b}${ri?'':' (지금)'}</td><td${win===bw?' class="best"':''}>${win}%</td><td${k.sum===bs?' class="best"':''}>${fr(k.sum)}</td><td style="color:var(--dn)">−${k.mdd.toFixed(1)}R</td><td>${ta.length}회 · ${pc(ta)}% · ${fr(sum(ta))}</td><td>${tr.length}회 · ${pc(tr)}% · ${fr(sum(tr))}</td></tr>`});
+  $('ssTab').innerHTML=html+'</tbody>';
+}
 // 복리 계산: 거래 순서대로 매번 '지금 계좌의 p%'를 걸었을 때
 const COMPS=[['지금 규칙',{}],['+1.5R에서 절반 익절, 나머지 본전',{pt:1.5}],['+1R에서 절반 익절, 나머지 본전',{pt:1}]];
 function compTable(){
@@ -431,7 +445,7 @@ function riskTable(){
     const P=PRESET[iv],k=riskStats(analyse(d,P.o));
     html+=`<tr><td>${nm}<br><small>${P.name}</small></td><td>${k.n}회</td><td style="color:${k.sum>=0?'var(--up)':'var(--dn)'}">${k.sum>=0?'+':''}${k.sum.toFixed(1)}R<br><small>${won(k.sum)}</small></td><td>${k.spAvg.toFixed(1)}% / ${k.spMax.toFixed(1)}%</td><td>${k.maxRun}회<br><small>${won(-k.maxRun)}</small></td><td style="color:var(--dn)">−${k.mdd.toFixed(1)}R<br><small>−${won(k.mdd)}</small></td></tr>`;
   });
-  $('rkTab').innerHTML=html+'</tbody>';$('rk').hidden=false;stopTable();reTable();winTable();compTable();
+  $('rkTab').innerHTML=html+'</tbody>';$('rk').hidden=false;stopTable();reTable();winTable();compTable();sideStopTable();
 }
 async function backtest(){
   const btn=$('btRun'),msg=$('btMsg'),tab=$('btTab');btn.disabled=true;
