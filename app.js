@@ -205,7 +205,9 @@ async function loadOlder(){
 }
 function nav(a){if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
-const VP_BINS=24,VP_MIN_SPACING=5,VP_MAX=150;
+const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30;
+// 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
+const vpBig=i=>{if(i<VP_LOOK)return false;let m=0;for(let k=i-VP_LOOK;k<i;k++)m=Math.max(m,bars[k].v);return bars[i].v>m};
 let vpOn=true,vpMap=new Map(),vpBusy=false,vpTimer=null,vpLiveAt=0,vpReq=null;
 function vpCompute(B,sub){
   const lo=B.l,hi=B.h;if(!(hi>lo)||!sub.length)return null;
@@ -217,8 +219,9 @@ function vpCompute(B,sub){
 }
 async function vpFetch(list){ // list: 4시간봉들(시간순), 최대 20개씩 5분봉 한 번에
   const my=token,H=4*3600;
-  for(let k=0;k<list.length;k+=20){
-    const grp=list.slice(k,k+20),st=(grp[0].t-KST)*1000,en=(grp[grp.length-1].t+H-KST)*1000-1;
+  const groups=[];list.forEach(B=>{const g=groups[groups.length-1];if(g&&B.t-g[0].t<20*H)g.push(B);else groups.push([B])});
+  for(const grp of groups){
+    const st=(grp[0].t-KST)*1000,en=(grp[grp.length-1].t+H-KST)*1000-1;
     const d=await klines(`&startTime=${st}&endTime=${en}`,'5m');if(my!==token)return;if(!d)return;
     const sub=d.map(toBar);
     grp.forEach(B=>{const p=vpCompute(B,sub.filter(x=>x.t>=B.t&&x.t<B.t+H));if(p)vpMap.set(B.t,p)});
@@ -230,7 +233,7 @@ async function vpLoad(){
   const r=chart.timeScale().getVisibleLogicalRange();if(!r)return;
   const sp=chart.timeScale().timeToCoordinate(bars[1].t)-chart.timeScale().timeToCoordinate(bars[0].t);if(!(sp>=VP_MIN_SPACING))return;
   const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to));
-  const need=[];for(let i=i1;i>=i0&&need.length<VP_MAX;i--){const b=bars[i];if(!vpMap.has(b.t)||i===bars.length-1&&Date.now()-vpLiveAt>60e3)need.push(b)}
+  const need=[];for(let i=i1;i>=i0&&need.length<VP_MAX;i--){const b=bars[i];if(!vpBig(i))continue;if(!vpMap.has(b.t)||i===bars.length-1&&Date.now()-vpLiveAt>60e3)need.push(b)}
   if(!need.length)return;
   vpBusy=true;try{if(need.includes(bars[bars.length-1]))vpLiveAt=Date.now();await vpFetch(need.reverse())}finally{vpBusy=false}
 }
@@ -244,10 +247,10 @@ const vpPrim={
     target.useBitmapCoordinateSpace(({context:ctx,horizontalPixelRatio:hr,verticalPixelRatio:vr})=>{
       const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to)),half=sp*0.45,lw=Math.max(1,Math.round(2*vr));
       ctx.fillStyle='#ffffff';
-      for(let i=i0;i<=i1;i++){const b=bars[i],p=vpMap.get(b.t);if(!p||!p.max)continue;
+      for(let i=i0;i<=i1;i++){if(!vpBig(i))continue;const b=bars[i],p=vpMap.get(b.t);if(!p||!p.max)continue;
         const x=ts.timeToCoordinate(b.t);if(x==null)continue;
         const k=p.v.indexOf(p.max),y=candle.priceToCoordinate(p.lo+(k+0.5)*p.step);if(y==null)continue;
-        ctx.fillRect(Math.round((x-half)*hr),Math.round(y*vr)-(lw>>1),Math.max(1,Math.round(2*half*hr)),lw)}
+        ctx.fillRect(Math.round((x-half)*hr),Math.round(y*vr)-(lw>>1),Math.max(1,Math.round((2*half+sp*2)*hr)),lw)}
     })}})}]}
 };
 const FEE=0.0008;
