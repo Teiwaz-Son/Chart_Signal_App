@@ -224,7 +224,8 @@ function nav(a){if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a===
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
-const vpBig=i=>{if(i<VP_LOOK)return false;let m=0;for(let k=i-VP_LOOK;k<i;k++)m=Math.max(m,bars[k].v);return bars[i].v>m};
+const vpBig=i=>{if(i<VP_LOOK||i>=bars.length-1)return false; // 마감 안 된 캔들은 제외(거래량이 계속 바뀌니까)
+  let m=0;for(let k=i-VP_LOOK;k<i;k++)m=Math.max(m,bars[k].v);return bars[i].v>m};
 let vpOn=true,vpMap=new Map(),vpBusy=false,vpTimer=null,vpLiveAt=0,vpReq=null;
 function vpCompute(B,sub){
   const lo=B.l,hi=B.h;if(!(hi>lo)||!sub.length)return null;
@@ -245,14 +246,17 @@ async function vpFetch(list){ // list: 4시간봉들(시간순), 최대 20개씩
     vpReq&&vpReq();
   }
 }
-// 그릴 선 목록: 거래량 급증 캔들의 선 + 돌파되면 돌파 이후 거래량이 가장 큰 캔들의 선을 이어서(그것도 돌파되면 또 이어서)
+// 그릴 선 목록: 거래량 급증 캔들의 선 + 돌파되면 돌파 봉까지 최근 30봉 중 거래량이 가장 큰 캔들의 선을 이어서(그것도 돌파되면 또 이어서)
+// 계산 시작점을 시간 기준 고정 칸(약 33일 단위)에 맞춰서, 새 봉이 생기거나 화면을 조금 옮겨도 시작점이 흔들리지 않게
+const vpFrom=i0=>{const k=Math.max(0,i0-VP_BACK);if(!bars.length)return 0;const S=200*4*3600,t0=Math.floor(bars[k].t/S)*S;let i=k;while(i>0&&bars[i-1].t>=t0)i--;return i};
 function vpLines(from){
-  const n=bars.length,res=[],missing=new Set(),seen=new Set(),suf=new Int32Array(n);
-  for(let k=n-1;k>=0;k--)suf[k]=k===n-1||bars[k].v>=bars[suf[k+1]].v?k:suf[k+1];
+  // 마감된 봉만 보고 정하므로 한 번 그려진 선은 나중에 바뀌지 않음
+  const n=bars.length,nc=n-1,res=[],missing=new Set(),seen=new Set();
+  const nextOf=(i,end)=>{let b=end;for(let k=Math.max(i+1,end-VP_LOOK+1);k<=end;k++)if(bars[k].v>bars[b].v)b=k;return b};
   const poc=i=>{const p=vpMap.get(bars[i].t);if(!p||!p.max)return null;return p.lo+(p.v.indexOf(p.max)+0.5)*p.step};
-  const brk=(i,pr)=>{let side=Math.sign(bars[i].c-pr);for(let j=i+1;j<n;j++){const s2=Math.sign(bars[j].c-pr);if(!s2)continue;if(!side){side=s2;continue}if(s2!==side)return j}return -1};
+  const brk=(i,pr)=>{let side=Math.sign(bars[i].c-pr);for(let j=i+1;j<nc;j++){const s2=Math.sign(bars[j].c-pr);if(!s2)continue;if(!side){side=s2;continue}if(s2!==side)return j}return -1};
   const follow=(i,chain)=>{let prev=null;while(i!=null&&!seen.has(i)){seen.add(i);const pr=poc(i);if(pr==null){missing.add(i);return}
-    const end=brk(i,pr),L={i,price:pr,end,chain,prev};res.push(L);if(end<0)return;prev=L;i=suf[end];chain=true}};
+    const end=brk(i,pr),L={i,price:pr,end,chain,prev};res.push(L);if(end<0)return;prev=L;i=nextOf(i,end);chain=true}};
   for(let i=Math.max(0,from);i<n;i++)if(vpBig(i))follow(i,false);
   return{res,missing};
 }
@@ -261,7 +265,7 @@ async function vpLoad(){
   const r=chart.timeScale().getVisibleLogicalRange();if(!r)return;
   const sp=chart.timeScale().timeToCoordinate(bars[1].t)-chart.timeScale().timeToCoordinate(bars[0].t);if(!(sp>=VP_MIN_SPACING))return;
   const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to));
-  const L=vpLines(i0-VP_BACK),need=[...L.missing].sort((a,b)=>b-a).slice(0,VP_MAX).map(i=>bars[i]);
+  const L=vpLines(vpFrom(i0)),need=[...L.missing].sort((a,b)=>b-a).slice(0,VP_MAX).map(i=>bars[i]);
   const last=bars.length-1;if(L.res.some(x=>x.i===last)&&Date.now()-vpLiveAt>60e3&&!need.includes(bars[last]))need.unshift(bars[last]);
   if(!need.length)return;
   vpBusy=true;vpReq&&vpReq();try{if(need.includes(bars[bars.length-1]))vpLiveAt=Date.now();await vpFetch(need.reverse())}finally{vpBusy=false;vpReq&&vpReq()}
@@ -279,7 +283,7 @@ function vpExplain(p){
   if(!best){box.hidden=true;return}
   const L=best.L,B=bars[L.i],v0=x=>x.toLocaleString('en-US',{maximumFractionDigits:0});
   let m=0;for(let k=Math.max(0,L.i-VP_LOOK);k<L.i;k++)m=Math.max(m,bars[k].v);
-  const why=L.prev?`앞의 흰 선(${fmt(L.prev.price)}, ${fmtT(bars[L.prev.i].t)} 캔들)을 ${fmtT(bars[L.prev.end].t)} 봉 종가가 넘어섰어요. 그 뒤로 지금까지 거래량이 가장 큰 캔들(${v0(B.v)})의 선으로 이어 그렸어요. 나중에 이보다 거래량이 더 큰 캔들이 나오면 선이 그 캔들로 옮겨가요.`
+  const why=L.prev?`앞의 흰 선(${fmt(L.prev.price)}, ${fmtT(bars[L.prev.i].t)} 캔들)을 ${fmtT(bars[L.prev.end].t)} 봉 종가가 넘어섰어요. 그때까지 최근 30봉 중(앞 선 이후) 거래량이 가장 큰 캔들(${v0(B.v)})의 선으로 이어 그렸어요. 한 번 정해지면 나중에 바뀌지 않아요.`
     :`이 캔들 거래량 ${v0(B.v)}이 직전 30봉 최고치(${v0(m)})의 ${(B.v/(m||1)).toFixed(1)}배로 터졌어요.`;
   const st=L.end<0?'아직 종가가 넘어서지 않아 계속 이어지는 중이에요.':`${fmtT(bars[L.end].t)} 봉 종가가 넘어서서 끝났어요.`;
   const live=L.i===bars.length-1?' 아직 마감 안 된 캔들이라 값이 바뀔 수 있어요.':'';
@@ -299,7 +303,7 @@ const vpPrim={
       // 선은 이후 캔들 종가가 선 반대편으로 넘어갈 때(돌파)까지 오른쪽으로 연장
       const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to)),half=sp*0.45,lw=Math.max(1,Math.round(2*vr)),W=mediaSize.width;
       ctx.fillStyle='#ffffff';let shown=0;vpDrawn=[];
-      for(const L of vpLines(i0-VP_BACK).res){if(L.i>i1)continue;
+      for(const L of vpLines(vpFrom(i0)).res){if(L.i>i1)continue;
         const y=candle.priceToCoordinate(L.price);if(y==null)continue;
         const x0=ts.logicalToCoordinate(L.i)-half,x1=L.end<0?W:ts.logicalToCoordinate(L.end);
         if(x1==null||x0==null||x1<0||x0>W)continue;
