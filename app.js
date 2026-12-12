@@ -145,7 +145,9 @@ function render(){
   candle.setMarkers(a.marks);
   const sv=new Map(),ev=new Map(),first=new Set(),lastT=bars[bars.length-1].t;
   a.trades.forEach(x=>{const end=x.xt||lastT;first.add(x.t);bars.forEach(b=>{if(b.t>=x.t&&b.t<=end&&(b.t<end||!x.xt||!a.trades.some(y=>y.t===end))){sv.set(b.t,x.st);ev.set(b.t,x.en)}})});
-  const seg=m=>bars.map((b,i)=>{if(!m.has(b.t))return{time:b.t};const nx=bars[i+1],o={time:b.t,value:m.get(b.t)};if(nx&&first.has(nx.t))o.color='rgba(0,0,0,0)';return o});
+  // 선 시리즈는 빈 칸을 건너뛰고 다음 점과 이어 그리므로, 다음 거래 시작 점으로 이어지는 구간은 투명하게 (대각선 방지)
+  const seg=m=>{const out=bars.map(b=>m.has(b.t)?{time:b.t,value:m.get(b.t)}:{time:b.t});let nextFirst=false;
+    for(let i=out.length-1;i>=0;i--){const o=out[i];if(o.value===undefined)continue;if(nextFirst)o.color='rgba(0,0,0,0)';nextFirst=first.has(o.time)}return out};
   stopS.setData(seg(sv));entS.setData(seg(ev));
   const cm=ma200(bars),cv=vwapDaily(bars);
   maS.setData(bars.map((b,i)=>cm[i]==null?{time:b.t}:{time:b.t,value:cm[i]}));
