@@ -101,8 +101,8 @@ function adx(B,n=14){
 // 진입은 추세가 강할 때만 (ADX 20 이상). 손절은 진입가에서 ATR×1.5, 목표 없이 반대 신호가 날 때까지 보유.
 const ADX_MIN=20,ATR_K=1.5,RE_MIN=0.02; // 재진입은 원래 진입가보다 2% 이상 유리한 가격에서만
 // 종목별 설정: XRP는 거래량 조건 없이, 손절 ATR×2 (2020~2026 XRP 선물 백테스트에서 가장 큰 1건을 빼고도 덜 흔들렸음). 나머지는 기본 규칙
-const SYM_P={XRPUSDT:{atr:2,noVol:true}};
-const symP=()=>Object.assign({atr:ATR_K,noVol:false},SYM_P[symbol]||{});
+const SYM_P={XRPUSDT:{atr:2,noVol:true,noMacro:true}}; // XRP는 펀딩·금 필터도 끔 (BTC로 고른 필터라 XRP에선 좋은 롱을 걸러냈음)
+const symP=()=>Object.assign({atr:ATR_K,noVol:false,noMacro:false},SYM_P[symbol]||{});
 // 펀딩·금 필터: 펀딩이 과열된 쪽(롱은 0.03% 초과, 숏은 0% 미만)이면서 금(PAXG) 20일 흐름도 반대면 진입 안 함
 // 둘 중 하나라도 괜찮으면 진입. 데이터가 없는 구간(2020년 이전 등)은 거르지 않음. 진입 시점에 이미 나온 값만 씀
 const FR_LONG=0.0003,FR_SHORT=0;let fundT=[],fundR=[],goldT=[],goldC=[];
@@ -132,7 +132,7 @@ function analyse(B){
   const openTrade=(d,i)=>{blk='';
     if(cur&&!cur.res){cur.res='반대 신호로 종료';cur.exit=c[i];cur.xt=B[i].t}
     if(!(ad[i]>=ADX_MIN)){blk='추세 약함';return false} // 추세가 약하면(ADX 20 미만) 진입 안 함
-    if(macroBlock(d,macroOf(B[i].t,iv))){blk='펀딩 과열·금 반대';return false}
+    if(!SP.noMacro&&macroBlock(d,macroOf(B[i].t,iv))){blk='펀딩 과열·금 반대';return false}
     const en=c[i],st=d==='up'?en-SP.atr*atr[i]:en+SP.atr*atr[i],risk=Math.abs(en-st);if(!risk)return false;
     const side=sideOf(d,en,m200[i],vw[i]);
     cur={t:B[i].t,d,en,st,r0:risk,side,al:side==='순방향',res:null};trades.push(cur);return true;
@@ -216,7 +216,7 @@ function render(){
   const closed=bars.slice(0,-1);if(closed.length<80)return;
   const a=analyse(closed);
   $('prule').textContent=ruleOf();
-  {const M=a.mac,el=$('rMac');if(el){const L=macroBlock('up',M),S=macroBlock('down',M);
+  {const M=a.mac,el=$('rMac');if(el&&symP().noMacro){el.textContent='이 종목은 안 씀';el.style.color=''}else if(el){const L=macroBlock('up',M),S=macroBlock('down',M);
      el.textContent=(M.fr==null?'펀딩 —':'펀딩 '+(M.fr*100).toFixed(3)+'%')+' · 금 '+(M.g==null?'—':M.g==='up'?'오름':'내림')+' · '+(L?'롱 건너뜀':S?'숏 건너뜀':'통과');el.style.color=L||S?'var(--warn)':''}}
   {const ax=$('rAdx'),v=a.adx;ax.textContent=v==null?'—':v.toFixed(1)+(v>=ADX_MIN?' · 충분 (신호 대기)':' · 약함 (진입 안 함)');
    const nt=$('rNext');nt.replaceChildren();if(!a.next.length)nt.textContent='—';a.next.forEach(N=>{const d=document.createElement('div');d.style.color=N.d==='up'?'#00e5ff':'#c13cff';const nm=(N.d==='up'?'롱':'숏')+(N.re?' 재진입':'');d.textContent=N.p==null?`${nm} · 새 ${N.d==='up'?'고점':'저점'}이 생긴 뒤`:`${nm} · 종가 ${fmt(N.p)} ${N.d==='up'?'위':'아래'}`;nt.append(d)});ax.style.color=v>=ADX_MIN?'var(--up)':'var(--warn)'}
@@ -459,7 +459,7 @@ const vpPrim={
     })}})}]}
 };
 const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
-const ruleOf=()=>{const p=symP();return `스윙 돌파 · ADX 20 이상${p.noVol?' · 거래량 조건 없음':''} · 손절 ATR×${p.atr} · 재진입은 2% 앞에서 · 펀딩 과열에 금까지 반대면 건너뜀${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}`};
+const ruleOf=()=>{const p=symP();return `스윙 돌파 · ADX 20 이상${p.noVol?' · 거래량 조건 없음':''} · 손절 ATR×${p.atr} · 재진입은 2% 앞에서${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}`};
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st);return (x.d==='up'?1:-1)*(x.exit-x.en)/risk-x.en*FEE/risk}
 let lastData=null;
 function riskStats(a){
