@@ -357,7 +357,7 @@ function stopTable(){
 function tableText(id){return [...document.querySelectorAll('#'+id+' tr')].map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join(' | ')).join('\n')}
 function summaryText(){
   const iv=$('stIv').value;
-  return `[${base()} 반전 차트 검증 결과 ${new Date().toLocaleString('ko-KR')}]\n수수료 왕복 ${FEE*100}% 반영\n\n## 규칙 비교\n${tableText('btTab')}\n\n## 위험 확인 (1회 손절 금액 ${$('riskAmt').value}원)\n${tableText('rkTab')}\n\n## 승률 올리기 후보\n${tableText('winTab')}\n\n## 손절 후 같은 방향 재진입 비교\n${tableText('reTab')}\n\n## 손절 위치 비교 (${iv})\n${tableText('stTab')}\n\n## 적용 규칙\n`+IVS.map(([k,n])=>`${n}: ${PRESET[k].name}`).join('\n');
+  return `[${base()} 반전 차트 검증 결과 ${new Date().toLocaleString('ko-KR')}]\n수수료 왕복 ${FEE*100}% 반영\n\n## 규칙 비교\n${tableText('btTab')}\n\n## 위험 확인 (1회 손절 금액 ${$('riskAmt').value}원)\n${tableText('rkTab')}\n\n## 복리 계산 (1회 위험 ${$('compPct').value}%)\n${tableText('compTab')}\n\n## 승률 올리기 후보\n${tableText('winTab')}\n\n## 손절 후 같은 방향 재진입 비교\n${tableText('reTab')}\n\n## 손절 위치 비교 (${iv})\n${tableText('stTab')}\n\n## 적용 규칙\n`+IVS.map(([k,n])=>`${n}: ${PRESET[k].name}`).join('\n');
 }
 function saveData(){
   if(!lastData)return;
@@ -396,6 +396,22 @@ function winTable(){
   rows.forEach(({nm,k,win},ri)=>{html+=`<tr${ri?'':' class="cur"'}><td>${nm}${ri&&base>0&&k.sum<base*0.7?'<br><small>누적이 많이 줄어요</small>':''}</td><td${win===bw?' class="best"':''}>${win}%</td><td${k.sum===bs?' class="best"':''} style="color:${k.sum>=0?'var(--up)':'var(--dn)'}">${k.sum>=0?'+':''}${k.sum.toFixed(1)}R</td><td>${k.n}회</td><td>${k.maxRun}회</td><td style="color:var(--dn)">−${k.mdd.toFixed(1)}R</td></tr>`});
   $('winTab').innerHTML=html+'</tbody>';
 }
+// 복리 계산: 거래 순서대로 매번 '지금 계좌의 p%'를 걸었을 때
+const COMPS=[['지금 규칙',{}],['+1.5R에서 절반 익절, 나머지 본전',{pt:1.5}],['+1R에서 절반 익절, 나머지 본전',{pt:1}]];
+function compTable(){
+  if(!lastData)return;const d=lastData['4h'];
+  if(!d||d.length<300){$('compTab').innerHTML='<tbody><tr><td>데이터 없음</td></tr></tbody>';return}
+  const p=Math.max(0,parseFloat(String($('compPct').value).replace(/,/g,''))||0),seed=parseFloat(String($('seed').value).replace(/,/g,''))||0;
+  try{localStorage.setItem('btcComp',$('compPct').value)}catch(e){}
+  const P=PRESET['4h'].o,f=x=>x.toLocaleString('en-US',{maximumFractionDigits:0});
+  let html=`<thead><tr><th>규칙</th><th>최종 배수</th>${seed?'<th>최종 금액</th>':''}<th>최대 낙폭</th><th>최장 연속 손절</th></tr></thead><tbody>`;
+  COMPS.forEach(([nm,o],ri)=>{
+    const t=analyse(d,{...P,...o}).trades.filter(x=>x.res);let eq=1,peak=1,mdd=0,run=0,maxRun=0;
+    t.forEach(x=>{const r=rOf(x);eq*=Math.max(0,1+p/100*r);peak=Math.max(peak,eq);mdd=Math.max(mdd,1-eq/peak);if(r<0){run++;maxRun=Math.max(maxRun,run)}else run=0});
+    html+=`<tr${ri?'':' class="cur"'}><td>${nm}<br><small>${t.length}회</small></td><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${eq.toFixed(2)}배</td>${seed?`<td>${f(seed*eq)} USDT</td>`:''}<td style="color:var(--dn)">−${(mdd*100).toFixed(1)}%</td><td>${maxRun}회</td></tr>`;
+  });
+  $('compTab').innerHTML=html+'</tbody>';
+}
 // 손절 후 같은 방향 재진입 허용 vs 지금 규칙
 function reTable(){
   if(!lastData)return;const d=lastData['4h'];
@@ -415,7 +431,7 @@ function riskTable(){
     const P=PRESET[iv],k=riskStats(analyse(d,P.o));
     html+=`<tr><td>${nm}<br><small>${P.name}</small></td><td>${k.n}회</td><td style="color:${k.sum>=0?'var(--up)':'var(--dn)'}">${k.sum>=0?'+':''}${k.sum.toFixed(1)}R<br><small>${won(k.sum)}</small></td><td>${k.spAvg.toFixed(1)}% / ${k.spMax.toFixed(1)}%</td><td>${k.maxRun}회<br><small>${won(-k.maxRun)}</small></td><td style="color:var(--dn)">−${k.mdd.toFixed(1)}R<br><small>−${won(k.mdd)}</small></td></tr>`;
   });
-  $('rkTab').innerHTML=html+'</tbody>';$('rk').hidden=false;stopTable();reTable();winTable();
+  $('rkTab').innerHTML=html+'</tbody>';$('rk').hidden=false;stopTable();reTable();winTable();compTable();
 }
 async function backtest(){
   const btn=$('btRun'),msg=$('btMsg'),tab=$('btTab');btn.disabled=true;
@@ -509,6 +525,8 @@ function init(){
   $('symIn').addEventListener('keydown',e=>{if(e.key==='Enter')setSymbol($('symIn').value)});
   $('btRun').addEventListener('click',backtest);
   $('riskAmt').addEventListener('input',riskTable);
+  try{const cp=localStorage.getItem('btcComp');if(cp)$('compPct').value=cp}catch(e){}
+  $('compPct').addEventListener('input',compTable);$('seed').addEventListener('input',compTable);
   $('stIv').addEventListener('change',stopTable);
   $('btSave').addEventListener('click',saveData);
   $('btCopy').addEventListener('click',copySummary);
