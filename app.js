@@ -341,16 +341,17 @@ const hmPrim={
     })}})}]}
 };
 let hmReq=null;
-// 그물망: 이동평균 5~120(5 간격, 24개)을 얇은 선으로. 선이 오르는 중이면 빨강, 내리는 중이면 파랑 (참고용, 신호와 무관)
-const NET_P=Array.from({length:24},(_,k)=>5+5*k);let netOn=false,netReq=null,netCache={key:'',ps:null};
+// 그물망: 지수이동평균 10~200(10 간격, 20개)을 얇은 선으로. 선이 오르는 중이면 빨강, 내리는 중이면 파랑 (참고용, 신호와 무관)
+// 바깥 선(200)이 BTC 4시간봉에서 지지·저항으로 가장 잘 버텼던 길이라 여기까지 그림
+const NET_P=Array.from({length:20},(_,k)=>10+10*k);let netOn=false,netReq=null,netCache={key:'',es:null};
 const netPrim={
   attached(p){netReq=p.requestUpdate},detached(){netReq=null},updateAllViews(){},
   paneViews(){return[{zOrder:()=>'bottom',renderer:()=>({draw:()=>{},drawBackground:target=>{
     if(!netOn||bars.length<2)return;
     const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();if(!r)return;
     const key=bars.length+':'+bars[0].t+':'+bars[bars.length-1].c;
-    if(netCache.key!==key){const ps=new Float64Array(bars.length+1);bars.forEach((b,i)=>ps[i+1]=ps[i]+b.c);netCache={key,ps}}
-    const ps=netCache.ps,ma=(i,p)=>i+1<p?null:(ps[i+1]-ps[i+1-p])/p;
+    if(netCache.key!==key){const c=bars.map(b=>b.c),es=new Map();NET_P.forEach(p=>es.set(p,ema(c,p)));netCache={key,es}}
+    const es=netCache.es,ma=(i,p)=>i+1<p?null:es.get(p)[i];
     const i0=Math.max(1,Math.floor(r.from)-1),i1=Math.min(bars.length-1,Math.ceil(r.to)+1);
     target.useBitmapCoordinateSpace(({context:ctx,horizontalPixelRatio:hr,verticalPixelRatio:vr})=>{
       ctx.lineWidth=Math.max(1,Math.round(hr));
