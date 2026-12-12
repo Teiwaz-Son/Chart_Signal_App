@@ -126,7 +126,8 @@ function render(){
   const closed=bars.slice(0,-1);if(closed.length<80)return;
   const P=PRESET[interval],a=analyse(closed,P.o);
   $('prule').textContent=P.name;$('pwarn').hidden=!P.warn;
-  const paint={};a.log.forEach(x=>{if(x.k==='확정')paint[x.t]=x.d==='up'?'#00e5ff':'#c13cff'});
+  // 진입이 실제로 일어난 봉만 색칠(상승 진입 하늘색, 하락 진입 보라색), 나머지는 회색
+  const paint={};a.trades.forEach(x=>{paint[x.t]=x.d==='up'?'#00e5ff':'#c13cff'});
   candle.setData(bars.map(b=>{const o={time:b.t,open:b.o,high:b.h,low:b.l,close:b.c};const p=paint[b.t];if(p){o.color=p;o.wickColor=p;o.borderColor=p}return o}));
   candle.setMarkers(a.marks.filter(m=>m.text!=='조짐'));
   const sv=new Map(),ev=new Map(),first=new Set(),lastT=bars[bars.length-1].t;
@@ -458,7 +459,7 @@ function init(){
   $('btSave').addEventListener('click',saveData);
   $('btCopy').addEventListener('click',copySummary);
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});
-  candle=chart.addCandlestickSeries({upColor:'#16c784',downColor:'#ea3943',borderVisible:false,wickUpColor:'#16c784',wickDownColor:'#ea3943'});
+  candle=chart.addCandlestickSeries({upColor:'#9aa3ad',downColor:'#535b67',borderVisible:false,wickUpColor:'#9aa3ad',wickDownColor:'#535b67'});
   candle.attachPrimitive(vpPrim);
   try{vpOn=localStorage.getItem('btcVp')!=='0'}catch(e){}$('vpBtn').setAttribute('aria-pressed',vpOn);
   chart.timeScale().subscribeVisibleLogicalRangeChange(vpSchedule);
