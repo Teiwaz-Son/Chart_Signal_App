@@ -519,21 +519,24 @@ function riskTable(){
   });
   $('rkTab').innerHTML=html+'</tbody>';$('rk').hidden=false;stopTable();reTable();winTable();compTable();sideStopTable();paTable();
 }
+const fmtD=t=>{const d=new Date(t*1000);return `${d.getUTCFullYear()}.${String(d.getUTCMonth()+1).padStart(2,'0')}.${String(d.getUTCDate()).padStart(2,'0')}`};
 async function backtest(){
   const btn=$('btRun'),msg=$('btMsg'),tab=$('btTab');btn.disabled=true;
   const data={};
   for(const [iv,nm] of IVS){
-    let all=[],end='';
-    for(let k=0;k<8;k++){
-      msg.textContent=`${nm} 데이터 불러오는 중… ${all.length}봉`;
+    // 상장 시점까지 전부 (1000봉씩, 마지막 묶음이 1000개보다 적으면 끝)
+    let all=[],end='';const sym=symbol;
+    for(let k=0;k<100&&sym===symbol;k++){
+      msg.textContent=`${nm} 데이터 불러오는 중… ${all.length.toLocaleString('en-US')}봉${all.length?' ('+fmtD(all[0].t)+'까지)':''}`;
       const d=await klines(end,iv);if(!d||!d.length)break;
       all=d.map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break;
     }
+    if(sym!==symbol){btn.disabled=false;return}
     data[iv]=all.slice(0,-1);
   }
   msg.textContent='일봉(200일선용) 불러오는 중…';
-  {const sym=symbol,d=await loadDaily(3);if(sym===symbol&&d.length>daily.length)daily=d}
-  msg.textContent='계산 중…';await new Promise(r=>setTimeout(r,30));
+  {const sym=symbol,d=await loadDaily(10);if(sym===symbol&&d.length>daily.length)daily=d}
+  msg.textContent=`계산 중… (${IVS.map(([iv])=>data[iv].length.toLocaleString('en-US')).join(', ')}봉)`;await new Promise(r=>setTimeout(r,30));
   const ym=t=>{const d=new Date(t*1000);return `${String(d.getUTCFullYear()).slice(2)}.${String(d.getUTCMonth()+1).padStart(2,'0')}`};
   const res=VARS.map(([nm,o])=>IVS.map(([iv])=>data[iv].length>=300?stats(analyse(data[iv],o)):null));
   const best=IVS.map((_,k)=>Math.max(...res.map(r=>r[k]?r[k].sum:-1e9)));

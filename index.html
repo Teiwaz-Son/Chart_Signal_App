@@ -177,7 +177,7 @@ aside{display:flex;flex-direction:column;gap:12px}
   </div>
   <section class="card bt">
     <h2>과거 데이터로 원인 찾기</h2>
-    <p class="btd">바이낸스 4시간봉 과거 봉 8,000개(약 3년 반)를 불러와, 조건을 하나씩 빼거나 바꾼 규칙들을 같은 데이터로 비교합니다. 칸마다 위는 누적 R(손절 한 번 = −1R), 아래는 이익 마감 비율과 거래 횟수예요. 왕복 수수료 0.08%를 뺀 값입니다.</p>
+    <p class="btd">바이낸스에 상장된 날부터 지금까지 4시간봉 전체를 불러와(비트코인은 2017년 8월부터 약 2만 개라 1분쯤 걸릴 수 있어요), 조건을 하나씩 빼거나 바꾼 규칙들을 같은 데이터로 비교합니다. 칸마다 위는 누적 R(손절 한 번 = −1R), 아래는 이익 마감 비율과 거래 횟수예요. 왕복 수수료 0.08%를 뺀 값입니다.</p>
     <button id="btRun" class="btn">원인 찾기 실행</button> <span id="btMsg" class="live"></span>
     <div id="save" class="saverow" hidden>
       <button id="btSave" class="btn2">데이터 파일로 저장</button>
@@ -218,6 +218,6 @@ aside{display:flex;flex-direction:column;gap:12px}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 
 </html>
