@@ -44,8 +44,8 @@ function adx(B,n=14){
 }
 // 진입 규칙 (4시간봉)
 // 롱: 하락 추세 중 종가가 직전 스윙 고점 돌파 + 20EMA 위 + MACD가 시그널 위 + 거래량이 20봉 평균 이상 (숏은 반대)
-// 진입은 추세가 강할 때만 (ADX 20 이상). 손절은 진입가에서 ATR×2, 목표 없이 반대 신호가 날 때까지 보유.
-const ADX_MIN=20,ATR_K=2,RE_MIN=0.02; // 재진입은 원래 진입가보다 2% 이상 유리한 가격에서만
+// 진입은 추세가 강할 때만 (ADX 20 이상). 손절은 진입가에서 ATR×1.5, 목표 없이 반대 신호가 날 때까지 보유.
+const ADX_MIN=20,ATR_K=1.5,RE_MIN=0.02; // 재진입은 원래 진입가보다 2% 이상 유리한 가격에서만
 function analyse(B){
   const c=B.map(b=>b.c),h=B.map(b=>b.h),lo=B.map(b=>b.l),v=B.map(b=>b.v);
   const e20=ema(c,20),e50=ema(c,50),m200=ma200(B),vw=vwapDaily(B),e26=ema(c,26),m=ema(c,12).map((x,i)=>x-e26[i]),sg=ema(m,9),va=sma(v,20),ad=adx(B);
@@ -289,8 +289,8 @@ const vpPrim={
       vpStatus(shown);
     })}})}]}
 };
-const FEE=0.0008;
-const RULE='스윙 돌파 · ADX 20 이상 · 손절 ATR×2 · 재진입은 2% 앞에서';
+const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
+const RULE='스윙 돌파 · ADX 20 이상 · 손절 ATR×1.5 · 재진입은 2% 앞에서';
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st);return (x.d==='up'?1:-1)*(x.exit-x.en)/risk-x.en*FEE/risk}
 let lastData=null;
 function riskStats(a){
