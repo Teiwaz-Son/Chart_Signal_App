@@ -30,14 +30,28 @@ function sideOf(d,c,ma,vw){
   if(!above&&!below&&vw===ma)return '중립';
   return (upTrend===(d==='up'))?'순방향':'역방향';
 }
+// 추세 강도 ADX(14, 와일더 방식)
+function adx(B,n=14){
+  const o=Array(B.length).fill(null);let tr=0,pd=0,md=0,ax=0,cnt=0;
+  for(let i=1;i<B.length;i++){
+    const up=B[i].h-B[i-1].h,dn=B[i-1].l-B[i].l,t=Math.max(B[i].h-B[i].l,Math.abs(B[i].h-B[i-1].c),Math.abs(B[i].l-B[i-1].c));
+    const p=up>dn&&up>0?up:0,m=dn>up&&dn>0?dn:0;
+    if(i<=n){tr+=t;pd+=p;md+=m;if(i<n)continue}else{tr=tr-tr/n+t;pd=pd-pd/n+p;md=md-md/n+m}
+    const pdi=tr?100*pd/tr:0,mdi=tr?100*md/tr:0,dx=pdi+mdi?100*Math.abs(pdi-mdi)/(pdi+mdi):0;
+    if(cnt<n){ax+=dx;cnt++;if(cnt===n){ax/=n;o[i]=ax}}
+    else{ax=(ax*(n-1)+dx)/n;o[i]=ax}
+  }
+  return o;
+}
 function analyse(B,o={}){
   const O={early:true,vol:true,macd:true,t200:false,stop:'origin',tg:2,...o};
   const c=B.map(b=>b.c),h=B.map(b=>b.h),lo=B.map(b=>b.l),v=B.map(b=>b.v);
-  const r=rsi(c),e20=ema(c,20),e50=ema(c,50),e200=ema(c,200),m200=ma200(B),vw=vwapDaily(B),e26=ema(c,26),atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27),m=ema(c,12).map((x,i)=>x-e26[i]),sg=ema(m,9),va=sma(v,20);
+  const r=rsi(c),e20=ema(c,20),e50=ema(c,50),e200=ema(c,200),m200=ma200(B),vw=vwapDaily(B),e26=ema(c,26),atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27),m=ema(c,12).map((x,i)=>x-e26[i]),sg=ema(m,9),va=sma(v,20),ad=O.adx?adx(B):null;
   const marks=[],log=[],trades=[];let eN=0,eHit=0,state=null,early=null,lastPH=null,lastPL=null,cur=null;
   const openTrade=(d,i,ei)=>{
     if(cur&&!cur.res){cur.res='반대 신호로 종료';cur.exit=c[i];cur.xt=B[i].t}
     if(O.t200&&(d==='up'?c[i]<e200[i]:c[i]>e200[i]))return false;
+    if(O.adx&&!(ad[i]>=O.adx))return false; // 추세가 약하면(ADX 낮음) 진입 안 함
     let st=d==='up'?Infinity:-Infinity;
     if(O.stop==='swing'){const sw=d==='up'?lastPL:lastPH;if(sw&&(d==='up'?sw.p<c[i]:sw.p>c[i]))st=sw.p}
     if(O.stop==='atr')st=d==='up'?c[i]-O.k*atr[i]:c[i]+O.k*atr[i];
@@ -45,7 +59,8 @@ function analyse(B,o={}){
     if(O.cap){const lim=d==='up'?c[i]*(1-O.cap/100):c[i]*(1+O.cap/100);st=d==='up'?Math.max(st,lim):Math.min(st,lim)}
     const en=c[i],risk=Math.abs(en-st);if(!risk)return false;
     const side=sideOf(d,c[i],m200[i],vw[i]);
-    cur={t:B[i].t,d,en,st,side,al:side==='순방향',tg:O.tg?(d==='up'?en+O.tg*risk:en-O.tg*risk):null,res:null};trades.push(cur);return true;
+    if(O.sideOnly&&side!=='순방향')return false; // 200일선·VWAP 순방향일 때만
+    cur={t:B[i].t,d,en,st,r0:risk,ptR:O.pt||0,pt:false,side,al:side==='순방향',tg:O.tg?(d==='up'?en+O.tg*risk:en-O.tg*risk):null,res:null};trades.push(cur);return true;
   };
   for(let i=60;i<B.length;i++){
     if(state===null)state=e20[i]<e50[i]?'down':'up';
@@ -53,6 +68,8 @@ function analyse(B,o={}){
       if(cur.d==='up'){if(lo[i]<=cur.st)cur.res='손절';else if(cur.tg&&h[i]>=cur.tg)cur.res='목표 도달'}
       else{if(h[i]>=cur.st)cur.res='손절';else if(cur.tg&&lo[i]<=cur.tg)cur.res='목표 도달'}
       if(cur.res){cur.exit=cur.res==='손절'?cur.st:cur.tg;cur.xt=B[i].t;cur.xi=i}
+      // 절반 익절: +pt R에 닿으면 절반 정리하고 나머지 손절을 본전으로 올림
+      else if(O.pt&&!cur.pt&&(cur.d==='up'?h[i]>=cur.en+O.pt*cur.r0:lo[i]<=cur.en-O.pt*cur.r0)){cur.pt=true;cur.st=cur.en}
     }
     const j=i-PIV;
     const isPL=lo.slice(j-PIV,i+1).every(x=>x>=lo[j]), isPH=h.slice(j-PIV,i+1).every(x=>x<=h[j]);
@@ -288,7 +305,7 @@ const PRESET={
   '4h':{o:{early:false,tg:0,stop:'atr',k:2},name:'조짐 없이 확정 + 반대 신호까지 · 손절 ATR×2'},
   '1d':{o:{early:false,tg:0},name:'조짐 없이 확정 + 반대 신호까지'}
 };
-function rOf(x){const risk=Math.abs(x.en-x.st);return (x.d==='up'?1:-1)*(x.exit-x.en)/risk-x.en*FEE/risk}
+function rOf(x){const risk=x.r0||Math.abs(x.en-x.st),r=(x.d==='up'?1:-1)*(x.exit-x.en)/risk;return (x.pt?0.5*x.ptR+0.5*r:r)-x.en*FEE/risk}
 function stats(a){
   const t=a.trades.filter(x=>x.res),sum=t.reduce((s,x)=>s+rOf(x),0);
   return{n:t.length,pos:t.filter(x=>rOf(x)>0).length,sum,eN:a.eN,eHit:a.eHit};
@@ -311,7 +328,7 @@ const IVS=[['4h','4시간']];
 let lastData=null;
 function riskStats(a){
   const t=a.trades.filter(x=>x.res);let cum=0,peak=0,mdd=0,run=0,maxRun=0,worst=0;
-  const sp=t.map(x=>Math.abs(x.en-x.st)/x.en*100);
+  const sp=t.map(x=>(x.r0||Math.abs(x.en-x.st))/x.en*100);
   t.forEach(x=>{const r=rOf(x);cum+=r;peak=Math.max(peak,cum);mdd=Math.max(mdd,peak-cum);if(r<0){run++;maxRun=Math.max(maxRun,run)}else run=0;worst=Math.min(worst,r)});
   return{n:t.length,sum:cum,mdd,maxRun,worst,spMax:sp.length?Math.max(...sp):0,spAvg:sp.length?sp.reduce((a,b)=>a+b,0)/sp.length:0};
 }
@@ -340,7 +357,7 @@ function stopTable(){
 function tableText(id){return [...document.querySelectorAll('#'+id+' tr')].map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join(' | ')).join('\n')}
 function summaryText(){
   const iv=$('stIv').value;
-  return `[${base()} 반전 차트 검증 결과 ${new Date().toLocaleString('ko-KR')}]\n수수료 왕복 ${FEE*100}% 반영\n\n## 규칙 비교\n${tableText('btTab')}\n\n## 위험 확인 (1회 손절 금액 ${$('riskAmt').value}원)\n${tableText('rkTab')}\n\n## 손절 후 같은 방향 재진입 비교\n${tableText('reTab')}\n\n## 손절 위치 비교 (${iv})\n${tableText('stTab')}\n\n## 적용 규칙\n`+IVS.map(([k,n])=>`${n}: ${PRESET[k].name}`).join('\n');
+  return `[${base()} 반전 차트 검증 결과 ${new Date().toLocaleString('ko-KR')}]\n수수료 왕복 ${FEE*100}% 반영\n\n## 규칙 비교\n${tableText('btTab')}\n\n## 위험 확인 (1회 손절 금액 ${$('riskAmt').value}원)\n${tableText('rkTab')}\n\n## 승률 올리기 후보\n${tableText('winTab')}\n\n## 손절 후 같은 방향 재진입 비교\n${tableText('reTab')}\n\n## 손절 위치 비교 (${iv})\n${tableText('stTab')}\n\n## 적용 규칙\n`+IVS.map(([k,n])=>`${n}: ${PRESET[k].name}`).join('\n');
 }
 function saveData(){
   if(!lastData)return;
@@ -358,6 +375,26 @@ async function copySummary(){
   const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
   let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();
   $('saveMsg').textContent=ok?'복사했어요. 채팅에 붙여 넣으세요.':'복사가 안 됐어요. 파일 저장을 이용해 주세요.';
+}
+// 승률 올리기 후보 비교 (모두 지금 4시간 규칙 위에 하나씩 추가)
+const WINS=[
+  ['지금 규칙',{}],
+  ['200일선·VWAP 순방향일 때만',{sideOnly:true}],
+  ['+1R에서 절반 익절, 나머지 본전',{pt:1}],
+  ['+1.5R에서 절반 익절, 나머지 본전',{pt:1.5}],
+  ['추세 강할 때만 (ADX 20 이상)',{adx:20}],
+  ['추세 강할 때만 (ADX 25 이상)',{adx:25}],
+  ['순방향만 + 1R 절반 익절',{sideOnly:true,pt:1}],
+  ['ADX 20 + 1R 절반 익절',{adx:20,pt:1}],
+];
+function winTable(){
+  if(!lastData)return;const d=lastData['4h'];
+  if(!d||d.length<300){$('winTab').innerHTML='<tbody><tr><td>데이터 없음</td></tr></tbody>';return}
+  const P=PRESET['4h'].o,rows=WINS.map(([nm,o])=>{const a=analyse(d,{...P,...o}),k=riskStats(a),t=a.trades.filter(x=>x.res);return{nm,k,win:t.length?Math.round(t.filter(x=>rOf(x)>0).length/t.length*100):0}});
+  const bw=Math.max(...rows.map(r=>r.win)),bs=Math.max(...rows.map(r=>r.k.sum)),base=rows[0].k.sum;
+  let html='<thead><tr><th>규칙</th><th>승률</th><th>누적</th><th>거래</th><th>최장 연속 손절</th><th>최대 낙폭</th></tr></thead><tbody>';
+  rows.forEach(({nm,k,win},ri)=>{html+=`<tr${ri?'':' class="cur"'}><td>${nm}${ri&&base>0&&k.sum<base*0.7?'<br><small>누적이 많이 줄어요</small>':''}</td><td${win===bw?' class="best"':''}>${win}%</td><td${k.sum===bs?' class="best"':''} style="color:${k.sum>=0?'var(--up)':'var(--dn)'}">${k.sum>=0?'+':''}${k.sum.toFixed(1)}R</td><td>${k.n}회</td><td>${k.maxRun}회</td><td style="color:var(--dn)">−${k.mdd.toFixed(1)}R</td></tr>`});
+  $('winTab').innerHTML=html+'</tbody>';
 }
 // 손절 후 같은 방향 재진입 허용 vs 지금 규칙
 function reTable(){
@@ -378,7 +415,7 @@ function riskTable(){
     const P=PRESET[iv],k=riskStats(analyse(d,P.o));
     html+=`<tr><td>${nm}<br><small>${P.name}</small></td><td>${k.n}회</td><td style="color:${k.sum>=0?'var(--up)':'var(--dn)'}">${k.sum>=0?'+':''}${k.sum.toFixed(1)}R<br><small>${won(k.sum)}</small></td><td>${k.spAvg.toFixed(1)}% / ${k.spMax.toFixed(1)}%</td><td>${k.maxRun}회<br><small>${won(-k.maxRun)}</small></td><td style="color:var(--dn)">−${k.mdd.toFixed(1)}R<br><small>−${won(k.mdd)}</small></td></tr>`;
   });
-  $('rkTab').innerHTML=html+'</tbody>';$('rk').hidden=false;stopTable();reTable();
+  $('rkTab').innerHTML=html+'</tbody>';$('rk').hidden=false;stopTable();reTable();winTable();
 }
 async function backtest(){
   const btn=$('btRun'),msg=$('btMsg'),tab=$('btTab');btn.disabled=true;
