@@ -1,7 +1,7 @@
 {
 const KST=9*3600, PIV=5, WINDOW=40;
 const $=id=>document.getElementById(id);
-let symbol='BTCUSDT',PD=2,plan=null,interval='1h', bars=[], daily=[], ws=null, chart, candle, stopS, entS, maS, vwS, token=0, plines=[];
+let symbol='BTCUSDT',PD=2,plan=null,interval='1h', bars=[], daily=[], ws=null, chart, candle, stopS, entS, maS, wkS, weekly=[], vwS, token=0, plines=[];
 interval='4h';
 
 const ema=(a,n)=>{const k=2/(n+1),o=[];let p;a.forEach((v,i)=>{p=i?v*k+p*(1-k):v;o.push(p)});return o};
@@ -14,6 +14,19 @@ function ma200(B){
   const dc=daily.map(b=>b.c),dm=sma(dc,200);let k=-1;
   B.forEach((b,i)=>{const D=dayOf(b.t);while(k+1<daily.length&&dayOf(daily[k+1].t)<D)k++;if(k>=0)out[i]=dm[k]});
   return out;
+}
+// 200주선: 4시간봉이 속한 주(월요일 UTC 0시 시작)의 직전까지 마감된 주봉 200개 종가 평균 (참고용, 신호와 무관)
+// 선물은 2019년 9월부터라 기록이 짧아서, 현물 주봉이 있으면 현물로 계산
+const weekOf=t=>Math.floor(((t-KST)/86400+3)/7); // 1970-01-01은 목요일 → 월요일 기준 주 번호
+function ma200w(B){
+  const out=Array(B.length).fill(null);if(weekly.length<200)return out;
+  const wm=sma(weekly.map(b=>b.c),200);let k=-1;
+  B.forEach((b,i)=>{const W=weekOf(b.t);while(k+1<weekly.length&&weekOf(weekly[k+1].t)<W)k++;if(k>=0)out[i]=wm[k]});
+  return out;
+}
+async function loadWeekly(){
+  for(const mk of ['spot','futures']){const d=await klines('','1w',mk);if(d&&d.length)return d.filter(x=>x[6]<Date.now()).map(toBar)}
+  return [];
 }
 // 일간 VWAP: UTC 0시마다 새로 시작, 대표가격 (고+저+종)/3 을 거래량으로 가중
 function vwapDaily(B){
@@ -151,9 +164,11 @@ function render(){
   stopS.setData(seg(sv));entS.setData(seg(ev));
   const cm=ma200(bars),cv=vwapDaily(bars);
   maS.setData(bars.map((b,i)=>cm[i]==null?{time:b.t}:{time:b.t,value:cm[i]}));
+  const cw=ma200w(bars);wkS.setData(bars.map((b,i)=>cw[i]==null?{time:b.t}:{time:b.t,value:cw[i]}));
   vwS.setData(bars.map((b,i)=>{const o={time:b.t,value:cv[i]},nx=bars[i+1];if(nx&&dayOf(nx.t)!==dayOf(b.t))o.color='rgba(0,0,0,0)';return o}));
   {const n=bars.length-1,lp=bars[n].c,ma=cm[n],vv=cv[n],pct=x=>{const d=(lp-x)/x*100;return ` (${d>=0?'+':''}${d.toFixed(2)}%)`};
    $('rMa').textContent=ma==null?'데이터 부족':fmt(ma)+pct(ma);$('rVw').textContent=fmt(vv)+pct(vv);
+   {const w=cw[n];$('rWk').textContent=w==null?'데이터 부족 (주봉 200개 필요)':fmt(w)+pct(w)}
    const up=ma!=null&&lp>ma&&lp>vv,dn=ma!=null&&lp<ma&&lp<vv,rp=$('rPos');
    const mid=ma!=null&&!up&&!dn,mu=mid&&vv>ma;rp.textContent=ma==null?'200일선 데이터 부족':up?'둘 다 위 · 롱이 순방향':dn?'둘 다 아래 · 숏이 순방향':mu?'사이 · VWAP이 위라 롱이 순방향':'사이 · VWAP이 아래라 숏이 순방향';rp.style.color=up||mu?'var(--up)':'var(--dn)';if(ma==null)rp.style.color='var(--mute)';}
   plines.forEach(p=>candle.removePriceLine(p));plines=[];
@@ -425,7 +440,7 @@ function setSymbol(v){
   document.title=(NAMES[base()]||base())+' · Chart Signal';
   lastData=null;plan=null;bars=[];daily=[];vpMap=new Map();$('vpWhy').hidden=true;['btTab','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
-  $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);stopS.setData([]);entS.setData([]);maS.setData([]);vwS.setData([]);['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
+  $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);stopS.setData([]);entS.setData([]);maS.setData([]);wkS.setData([]);weekly=[];vwS.setData([]);['rMa','rWk','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   load();
 }
 async function load(){
@@ -439,13 +454,13 @@ async function load(){
   if(my!==token)return;
   if(!data){const f=await klines('',interval,'spot');if(my!==token)return;if(f&&f.length){market='spot';data=f}}
   showMarket();
-  const dd=await loadDaily(1);
+  const [dd,wk]=await Promise.all([loadDaily(1),loadWeekly()]);
   if(my!==token)return;
-  daily=dd;
+  daily=dd;weekly=wk;
   if(!data){$('msg').textContent=`${symbol} 시세를 불러오지 못했어요. 종목 이름이 맞는지, 인터넷이 연결됐는지 확인해 주세요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.`;setLive('off','연결 안 됨');return}
   bars=data.map(toBar);$('msg').hidden=true;try{localStorage.setItem('btcSym',symbol)}catch(e){}
   const lp=bars[bars.length-1].c;PD=lp>=1000?2:lp>=10?3:lp>=1?4:lp>=0.01?5:7;
-  const pf={type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)};candle.applyOptions({priceFormat:pf});stopS.applyOptions({priceFormat:pf});entS.applyOptions({priceFormat:pf});maS.applyOptions({priceFormat:pf});vwS.applyOptions({priceFormat:pf});
+  const pf={type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)};candle.applyOptions({priceFormat:pf});stopS.applyOptions({priceFormat:pf});entS.applyOptions({priceFormat:pf});maS.applyOptions({priceFormat:pf});wkS.applyOptions({priceFormat:pf});vwS.applyOptions({priceFormat:pf});
   // 새 종목에 맞게 화면 초기화: 세로 가격 눈금 자동 맞춤, 가로 확대·위치를 기본값으로 되돌리고 최신 봉으로
   chart.priceScale('right').applyOptions({autoScale:true});
   render();head();
@@ -490,6 +505,7 @@ function init(){
   chart=LightweightCharts.createChart(el,{autoSize:true,layout:{background:{color:'#151a21'},textColor:'#8a93a0',fontFamily:'Noto Sans KR, system-ui'},grid:{vertLines:{color:'#1d232b'},horzLines:{color:'#1d232b'}},rightPriceScale:{borderColor:'#262d36'},timeScale:{borderColor:'#262d36',timeVisible:true,rightOffset:6,barSpacing:8},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:false}});
   stopS=chart.addLineSeries({title:'손절',color:'#ea3943',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   entS=chart.addLineSeries({title:'진입',color:'rgba(234,236,239,.7)',lineWidth:1,lineStyle:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+  wkS=chart.addLineSeries({title:'200주',color:'rgba(46,204,113,.9)',lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   maS=chart.addLineSeries({title:'200일',color:'rgba(79,140,255,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   vwS=chart.addLineSeries({title:'VWAP',color:'rgba(255,159,67,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(r&&r.from<40)loadOlder()});
