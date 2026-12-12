@@ -148,6 +148,7 @@ function render(){
   if(T){pl.textContent=(T.d==='up'?'롱 (매수)':'숏 (매도)')+' · '+fmtT(T.t);pl.style.color=T.d==='up'?'#00e5ff':'#c13cff';
     const pa=$('pal');pa.textContent=T.al?'순방향 (위험 1배)':T.side+' (위험 절반)';pa.style.color=T.al?'var(--up)':T.side==='역방향'?'var(--warn)':'var(--mute)';$('pen').textContent=fmt(T.en);$('pst').textContent=fmt(T.st)+pc(T.st);$('ptg').textContent=T.tg==null?'반대 신호가 날 때까지':fmt(T.tg)+pc(T.tg);$('pres').textContent=T.res||'진행 중';}
   else{pl.textContent='확정 신호 대기';pl.style.color='var(--mute)';['pal','pen','pst','ptg','pres'].forEach(id=>$(id).textContent='—')}
+  vpReq&&vpReq();vpSchedule();
   plan=T||null;calc();
   const done=a.trades.filter(x=>x.res),win=done.filter(x=>rOf(x)>0).length,sumR=done.reduce((q,x)=>q+rOf(x),0);
   $('pstat').textContent=done.length?`${done.length}번 중 이익 ${win} · 손실 ${done.length-win} · ${sumR>=0?'+':''}${sumR.toFixed(1)}R`:'—';
@@ -202,7 +203,56 @@ async function loadOlder(){
     $('hist').textContent=(oldDone?'상장 시점까지 모두 불러왔어요 · ':'')+`${d0.getUTCFullYear()}.${String(d0.getUTCMonth()+1).padStart(2,'0')}부터 ${bars.length.toLocaleString()}봉`;
   }finally{if(my===token)loadingOld=false}
 }
-function nav(a){if(a==='now'&&chart)chart.timeScale().scrollToRealTime()}
+function nav(a){if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+// 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
+const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30;
+// 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
+const vpBig=i=>{if(i<VP_LOOK)return false;let m=0;for(let k=i-VP_LOOK;k<i;k++)m=Math.max(m,bars[k].v);return bars[i].v>m};
+let vpOn=true,vpMap=new Map(),vpBusy=false,vpTimer=null,vpLiveAt=0,vpReq=null;
+function vpCompute(B,sub){
+  const lo=B.l,hi=B.h;if(!(hi>lo)||!sub.length)return null;
+  const step=(hi-lo)/VP_BINS,v=Array(VP_BINS).fill(0);
+  sub.forEach(b=>{const r=b.h-b.l;
+    if(r<=0){v[Math.max(0,Math.min(VP_BINS-1,Math.floor((b.c-lo)/step)))]+=b.v;return}
+    for(let k=0;k<VP_BINS;k++){const a=lo+k*step,ov=Math.min(a+step,b.h)-Math.max(a,b.l);if(ov>0)v[k]+=b.v*ov/r}});
+  return{lo,step,v,max:Math.max(...v)};
+}
+async function vpFetch(list){ // list: 4시간봉들(시간순), 최대 20개씩 5분봉 한 번에
+  const my=token,H=4*3600;
+  const groups=[];list.forEach(B=>{const g=groups[groups.length-1];if(g&&B.t-g[0].t<20*H)g.push(B);else groups.push([B])});
+  for(const grp of groups){
+    const st=(grp[0].t-KST)*1000,en=(grp[grp.length-1].t+H-KST)*1000-1;
+    const d=await klines(`&startTime=${st}&endTime=${en}`,'5m');if(my!==token)return;if(!d)return;
+    const sub=d.map(toBar);
+    grp.forEach(B=>{const p=vpCompute(B,sub.filter(x=>x.t>=B.t&&x.t<B.t+H));if(p)vpMap.set(B.t,p)});
+    vpReq&&vpReq();
+  }
+}
+async function vpLoad(){
+  if(!vpOn||vpBusy||!chart||bars.length<2)return;
+  const r=chart.timeScale().getVisibleLogicalRange();if(!r)return;
+  const sp=chart.timeScale().timeToCoordinate(bars[1].t)-chart.timeScale().timeToCoordinate(bars[0].t);if(!(sp>=VP_MIN_SPACING))return;
+  const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to));
+  const need=[];for(let i=i1;i>=i0&&need.length<VP_MAX;i--){const b=bars[i];if(!vpBig(i))continue;if(!vpMap.has(b.t)||i===bars.length-1&&Date.now()-vpLiveAt>60e3)need.push(b)}
+  if(!need.length)return;
+  vpBusy=true;try{if(need.includes(bars[bars.length-1]))vpLiveAt=Date.now();await vpFetch(need.reverse())}finally{vpBusy=false}
+}
+const vpSchedule=()=>{clearTimeout(vpTimer);vpTimer=setTimeout(vpLoad,300)};
+const vpPrim={
+  attached(p){vpReq=p.requestUpdate},detached(){vpReq=null},updateAllViews(){},
+  paneViews(){return[{zOrder:()=> 'top',renderer:()=>({draw:target=>{
+    if(!vpOn||bars.length<2)return;
+    const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();if(!r)return;
+    const sp=ts.timeToCoordinate(bars[1].t)-ts.timeToCoordinate(bars[0].t);if(!(sp>=VP_MIN_SPACING))return;
+    target.useBitmapCoordinateSpace(({context:ctx,horizontalPixelRatio:hr,verticalPixelRatio:vr})=>{
+      const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to)),half=sp*0.45,lw=Math.max(1,Math.round(2*vr));
+      ctx.fillStyle='#ffffff';
+      for(let i=i0;i<=i1;i++){if(!vpBig(i))continue;const b=bars[i],p=vpMap.get(b.t);if(!p||!p.max)continue;
+        const x=ts.timeToCoordinate(b.t);if(x==null)continue;
+        const k=p.v.indexOf(p.max),y=candle.priceToCoordinate(p.lo+(k+0.5)*p.step);if(y==null)continue;
+        ctx.fillRect(Math.round((x-half)*hr),Math.round(y*vr)-(lw>>1),Math.max(1,Math.round((2*half+sp*2)*hr)),lw)}
+    })}})}]}
+};
 const FEE=0.0008;
 const PRESET={
   '15m':{o:{t200:true,tg:0},name:'200EMA 방향 + 반대 신호까지'},
@@ -330,7 +380,7 @@ function setSymbol(v){
   const opt=[...$('sym').options].some(o=>o.value===v);$('sym').value=opt?v:'custom';$('symCustom').hidden=opt;if(!opt)$('symIn').value=base();
   $('symName').textContent=NAMES[base()]||base();$('symWarn').hidden=v==='BTCUSDT';
   document.title=(NAMES[base()]||base())+' · Chart Signal';
-  lastData=null;plan=null;bars=[];daily=[];['btTab','rk','save','btNote'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='원인 찾기 실행';
+  lastData=null;plan=null;bars=[];daily=[];vpMap=new Map();['btTab','rk','save','btNote'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='원인 찾기 실행';
   ['plan','pal','pen','pst','ptg','pres','pstat','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
   $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);stopS.setData([]);entS.setData([]);maS.setData([]);vwS.setData([]);['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   load();
@@ -390,6 +440,9 @@ function init(){
   $('btCopy').addEventListener('click',copySummary);
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});
   candle=chart.addCandlestickSeries({upColor:'#16c784',downColor:'#ea3943',borderVisible:false,wickUpColor:'#16c784',wickDownColor:'#ea3943'});
+  candle.attachPrimitive(vpPrim);
+  try{vpOn=localStorage.getItem('btcVp')!=='0'}catch(e){}$('vpBtn').setAttribute('aria-pressed',vpOn);
+  chart.timeScale().subscribeVisibleLogicalRangeChange(vpSchedule);
   let sv='BTCUSDT';try{sv=localStorage.getItem('btcSym')||sv}catch(e){}
   setSymbol(sv);
 }
