@@ -40,6 +40,7 @@ h1{font-size:clamp(24px,3.4vw,34px);line-height:1.1;letter-spacing:-.02em;margin
 .nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
 .nav button{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;min-width:48px;padding:0 14px;cursor:pointer}
 .nav button:active{background:#2b3139}
+.nav button[aria-pressed=true]{border-color:#4472c4;color:#9db8ff}
 #hist{margin-left:auto}
 .calc{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 .crow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;padding:4px 0}
@@ -122,6 +123,7 @@ aside{display:flex;flex-direction:column;gap:12px}
       <div id="chart"><div id="cd" hidden></div><div id="msg">바이낸스에서 시세를 불러오는 중…</div></div>
       <div class="nav" id="nav">
         <button data-a="now">최신으로</button>
+        <button data-a="vp" id="vpBtn" aria-pressed="true" title="확대하면 캔들 옆에 가격대별 거래량이 보여요">가격대 거래량</button>
         <span class="live">한 손가락으로 좌우 이동 · 두 손가락으로 확대·축소</span>
         <span id="hist" class="live"></span>
       </div>
