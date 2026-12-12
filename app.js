@@ -166,7 +166,6 @@ function head(){
 const toBar=k=>({t:Math.floor(k[0]/1000)+KST,o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]});
 
 let loadingOld=false, oldDone=false;
-const MAXBARS=8000;
 async function klines(extra,iv=interval){
   for(const h of ['https://data-api.binance.vision','https://api.binance.com']){
     try{const r=await fetch(`${h}/api/v3/klines?symbol=${symbol}&interval=${iv}&limit=1000${extra}`);if(r.ok)return await r.json()}catch(e){}
@@ -178,6 +177,32 @@ async function loadDaily(pages=1){
   for(let k=0;k<pages;k++){const d=await klines(end,'1d');if(!d||!d.length)break;all=d.filter(x=>x[6]<Date.now()).map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}
   return all;
 }
+// 왼쪽(과거)으로 끌면 예전 봉 1000개씩 이어서 불러옴. 바이낸스 상장 시점까지.
+async function loadOlder(){
+  if(loadingOld||oldDone||!bars.length)return;
+  loadingOld=true;const my=token;$('hist').textContent='예전 봉 불러오는 중…';
+  try{
+    const d=await klines(`&endTime=${(bars[0].t-KST)*1000-1}`);
+    if(my!==token)return;
+    if(!d){$('hist').textContent='예전 봉을 못 불러왔어요. 다시 끌어 보세요.';return}
+    const older=d.map(toBar).filter(b=>b.t<bars[0].t);
+    if(d.length<1000)oldDone=true;
+    if(older.length){
+      // 200일선 계산에 필요한 일봉도 그만큼 더 확보
+      if(daily.length&&dayOf(older[0].t)-200<dayOf(daily[0].t)){
+        const dd=await klines(`&endTime=${(daily[0].t-KST)*1000-1}`,'1d');
+        if(my!==token)return;
+        if(dd&&dd.length)daily=dd.map(toBar).filter(b=>b.t<daily[0].t).concat(daily);
+      }
+      const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();
+      bars=older.concat(bars);render();
+      if(r)ts.setVisibleLogicalRange({from:r.from+older.length,to:r.to+older.length});
+    }
+    const d0=new Date((bars[0].t-KST)*1000);
+    $('hist').textContent=(oldDone?'상장 시점까지 모두 불러왔어요 · ':'')+`${d0.getUTCFullYear()}.${String(d0.getUTCMonth()+1).padStart(2,'0')}부터 ${bars.length.toLocaleString()}봉`;
+  }finally{if(my===token)loadingOld=false}
+}
+function nav(a){if(a==='now'&&chart)chart.timeScale().scrollToRealTime()}
 const FEE=0.0008;
 const PRESET={
   '15m':{o:{t200:true,tg:0},name:'200EMA 방향 + 반대 신호까지'},
@@ -304,7 +329,7 @@ function setSymbol(v){
   symbol=v;
   const opt=[...$('sym').options].some(o=>o.value===v);$('sym').value=opt?v:'custom';$('symCustom').hidden=opt;if(!opt)$('symIn').value=base();
   $('symName').textContent=NAMES[base()]||base();$('symWarn').hidden=v==='BTCUSDT';
-  document.title=(NAMES[base()]||base())+' 4시간봉 반전';
+  document.title=(NAMES[base()]||base())+' · Chart Signal';
   lastData=null;plan=null;bars=[];daily=[];['btTab','rk','save','btNote'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='원인 찾기 실행';
   ['plan','pal','pen','pst','ptg','pres','pstat','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
   $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);stopS.setData([]);entS.setData([]);maS.setData([]);vwS.setData([]);['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
