@@ -45,7 +45,7 @@ function adx(B,n=14){
 // 진입 규칙 (4시간봉)
 // 롱: 하락 추세 중 종가가 직전 스윙 고점 돌파 + 20EMA 위 + MACD가 시그널 위 + 거래량이 20봉 평균 이상 (숏은 반대)
 // 진입은 추세가 강할 때만 (ADX 20 이상). 손절은 진입가에서 ATR×2, 목표 없이 반대 신호가 날 때까지 보유.
-const ADX_MIN=20,ATR_K=2;
+const ADX_MIN=20,ATR_K=2,RE_MIN=0.02; // 재진입은 원래 진입가보다 2% 이상 유리한 가격에서만
 function analyse(B){
   const c=B.map(b=>b.c),h=B.map(b=>b.h),lo=B.map(b=>b.l),v=B.map(b=>b.v);
   const e20=ema(c,20),e50=ema(c,50),m200=ma200(B),vw=vwapDaily(B),e26=ema(c,26),m=ema(c,12).map((x,i)=>x-e26[i]),sg=ema(m,9),va=sma(v,20),ad=adx(B);
@@ -67,8 +67,8 @@ function analyse(B){
     const t=B[i].t,volOk=v[i]>=(va[i]||0),why=x=>x+(ad[i]>=ADX_MIN?'':' · ADX '+Math.round(ad[i]||0)+', 진입 안 함');
     // 재진입: 손절로 끝났고 추세가 그대로면, 손절 뒤 새로 생긴 스윙 고점(숏은 저점)을 다시 넘을 때 같은 방향으로 진입 (ADX 20 조건 포함)
     if(cur&&cur.res==='손절'&&cur.d===state&&cur.xi<i){
-      const up=state==='up',sw=up?lastPH:lastPL;
-      if(sw&&sw.i>=cur.xi&&sw.i!==reUsed&&(up?c[i]>sw.p&&c[i]>e20[i]&&m[i]>sg[i]:c[i]<sw.p&&c[i]<e20[i]&&m[i]<sg[i])&&volOk){
+      const up=state==='up',sw=up?lastPH:lastPL,lv=sw&&(up?Math.max(sw.p,cur.en*(1+RE_MIN)):Math.min(sw.p,cur.en*(1-RE_MIN)));
+      if(sw&&sw.i>=cur.xi&&sw.i!==reUsed&&(up?c[i]>lv&&c[i]>e20[i]&&m[i]>sg[i]:c[i]<lv&&c[i]<e20[i]&&m[i]<sg[i])&&volOk){
         reUsed=sw.i;const ok=openTrade(state,i);
         marks.push(ok?{time:t,position:up?'belowBar':'aboveBar',color:up?'#00e5ff':'#c13cff',shape:up?'arrowUp':'arrowDown',size:2,text:(up?'롱':'숏')+' 재진입 · '+cur.side}:{time:t,position:up?'belowBar':'aboveBar',color:'#6b7480',shape:up?'arrowUp':'arrowDown',size:1,text:'추세 약함'});
         log.push({t,ok,d:state,why:why('손절 후 재진입'),p:c[i]});
@@ -87,7 +87,7 @@ function analyse(B){
   const n=B.length-1;
   // 다음 신호가 나오려면 넘어야 할 가격: 하락 추세면 직전 스윙 고점(롱), 상승 추세면 직전 스윙 저점(숏)
   const nx=[];
-  if(cur&&cur.res==='손절'&&cur.d===state){const up=state==='up',sw=up?lastPH:lastPL;nx.push({d:state,re:true,p:sw&&sw.i>=cur.xi&&sw.i!==reUsed?sw.p:null})}
+  if(cur&&cur.res==='손절'&&cur.d===state){const up=state==='up',sw=up?lastPH:lastPL;nx.push({d:state,re:true,p:sw&&sw.i>=cur.xi&&sw.i!==reUsed?(up?Math.max(sw.p,cur.en*(1+RE_MIN)):Math.min(sw.p,cur.en*(1-RE_MIN))):null})}
   const fl=state==='down'?(lastPH&&{d:'up',p:lastPH.p}):(lastPL&&{d:'down',p:lastPL.p});if(fl)nx.push(fl);
   return{marks,log,trades,cur,state,adx:ad[n],next:nx,m200,vw};
 }
@@ -286,7 +286,7 @@ const vpPrim={
     })}})}]}
 };
 const FEE=0.0008;
-const RULE='스윙 돌파 · ADX 20 이상 · 손절 ATR×2 · 손절 후 재진입';
+const RULE='스윙 돌파 · ADX 20 이상 · 손절 ATR×2 · 재진입은 2% 앞에서';
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st);return (x.d==='up'?1:-1)*(x.exit-x.en)/risk-x.en*FEE/risk}
 let lastData=null;
 function riskStats(a){
