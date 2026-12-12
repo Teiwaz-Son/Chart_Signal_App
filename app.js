@@ -205,7 +205,7 @@ async function loadOlder(){
 }
 function nav(a){if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
-const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30;
+const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
 const vpBig=i=>{if(i<VP_LOOK)return false;let m=0;for(let k=i-VP_LOOK;k<i;k++)m=Math.max(m,bars[k].v);return bars[i].v>m};
 let vpOn=true,vpMap=new Map(),vpBusy=false,vpTimer=null,vpLiveAt=0,vpReq=null;
@@ -233,7 +233,7 @@ async function vpLoad(){
   const r=chart.timeScale().getVisibleLogicalRange();if(!r)return;
   const sp=chart.timeScale().timeToCoordinate(bars[1].t)-chart.timeScale().timeToCoordinate(bars[0].t);if(!(sp>=VP_MIN_SPACING))return;
   const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to));
-  const need=[];for(let i=i1;i>=i0&&need.length<VP_MAX;i--){const b=bars[i];if(!vpBig(i))continue;if(!vpMap.has(b.t)||i===bars.length-1&&Date.now()-vpLiveAt>60e3)need.push(b)}
+  const need=[];for(let i=i1;i>=Math.max(0,i0-VP_BACK)&&need.length<VP_MAX;i--){const b=bars[i];if(!vpBig(i))continue;if(!vpMap.has(b.t)||i===bars.length-1&&Date.now()-vpLiveAt>60e3)need.push(b)}
   if(!need.length)return;
   vpBusy=true;try{if(need.includes(bars[bars.length-1]))vpLiveAt=Date.now();await vpFetch(need.reverse())}finally{vpBusy=false}
 }
@@ -244,13 +244,17 @@ const vpPrim={
     if(!vpOn||bars.length<2)return;
     const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();if(!r)return;
     const sp=ts.timeToCoordinate(bars[1].t)-ts.timeToCoordinate(bars[0].t);if(!(sp>=VP_MIN_SPACING))return;
-    target.useBitmapCoordinateSpace(({context:ctx,horizontalPixelRatio:hr,verticalPixelRatio:vr})=>{
-      const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to)),half=sp*0.45,lw=Math.max(1,Math.round(2*vr));
+    target.useBitmapCoordinateSpace(({context:ctx,horizontalPixelRatio:hr,verticalPixelRatio:vr,mediaSize})=>{
+      // 선은 이후 캔들 종가가 선 반대편으로 넘어갈 때(돌파)까지 오른쪽으로 연장
+      const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to)),half=sp*0.45,lw=Math.max(1,Math.round(2*vr)),W=mediaSize.width;
       ctx.fillStyle='#ffffff';
-      for(let i=i0;i<=i1;i++){if(!vpBig(i))continue;const b=bars[i],p=vpMap.get(b.t);if(!p||!p.max)continue;
-        const x=ts.timeToCoordinate(b.t);if(x==null)continue;
-        const k=p.v.indexOf(p.max),y=candle.priceToCoordinate(p.lo+(k+0.5)*p.step);if(y==null)continue;
-        ctx.fillRect(Math.round((x-half)*hr),Math.round(y*vr)-(lw>>1),Math.max(1,Math.round((2*half+sp*2)*hr)),lw)}
+      for(let i=Math.max(0,i0-VP_BACK);i<=i1;i++){if(!vpBig(i))continue;const b=bars[i],p=vpMap.get(b.t);if(!p||!p.max)continue;
+        const k=p.v.indexOf(p.max),price=p.lo+(k+0.5)*p.step,y=candle.priceToCoordinate(price);if(y==null)continue;
+        let side=Math.sign(b.c-price),end=-1;
+        for(let j=i+1;j<bars.length;j++){const s2=Math.sign(bars[j].c-price);if(!s2)continue;if(!side){side=s2;continue}if(s2!==side){end=j;break}}
+        const x0=ts.logicalToCoordinate(i)-half,x1=end<0?W:ts.logicalToCoordinate(end);
+        if(x1==null||x0==null||x1<0||x0>W)continue;
+        ctx.fillRect(Math.round(x0*hr),Math.round(y*vr)-(lw>>1),Math.max(1,Math.round((x1-x0)*hr)),lw)}
     })}})}]}
 };
 const FEE=0.0008;
