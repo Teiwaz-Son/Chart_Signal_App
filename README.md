@@ -11,8 +11,16 @@
 
 ## 파일 구성
 
-- `index.html` 차트 본체
+- `index.html` 차트 화면
+- `app.js` 차트 계산·동작 코드
 - `manifest.webmanifest` 앱 이름·아이콘 정보
 - `sw.js` 인터넷이 끊겨도 앱 화면이 열리게 해 주는 파일 (시세는 항상 새로 받음)
 - `icons/` 앱 아이콘
 - `vendor/` 차트 라이브러리 [lightweight-charts](https://github.com/tradingview/lightweight-charts) 4.1.3 (Apache-2.0)
+
+## 보안
+
+- 로그인, 비밀번호, API 키가 없어요. 바이낸스 공개 시세만 읽어요.
+- 시드·손절 비율 같은 입력값은 이 기기 브라우저 안에만 저장돼요.
+- 차트 라이브러리를 저장소에 직접 넣어 외부 서버가 바뀌어도 영향이 없어요.
+- 보안 규칙(CSP)으로 이 사이트 파일과 바이낸스 시세, 구글 글꼴 외의 연결과 스크립트 실행을 막아요.
