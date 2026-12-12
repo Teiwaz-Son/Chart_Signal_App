@@ -180,12 +180,16 @@ function head(){
 const toBar=k=>({t:Math.floor(k[0]/1000)+KST,o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]});
 
 let loadingOld=false, oldDone=false;
-async function klines(extra,iv=interval){
-  for(const h of ['https://data-api.binance.vision','https://api.binance.com']){
-    try{const r=await fetch(`${h}/api/v3/klines?symbol=${symbol}&interval=${iv}&limit=1000${extra}`);if(r.ok)return await r.json()}catch(e){}
+// 현물(spot)에 없는 코인은 선물(USDⓈ-M)로 자동 전환
+let market='spot';
+const KL={spot:['https://data-api.binance.vision/api/v3/klines','https://api.binance.com/api/v3/klines'],futures:['https://fapi.binance.com/fapi/v1/klines']};
+async function klines(extra,iv=interval,mk=market){
+  for(const u of KL[mk]){
+    try{const r=await fetch(`${u}?symbol=${symbol}&interval=${iv}&limit=1000${extra}`);if(r.ok)return await r.json()}catch(e){}
   }
   return null;
 }
+function showMarket(){const m=$('mkt');m.textContent=market==='futures'?'선물 시세':'현물 시세';m.style.color=market==='futures'?'var(--warn)':'var(--mute)'}
 async function loadDaily(pages=1){
   let all=[],end='';
   for(let k=0;k<pages;k++){const d=await klines(end,'1d');if(!d||!d.length)break;all=d.filter(x=>x[6]<Date.now()).map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}
@@ -310,7 +314,7 @@ function summaryText(){
 }
 function saveData(){
   if(!lastData)return;
-  const out={source:'Binance '+symbol+' klines',symbol,saved:new Date().toISOString(),columns:['openTimeUTCms','open','high','low','close','volume'],fee:FEE,rule:RULE,summary:summaryText(),klines:{}};
+  const out={source:'Binance '+(market==='futures'?'USDⓈ-M futures ':'spot ')+symbol+' klines',symbol,market,saved:new Date().toISOString(),columns:['openTimeUTCms','open','high','low','close','volume'],fee:FEE,rule:RULE,summary:summaryText(),klines:{}};
   out.klines['4h']=(lastData['4h']||[]).map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v]);out.klines['1d']=daily.map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v]);
   const d=new Date(),p=n=>String(n).padStart(2,'0');
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
@@ -377,7 +381,11 @@ async function load(){
   $('msg').hidden=false;$('msg').textContent='바이낸스에서 시세를 불러오는 중…';
   if(ws){ws.onclose=null;ws.close();ws=null}
   oldDone=false;loadingOld=false;$('hist').textContent='';
-  const [data,dd]=await Promise.all([klines(''),loadDaily(1)]);
+  market='spot';let data=await klines('');
+  if(my!==token)return;
+  if(!data){const f=await klines('',interval,'futures');if(my!==token)return;if(f&&f.length){market='futures';data=f}}
+  showMarket();
+  const dd=await loadDaily(1);
   if(my!==token)return;
   daily=dd;
   if(!data){$('msg').textContent=`${symbol} 시세를 불러오지 못했어요. 종목 이름이 맞는지, 인터넷이 연결됐는지 확인해 주세요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.`;$('live').textContent='연결 안 됨';return}
@@ -389,7 +397,7 @@ async function load(){
 }
 
 function connect(my){
-  try{ws=new WebSocket(`wss://data-stream.binance.vision/ws/${symbol.toLowerCase()}@kline_${interval}`)}catch(e){$('live').textContent='실시간 끊김';return}
+  try{ws=new WebSocket(`${market==='futures'?'wss://fstream.binance.com':'wss://data-stream.binance.vision'}/ws/${symbol.toLowerCase()}@kline_${interval}`)}catch(e){$('live').textContent='실시간 끊김';return}
   ws.onopen=()=>{$('live').textContent='● 실시간'};
   ws.onmessage=ev=>{
     if(my!==token)return;
