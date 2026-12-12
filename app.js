@@ -122,8 +122,8 @@ function calc(){
   if(!plan){['cLoss','cPos','cQty','cLev','cMar','cLiq'].forEach(i=>set(i,'—'));set('cNote','확정 신호가 나오면 자동으로 계산돼요.');return}
   const sp=Math.abs(plan.en-plan.st)/plan.en;
   if(!seed||!rp){['cLoss','cPos','cQty','cLev','cMar','cLiq'].forEach(i=>set(i,'—'));set('cNote',`시드를 넣으면 계산돼요. 이번 손절 폭은 ${(sp*100).toFixed(2)}%예요.`);return}
-  const erp=plan.al?rp:rp/2,loss=seed*erp/100,pos=loss/sp,qty=pos/plan.en,lev=pos/seed;
-  set('cLoss',f(loss)+' USDT ('+(+erp.toFixed(2))+'%'+(plan.al?'':', '+plan.side+'이라 절반')+')');set('cPos',f(pos)+' USDT');set('cQty',f(qty,qty>=100?1:4)+' '+base());
+  const erp=rp,loss=seed*erp/100,pos=loss/sp,qty=pos/plan.en,lev=pos/seed;
+  set('cLoss',f(loss)+' USDT ('+(+erp.toFixed(2))+'%'+(plan.side?', '+plan.side:'')+')');set('cPos',f(pos)+' USDT');set('cQty',f(qty,qty>=100?1:4)+' '+base());
   set('cLev',lev<=1?'가능 (시드의 '+Math.round(lev*100)+'%)':Math.ceil(lev*10)/10+'배 이상 필요');
   const mar=pos/L,MMR=0.005,liq=plan.d==='up'?plan.en*(1-1/L+MMR):plan.en*(1+1/L-MMR);
   set('cMar',f(mar)+' USDT'+(mar>seed?' (시드 초과)':''));
@@ -174,7 +174,7 @@ function render(){
   if(live&&T.tg!=null)plines=[candle.createPriceLine({price:T.tg,color:'#16c784',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'목표'})];
   const pl=$('plan');
   if(T){pl.textContent=(T.d==='up'?'롱 (매수)':'숏 (매도)')+' · '+fmtT(T.t);pl.style.color=T.d==='up'?'#00e5ff':'#c13cff';
-    const pa=$('pal');pa.textContent=T.al?'순방향 (위험 1배)':T.side+' (위험 절반)';pa.style.color=T.al?'var(--up)':T.side==='역방향'?'var(--warn)':'var(--mute)';$('pen').textContent=fmt(T.en);$('pst').textContent=fmt(T.st)+pc(T.st);$('ptg').textContent=T.tg==null?'반대 신호가 날 때까지':fmt(T.tg)+pc(T.tg);$('pres').textContent=T.res||'진행 중';}
+    const pa=$('pal');pa.textContent=T.side+' (위험 1배)';pa.style.color=T.al?'var(--up)':T.side==='역방향'?'var(--warn)':'var(--mute)';$('pen').textContent=fmt(T.en);$('pst').textContent=fmt(T.st)+pc(T.st);$('ptg').textContent=T.tg==null?'반대 신호가 날 때까지':fmt(T.tg)+pc(T.tg);$('pres').textContent=T.res||'진행 중';}
   else{pl.textContent='확정 신호 대기';pl.style.color='var(--mute)';['pal','pen','pst','ptg','pres'].forEach(id=>$(id).textContent='—')}
   vpReq&&vpReq();vpSchedule();
   plan=T||null;calc();

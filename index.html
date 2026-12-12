@@ -170,7 +170,7 @@ aside{display:flex;flex-direction:column;gap:12px}
       </div>
       <div class="card legend">
         <div><span class="dot" style="background:#00e5ff"></span><span class="dot" style="background:#c13cff"></span><b>하늘색 봉 · 롱 진입, 보라색 봉 · 숏 진입</b><br>나머지 봉은 회색이에요(밝은 회색 오름, 어두운 회색 내림). 직전 스윙 고점 돌파 + EMA20 위 마감 + MACD가 시그널 위 + 거래량이 평균 이상이면 상승 확정. 하락 확정은 반대.</div>
-        <div><span class="dot" style="background:#4f8cff"></span><span class="dot" style="background:#ff9f43"></span><b>순방향 · 역방향 (파란 선 200일선, 주황 선 VWAP)</b><br>진입 봉 종가가 200일 이동평균선과 VWAP 둘 다 위면 롱은 순방향, 숏은 역방향이에요. 둘 다 아래면 반대로 숏이 순방향, 롱이 역방향입니다. 가격이 두 선 사이에 끼어 있으면 두 선의 위치로 봐요. VWAP이 200일선 위면 롱이 순방향, 아래면 숏이 순방향이에요. 200일선은 어제까지 마감된 일봉 200개의 단순 평균이고, VWAP은 매일 UTC 0시(한국 9시)에 새로 시작하는 일간 VWAP입니다. 역방향은 진입 물량 계산에서 위험 비율을 절반으로 줄여요.</div>
+        <div><span class="dot" style="background:#4f8cff"></span><span class="dot" style="background:#ff9f43"></span><b>순방향 · 역방향 (파란 선 200일선, 주황 선 VWAP)</b><br>진입 봉 종가가 200일 이동평균선과 VWAP 둘 다 위면 롱은 순방향, 숏은 역방향이에요. 둘 다 아래면 반대로 숏이 순방향, 롱이 역방향입니다. 가격이 두 선 사이에 끼어 있으면 두 선의 위치로 봐요. VWAP이 200일선 위면 롱이 순방향, 아래면 숏이 순방향이에요. 200일선은 어제까지 마감된 일봉 200개의 단순 평균이고, VWAP은 매일 UTC 0시(한국 9시)에 새로 시작하는 일간 VWAP입니다. 진입 물량은 순방향·역방향 모두 같은 위험 비율로 계산해요.</div>
         <div><span class="dot" style="background:#eaecef"></span><b>진입 · 손절 · 목표선</b><br>확정 봉 종가에 진입. 손절은 진입가에서 최근 평균 흔들림 폭(ATR)의 2배 떨어진 곳. 목표가는 따로 없고, 반대 방향 확정 신호가 나오면 정리하고 반대로 들어갑니다. 거래마다 진입부터 정리될 때까지 빨간 점선(손절)과 흰 점선(진입)이 이어지고, 진행 중인 거래는 오른쪽 가격 눈금에도 표시됩니다.</div>
       </div>
     </aside>
@@ -215,6 +215,6 @@ aside{display:flex;flex-direction:column;gap:12px}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 
 </html>
