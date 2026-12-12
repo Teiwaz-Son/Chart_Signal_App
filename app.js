@@ -203,7 +203,7 @@ async function loadOlder(){
     $('hist').textContent=(oldDone?'상장 시점까지 모두 불러왔어요 · ':'')+`${d0.getUTCFullYear()}.${String(d0.getUTCMonth()+1).padStart(2,'0')}부터 ${bars.length.toLocaleString()}봉`;
   }finally{if(my===token)loadingOld=false}
 }
-function nav(a){if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+function nav(a){if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
@@ -222,7 +222,7 @@ async function vpFetch(list){ // list: 4시간봉들(시간순), 최대 20개씩
   const groups=[];list.forEach(B=>{const g=groups[groups.length-1];if(g&&B.t-g[0].t<20*H)g.push(B);else groups.push([B])});
   for(const grp of groups){
     const st=(grp[0].t-KST)*1000,en=(grp[grp.length-1].t+H-KST)*1000-1;
-    const d=await klines(`&startTime=${st}&endTime=${en}`,'5m');if(my!==token)return;if(!d)return;
+    const d=await klines(`&startTime=${st}&endTime=${en}`,'5m');if(my!==token)return;vpErr=!d;if(!d){vpReq&&vpReq();return}
     const sub=d.map(toBar);
     grp.forEach(B=>{const p=vpCompute(B,sub.filter(x=>x.t>=B.t&&x.t<B.t+H));if(p)vpMap.set(B.t,p)});
     vpReq&&vpReq();
@@ -235,8 +235,11 @@ async function vpLoad(){
   const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to));
   const need=[];for(let i=i1;i>=Math.max(0,i0-VP_BACK)&&need.length<VP_MAX;i--){const b=bars[i];if(!vpBig(i))continue;if(!vpMap.has(b.t)||i===bars.length-1&&Date.now()-vpLiveAt>60e3)need.push(b)}
   if(!need.length)return;
-  vpBusy=true;try{if(need.includes(bars[bars.length-1]))vpLiveAt=Date.now();await vpFetch(need.reverse())}finally{vpBusy=false}
+  vpBusy=true;vpReq&&vpReq();try{if(need.includes(bars[bars.length-1]))vpLiveAt=Date.now();await vpFetch(need.reverse())}finally{vpBusy=false;vpReq&&vpReq()}
 }
+// 화면에 선이 몇 개인지 버튼 옆에 알려줌 (안 보일 때 원인 확인용)
+let vpLast='',vpErr=false;
+function vpStatus(n){const t=!vpOn?'':vpErr?'5분봉을 못 불러와 선을 그릴 수 없어요':vpBusy?'최대 거래 가격 계산 중…':n?`흰 선 ${n}개`:'지금 화면엔 거래량이 터진 캔들 선이 없어요 · 축소해서 넓게 보세요';if(t!==vpLast){vpLast=t;const e=$('vpInfo');if(e)e.textContent=t}}
 const vpSchedule=()=>{clearTimeout(vpTimer);vpTimer=setTimeout(vpLoad,300)};
 const vpPrim={
   attached(p){vpReq=p.requestUpdate},detached(){vpReq=null},updateAllViews(){},
@@ -247,14 +250,15 @@ const vpPrim={
     target.useBitmapCoordinateSpace(({context:ctx,horizontalPixelRatio:hr,verticalPixelRatio:vr,mediaSize})=>{
       // 선은 이후 캔들 종가가 선 반대편으로 넘어갈 때(돌파)까지 오른쪽으로 연장
       const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to)),half=sp*0.45,lw=Math.max(1,Math.round(2*vr)),W=mediaSize.width;
-      ctx.fillStyle='#ffffff';
+      ctx.fillStyle='#ffffff';let shown=0;
       for(let i=Math.max(0,i0-VP_BACK);i<=i1;i++){if(!vpBig(i))continue;const b=bars[i],p=vpMap.get(b.t);if(!p||!p.max)continue;
         const k=p.v.indexOf(p.max),price=p.lo+(k+0.5)*p.step,y=candle.priceToCoordinate(price);if(y==null)continue;
         let side=Math.sign(b.c-price),end=-1;
         for(let j=i+1;j<bars.length;j++){const s2=Math.sign(bars[j].c-price);if(!s2)continue;if(!side){side=s2;continue}if(s2!==side){end=j;break}}
         const x0=ts.logicalToCoordinate(i)-half,x1=end<0?W:ts.logicalToCoordinate(end);
         if(x1==null||x0==null||x1<0||x0>W)continue;
-        ctx.fillRect(Math.round(x0*hr),Math.round(y*vr)-(lw>>1),Math.max(1,Math.round((x1-x0)*hr)),lw)}
+        ctx.fillRect(Math.round(x0*hr),Math.round(y*vr)-(lw>>1),Math.max(1,Math.round((x1-x0)*hr)),lw);shown++}
+      vpStatus(shown);
     })}})}]}
 };
 const FEE=0.0008;
