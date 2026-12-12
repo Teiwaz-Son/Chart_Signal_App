@@ -136,8 +136,10 @@ aside{display:flex;flex-direction:column;gap:12px}
         <div class="state" id="state">—</div>
         <div class="row"><span>200일선</span><span id="rMa">—</span></div>
         <div class="row"><span>VWAP (일간)</span><span id="rVw">—</span></div>
-        <div class="row"><span>지금 가격 위치</span><span id="rPos">—</span></div>
+        <div class="row"><span>지금 가격 위치</span><span id="rPos" style="white-space:normal;text-align:right">—</span></div>
         <div class="row"><span>추세 힘 (ADX)</span><span id="rAdx">—</span></div>
+        <div class="row"><span>다음 진입 신호</span><span id="rNext">—</span></div>
+        <p class="cnote">추세 힘은 진입을 허락하는 조건일 뿐이에요. 실제 신호는 종가가 위 가격을 넘고, 20EMA·MACD·거래량 조건도 같이 맞아야 나와요.</p>
       </div>
       <div class="card">
         <h2>진입 위치 (최근 확정 신호)</h2>
@@ -202,6 +204,6 @@ aside{display:flex;flex-direction:column;gap:12px}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 
 </html>

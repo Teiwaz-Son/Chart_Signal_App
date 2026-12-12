@@ -76,7 +76,9 @@ function analyse(B){
     }
   }
   const n=B.length-1;
-  return{marks,log,trades,cur,state,adx:ad[n],m200,vw};
+  // 다음 신호가 나오려면 넘어야 할 가격: 하락 추세면 직전 스윙 고점(롱), 상승 추세면 직전 스윙 저점(숏)
+  const nx=state==='down'?(lastPH&&{d:'up',p:lastPH.p}):(lastPL&&{d:'down',p:lastPL.p});
+  return{marks,log,trades,cur,state,adx:ad[n],next:nx,m200,vw};
 }
 
 const fmt=x=>x.toLocaleString('en-US',{maximumFractionDigits:PD});
@@ -124,7 +126,8 @@ function render(){
   const closed=bars.slice(0,-1);if(closed.length<80)return;
   const a=analyse(closed);
   $('prule').textContent=RULE;
-  {const ax=$('rAdx'),v=a.adx;ax.textContent=v==null?'—':v.toFixed(1)+(v>=ADX_MIN?' · 추세 있음, 진입 가능':' · 추세 약함, 진입 안 함');ax.style.color=v>=ADX_MIN?'var(--up)':'var(--warn)'}
+  {const ax=$('rAdx'),v=a.adx;ax.textContent=v==null?'—':v.toFixed(1)+(v>=ADX_MIN?' · 충분 (신호 대기)':' · 약함 (진입 안 함)');
+   const nt=$('rNext'),N=a.next;nt.textContent=N?`${N.d==='up'?'롱':'숏'} · 종가 ${fmt(N.p)} ${N.d==='up'?'위':'아래'}`:'—';nt.style.color=N?(N.d==='up'?'#00e5ff':'#c13cff'):'';ax.style.color=v>=ADX_MIN?'var(--up)':'var(--warn)'}
   // 진입이 실제로 일어난 봉만 색칠(상승 진입 하늘색, 하락 진입 보라색), 나머지는 회색
   const paint={};a.trades.forEach(x=>{paint[x.t]=x.d==='up'?'#00e5ff':'#c13cff'});
   candle.setData(bars.map(b=>{const o={time:b.t,open:b.o,high:b.h,low:b.l,close:b.c};const p=paint[b.t];if(p){o.color=p;o.wickColor=p;o.borderColor=p}return o}));
@@ -353,7 +356,7 @@ function setSymbol(v){
   $('symName').textContent=NAMES[base()]||base();$('symWarn').hidden=v==='BTCUSDT';
   document.title=(NAMES[base()]||base())+' · Chart Signal';
   lastData=null;plan=null;bars=[];daily=[];vpMap=new Map();['btTab','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 성적 보기';
-  ['plan','pal','pen','pst','pres','pstat','rAdx','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
+  ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
   $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);stopS.setData([]);entS.setData([]);maS.setData([]);vwS.setData([]);['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   load();
 }
