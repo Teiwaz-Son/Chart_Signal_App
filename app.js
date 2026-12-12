@@ -52,7 +52,7 @@ function analyse(B,o={}){
     if(cur&&!cur.res){
       if(cur.d==='up'){if(lo[i]<=cur.st)cur.res='손절';else if(cur.tg&&h[i]>=cur.tg)cur.res='목표 도달'}
       else{if(h[i]>=cur.st)cur.res='손절';else if(cur.tg&&lo[i]<=cur.tg)cur.res='목표 도달'}
-      if(cur.res){cur.exit=cur.res==='손절'?cur.st:cur.tg;cur.xt=B[i].t}
+      if(cur.res){cur.exit=cur.res==='손절'?cur.st:cur.tg;cur.xt=B[i].t;cur.xi=i}
     }
     const j=i-PIV;
     const isPL=lo.slice(j-PIV,i+1).every(x=>x>=lo[j]), isPH=h.slice(j-PIV,i+1).every(x=>x<=h[j]);
@@ -60,6 +60,14 @@ function analyse(B,o={}){
     if(isPL){if(lastPL&&j-lastPL.i<80&&lo[j]<lastPL.p&&r[j]>lastPL.r)bullDiv=true;lastPL={i:j,p:lo[j],r:r[j]}}
     if(isPH){if(lastPH&&j-lastPH.i<80&&h[j]>lastPH.p&&r[j]<lastPH.r)bearDiv=true;lastPH={i:j,p:h[j],r:r[j]}}
     const t=B[i].t;
+    // 재진입 옵션: 손절당한 뒤 추세가 그대로면, 손절 이후 새로 생긴 스윙 고점(저점)을 다시 돌파할 때 같은 방향으로 다시 진입
+    if(O.reentry&&cur&&cur.res==='손절'&&cur.d===state&&cur.xi<i){
+      const up=state==='up',sw=up?lastPH:lastPL;
+      if(sw&&sw.i>=cur.xi&&(up?c[i]>sw.p&&c[i]>e20[i]&&(!O.macd||m[i]>sg[i]):c[i]<sw.p&&c[i]<e20[i]&&(!O.macd||m[i]<sg[i]))&&(!O.vol||v[i]>=(va[i]||0))){
+        const ok=openTrade(state,i,i-20);
+        if(ok){marks.push({time:t,position:up?'belowBar':'aboveBar',color:up?'#00e5ff':'#c13cff',shape:up?'arrowUp':'arrowDown',size:2,text:(up?'롱':'숏')+' 재진입 · '+cur.side});log.push({t,k:'확정',d:state,why:'손절 후 재진입',p:c[i]})}
+      }
+    }
     if(state==='down'){
       const why=bullDiv?'RSI 상승 다이버전스':(r[i-1]<30&&r[i]>=30?'RSI 30 상향 돌파':null);
       if(why&&(!early||i-early.i>PIV)){early={i,dir:'up'};eN++;marks.push({time:t,position:'belowBar',color:'#f0b90b',shape:'arrowUp',size:1,text:'조짐'});log.push({t,k:'조짐',d:'up',why,p:c[i]})}
@@ -332,7 +340,7 @@ function stopTable(){
 function tableText(id){return [...document.querySelectorAll('#'+id+' tr')].map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join(' | ')).join('\n')}
 function summaryText(){
   const iv=$('stIv').value;
-  return `[${base()} 반전 차트 검증 결과 ${new Date().toLocaleString('ko-KR')}]\n수수료 왕복 ${FEE*100}% 반영\n\n## 규칙 비교\n${tableText('btTab')}\n\n## 위험 확인 (1회 손절 금액 ${$('riskAmt').value}원)\n${tableText('rkTab')}\n\n## 손절 위치 비교 (${iv})\n${tableText('stTab')}\n\n## 적용 규칙\n`+IVS.map(([k,n])=>`${n}: ${PRESET[k].name}`).join('\n');
+  return `[${base()} 반전 차트 검증 결과 ${new Date().toLocaleString('ko-KR')}]\n수수료 왕복 ${FEE*100}% 반영\n\n## 규칙 비교\n${tableText('btTab')}\n\n## 위험 확인 (1회 손절 금액 ${$('riskAmt').value}원)\n${tableText('rkTab')}\n\n## 손절 후 같은 방향 재진입 비교\n${tableText('reTab')}\n\n## 손절 위치 비교 (${iv})\n${tableText('stTab')}\n\n## 적용 규칙\n`+IVS.map(([k,n])=>`${n}: ${PRESET[k].name}`).join('\n');
 }
 function saveData(){
   if(!lastData)return;
@@ -351,6 +359,15 @@ async function copySummary(){
   let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();
   $('saveMsg').textContent=ok?'복사했어요. 채팅에 붙여 넣으세요.':'복사가 안 됐어요. 파일 저장을 이용해 주세요.';
 }
+// 손절 후 같은 방향 재진입 허용 vs 지금 규칙
+function reTable(){
+  if(!lastData)return;const d=lastData['4h'];
+  if(!d||d.length<300){$('reTab').innerHTML='<tbody><tr><td>데이터 없음</td></tr></tbody>';return}
+  const P=PRESET['4h'].o,rows=[['지금 규칙 (반대 신호 전엔 재진입 없음)',P],['손절 후 같은 방향 재진입 허용',{...P,reentry:true}]].map(([nm,o])=>{const a=analyse(d,o),k=riskStats(a),t=a.trades.filter(x=>x.res);return{nm,k,win:t.length?Math.round(t.filter(x=>rOf(x)>0).length/t.length*100):0,re:a.log.filter(x=>x.why==='손절 후 재진입').length}});
+  let html='<thead><tr><th>규칙</th><th>누적</th><th>승률</th><th>거래</th><th>최장 연속 손절</th><th>최대 낙폭</th></tr></thead><tbody>';
+  rows.forEach(({nm,k,win,re})=>{html+=`<tr><td>${nm}${re?`<br><small>재진입 ${re}회 포함</small>`:''}</td><td style="color:${k.sum>=0?'var(--up)':'var(--dn)'}">${k.sum>=0?'+':''}${k.sum.toFixed(1)}R</td><td>${win}%</td><td>${k.n}회</td><td>${k.maxRun}회</td><td style="color:var(--dn)">−${k.mdd.toFixed(1)}R</td></tr>`});
+  $('reTab').innerHTML=html+'</tbody>';
+}
 function riskTable(){
   if(!lastData)return;
   let amt=+String($('riskAmt').value).replace(/[^0-9]/g,'')||0;
@@ -361,7 +378,7 @@ function riskTable(){
     const P=PRESET[iv],k=riskStats(analyse(d,P.o));
     html+=`<tr><td>${nm}<br><small>${P.name}</small></td><td>${k.n}회</td><td style="color:${k.sum>=0?'var(--up)':'var(--dn)'}">${k.sum>=0?'+':''}${k.sum.toFixed(1)}R<br><small>${won(k.sum)}</small></td><td>${k.spAvg.toFixed(1)}% / ${k.spMax.toFixed(1)}%</td><td>${k.maxRun}회<br><small>${won(-k.maxRun)}</small></td><td style="color:var(--dn)">−${k.mdd.toFixed(1)}R<br><small>−${won(k.mdd)}</small></td></tr>`;
   });
-  $('rkTab').innerHTML=html+'</tbody>';$('rk').hidden=false;stopTable();
+  $('rkTab').innerHTML=html+'</tbody>';$('rk').hidden=false;stopTable();reTable();
 }
 async function backtest(){
   const btn=$('btRun'),msg=$('btMsg'),tab=$('btTab');btn.disabled=true;
