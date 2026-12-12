@@ -251,8 +251,8 @@ function vpLines(from){
   for(let k=n-1;k>=0;k--)suf[k]=k===n-1||bars[k].v>=bars[suf[k+1]].v?k:suf[k+1];
   const poc=i=>{const p=vpMap.get(bars[i].t);if(!p||!p.max)return null;return p.lo+(p.v.indexOf(p.max)+0.5)*p.step};
   const brk=(i,pr)=>{let side=Math.sign(bars[i].c-pr);for(let j=i+1;j<n;j++){const s2=Math.sign(bars[j].c-pr);if(!s2)continue;if(!side){side=s2;continue}if(s2!==side)return j}return -1};
-  const follow=(i,chain)=>{while(i!=null&&!seen.has(i)){seen.add(i);const pr=poc(i);if(pr==null){missing.add(i);return}
-    const end=brk(i,pr);res.push({i,price:pr,end,chain});if(end<0)return;i=suf[end];chain=true}};
+  const follow=(i,chain)=>{let prev=null;while(i!=null&&!seen.has(i)){seen.add(i);const pr=poc(i);if(pr==null){missing.add(i);return}
+    const end=brk(i,pr),L={i,price:pr,end,chain,prev};res.push(L);if(end<0)return;prev=L;i=suf[end];chain=true}};
   for(let i=Math.max(0,from);i<n;i++)if(vpBig(i))follow(i,false);
   return{res,missing};
 }
@@ -270,6 +270,24 @@ async function vpLoad(){
 // 화면에 선이 몇 개인지 버튼 옆에 알려줌 (안 보일 때 원인 확인용)
 let vpLast='',vpErr=false;
 function vpStatus(n){const t=!vpOn?'':vpErr?'5분봉을 못 불러와 선을 그릴 수 없어요':vpBusy?'최대 거래 가격 계산 중…':n?`흰 선 ${n}개`:'지금 화면엔 거래량이 터진 캔들 선이 없어요 · 축소해서 넓게 보세요';if(t!==vpLast){vpLast=t;const e=$('vpInfo');if(e)e.textContent=t}}
+// 흰 선을 누르면 어느 캔들의 선인지, 왜 생겼는지 보여줌
+let vpDrawn=[];
+function vpExplain(p){
+  const box=$('vpWhy');if(!box)return;
+  if(!vpOn||!p||!p.point){box.hidden=true;return}
+  let best=null,bd=12;for(const d of vpDrawn){if(p.point.x<d.x0-4||p.point.x>d.x1+4)continue;const dy=Math.abs(p.point.y-d.y);if(dy<bd){bd=dy;best=d}}
+  if(!best){box.hidden=true;return}
+  const L=best.L,B=bars[L.i],v0=x=>x.toLocaleString('en-US',{maximumFractionDigits:0});
+  let m=0;for(let k=Math.max(0,L.i-VP_LOOK);k<L.i;k++)m=Math.max(m,bars[k].v);
+  const why=L.prev?`앞의 흰 선(${fmt(L.prev.price)}, ${fmtT(bars[L.prev.i].t)} 캔들)을 ${fmtT(bars[L.prev.end].t)} 봉 종가가 넘어섰어요. 그 뒤로 지금까지 거래량이 가장 큰 캔들(${v0(B.v)})의 선으로 이어 그렸어요. 나중에 이보다 거래량이 더 큰 캔들이 나오면 선이 그 캔들로 옮겨가요.`
+    :`이 캔들 거래량 ${v0(B.v)}이 직전 30봉 최고치(${v0(m)})의 ${(B.v/(m||1)).toFixed(1)}배로 터졌어요.`;
+  const st=L.end<0?'아직 종가가 넘어서지 않아 계속 이어지는 중이에요.':`${fmtT(bars[L.end].t)} 봉 종가가 넘어서서 끝났어요.`;
+  const live=L.i===bars.length-1?' 아직 마감 안 된 캔들이라 값이 바뀔 수 있어요.':'';
+  box.replaceChildren();
+  const h=document.createElement('b');h.textContent=`흰 선 ${fmt(L.price)} · ${fmtT(B.t)} 4시간봉 · ${market==='futures'?'선물':'현물'} 시세`;box.append(h);
+  [['생긴 이유',why],['위치','이 캔들을 5분봉으로 쪼개 가격을 24칸으로 나눴을 때, 거래가 가장 많았던 칸의 가운데예요.'],['상태',st+live]].forEach(([k,t])=>{const d=document.createElement('div');d.textContent=k+': '+t;box.append(d)});
+  box.hidden=false;
+}
 const vpSchedule=()=>{clearTimeout(vpTimer);vpTimer=setTimeout(vpLoad,300)};
 const vpPrim={
   attached(p){vpReq=p.requestUpdate},detached(){vpReq=null},updateAllViews(){},
@@ -280,12 +298,12 @@ const vpPrim={
     target.useBitmapCoordinateSpace(({context:ctx,horizontalPixelRatio:hr,verticalPixelRatio:vr,mediaSize})=>{
       // 선은 이후 캔들 종가가 선 반대편으로 넘어갈 때(돌파)까지 오른쪽으로 연장
       const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to)),half=sp*0.45,lw=Math.max(1,Math.round(2*vr)),W=mediaSize.width;
-      ctx.fillStyle='#ffffff';let shown=0;
+      ctx.fillStyle='#ffffff';let shown=0;vpDrawn=[];
       for(const L of vpLines(i0-VP_BACK).res){if(L.i>i1)continue;
         const y=candle.priceToCoordinate(L.price);if(y==null)continue;
         const x0=ts.logicalToCoordinate(L.i)-half,x1=L.end<0?W:ts.logicalToCoordinate(L.end);
         if(x1==null||x0==null||x1<0||x0>W)continue;
-        ctx.fillRect(Math.round(x0*hr),Math.round(y*vr)-(lw>>1),Math.max(1,Math.round((x1-x0)*hr)),lw);shown++}
+        ctx.fillRect(Math.round(x0*hr),Math.round(y*vr)-(lw>>1),Math.max(1,Math.round((x1-x0)*hr)),lw);shown++;vpDrawn.push({L,x0,x1,y})}
       vpStatus(shown);
     })}})}]}
 };
@@ -370,7 +388,7 @@ function setSymbol(v){
   const opt=[...$('sym').options].some(o=>o.value===v);$('sym').value=opt?v:'custom';$('symCustom').hidden=opt;if(!opt)$('symIn').value=base();
   $('symName').textContent=NAMES[base()]||base();$('symWarn').hidden=v==='BTCUSDT';
   document.title=(NAMES[base()]||base())+' · Chart Signal';
-  lastData=null;plan=null;bars=[];daily=[];vpMap=new Map();['btTab','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
+  lastData=null;plan=null;bars=[];daily=[];vpMap=new Map();$('vpWhy').hidden=true;['btTab','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
   $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);stopS.setData([]);entS.setData([]);maS.setData([]);vwS.setData([]);['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   load();
@@ -442,6 +460,7 @@ function init(){
   candle.attachPrimitive(vpPrim);
   try{vpOn=localStorage.getItem('btcVp')!=='0'}catch(e){}$('vpBtn').setAttribute('aria-pressed',vpOn);
   chart.timeScale().subscribeVisibleLogicalRangeChange(vpSchedule);
+  chart.subscribeClick(vpExplain);
   let sv='BTCUSDT';try{sv=localStorage.getItem('btcSym')||sv}catch(e){}
   setSymbol(sv);
 }
