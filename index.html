@@ -60,6 +60,12 @@ h1{font-size:clamp(24px,3.4vw,34px);line-height:1.1;letter-spacing:-.02em;margin
 .btn:disabled{opacity:.5}
 .saverow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .saverow p{flex-basis:100%;margin:0}
+.netcfg{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:6px;font-size:14px}
+.netcfg .np{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:3px 0}
+.netcfg .btn2{min-height:36px;padding:0 12px;font-size:14px}
+.netcfg .btn2[aria-pressed="true"]{border-color:#f0b90b;color:#f0b90b}
+.netcfg input,.netcfg select{font:inherit;font-size:16px;width:4.5em;padding:5px 6px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;text-align:right}
+.netcfg select{width:auto;text-align:left}
 .btn2{font:inherit;font-size:15px;color:var(--ink);background:#2b3139;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 16px;cursor:pointer}
 .scroll{overflow-x:auto;margin-top:10px;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
 #btTab,.tab{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
@@ -130,11 +136,25 @@ aside{display:flex;flex-direction:column;gap:12px}
       <div class="nav" id="nav">
         <button data-a="now">최신으로</button>
         <button data-a="vp" id="vpBtn" aria-pressed="true" title="캔들마다 거래가 가장 많았던 가격에 흰 선">최대 거래 가격</button>
-        <button data-a="net" id="netBtn" aria-pressed="false" title="지수이동평균 10~200을 겹쳐 그린 그물망">그물망</button>
+        <button data-a="net" id="netBtn" aria-pressed="false" title="고른 이동평균들을 겹쳐 그린 그물망">그물망</button>
         <button data-a="hm" id="hmBtn" aria-pressed="false" title="캔들 안에서 가격대별 거래량을 색으로">거래량 히트맵</button>
         <span id="vpInfo" class="live"></span>
         <span class="live">한 손가락으로 좌우 이동 · 두 손가락으로 확대·축소</span>
         <span id="hist" class="live"></span>
+      </div>
+      <div id="netCfg" class="netcfg" hidden>
+        <div class="np"><b>그물망 이평선</b> <span id="netSum" class="live"></span></div>
+        <div class="np">
+          <button class="btn2" data-np="E10/10/20" aria-pressed="false">지수 10~200</button>
+          <button class="btn2" data-np="S60/20/4" aria-pressed="false">단순 60~120 ×4</button>
+          <button class="btn2" data-np="E60/20/40" aria-pressed="false">지수 60~840 ×40</button>
+        </div>
+        <div class="np">
+          <label>종류 <select id="netKind"><option value="E">지수(EMA)</option><option value="S">단순(SMA)</option></select></label>
+          <label>시작 <input id="netStart" inputmode="numeric"></label>
+          <label>간격 <input id="netStep" inputmode="numeric"></label>
+          <label>개수 <input id="netCount" inputmode="numeric"></label>
+        </div>
       </div>
       <div id="vpWhy" class="vpwhy" hidden></div>
     </div>
@@ -211,10 +231,10 @@ aside{display:flex;flex-direction:column;gap:12px}
       <p class="btd">1회 손절 폭은 진입가에서 손절가까지 거리예요. 레버리지 없이 100만 원어치 샀다면 손절 폭이 4%일 때 4만 원을 잃어요. 레버리지 10배면 40만 원이에요. 최대 낙폭은 과거에 계좌가 가장 높았던 때에서 가장 많이 떨어졌던 폭이에요. 손절 금액을 매번 같게 맞춘다면(손절 폭이 넓을수록 진입 금액을 줄여서) 위 금액만큼 잃었다는 뜻입니다. 앞으로는 이보다 더 클 수 있어요.</p>
     </div>
   </section>
-  <p class="note">차트를 오른쪽으로 끌어 과거로 가면 예전 봉을 자동으로 더 불러옵니다. 가격 눈금을 위아래로 끌면 세로로 늘어나고, 두 번 탭하면 원래대로 돌아와요. 차트에는 캔들과 신호 화살표, 순방향·역방향 기준인 200일선(파랑)과 VWAP(주황), 참고용 20일선(분홍, 어제까지 마감된 일봉 20개 평균)과 200주선(초록, 직전 주까지 마감된 주봉 200개 평균. 선물은 기록이 짧아 현물 주봉으로 계산하고 신호에는 쓰지 않아요), 거래량이 직전 30봉 최고치를 넘은 캔들의 최대 거래 가격(흰 선, 종가가 넘어설 때까지 연장. 선을 누르면 어느 캔들의 선인지, 왜 생겼는지 보여줘요), 켜면 그물망(4시간봉 지수이동평균 10~200, 10 간격 20개. 오르는 선은 빨강, 내리는 선은 파랑. 선들이 한쪽으로 가지런히 벌어지면 추세가 강하고, 뒤엉키면 박스권이에요)과 거래량 히트맵(직전 30봉 동안 가격대별로 쌓인 거래량. 진할수록 노랗고, 거래가 많이 쌓인 가격대일수록 지지·저항이 되기 쉬워요)만 표시하고, 나머지 지표는 안에서만 계산합니다. 신호는 마감된 봉으로만 계산해 한번 찍힌 화살표는 사라지지 않습니다. 확률을 높이는 참고 지표일 뿐 반전을 보장하지 않습니다.</p>
+  <p class="note">차트를 오른쪽으로 끌어 과거로 가면 예전 봉을 자동으로 더 불러옵니다. 가격 눈금을 위아래로 끌면 세로로 늘어나고, 두 번 탭하면 원래대로 돌아와요. 차트에는 캔들과 신호 화살표, 순방향·역방향 기준인 200일선(파랑)과 VWAP(주황), 참고용 20일선(분홍, 어제까지 마감된 일봉 20개 평균)과 200주선(초록, 직전 주까지 마감된 주봉 200개 평균. 선물은 기록이 짧아 현물 주봉으로 계산하고 신호에는 쓰지 않아요), 거래량이 직전 30봉 최고치를 넘은 캔들의 최대 거래 가격(흰 선, 종가가 넘어설 때까지 연장. 선을 누르면 어느 캔들의 선인지, 왜 생겼는지 보여줘요), 켜면 그물망(4시간봉 이동평균 여러 개. 기본은 지수 10~200, 10 간격 20개이고, 그물망을 켜면 나오는 칸에서 종류·시작·간격·개수를 바꾸거나 묶음을 고를 수 있어요. 최대 60개, 설정은 저장돼요. 오르는 선은 빨강, 내리는 선은 파랑. 선들이 한쪽으로 가지런히 벌어지면 추세가 강하고, 뒤엉키면 박스권이에요)과 거래량 히트맵(직전 30봉 동안 가격대별로 쌓인 거래량. 진할수록 노랗고, 거래가 많이 쌓인 가격대일수록 지지·저항이 되기 쉬워요)만 표시하고, 나머지 지표는 안에서만 계산합니다. 신호는 마감된 봉으로만 계산해 한번 찍힌 화살표는 사라지지 않습니다. 확률을 높이는 참고 지표일 뿐 반전을 보장하지 않습니다.</p>
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=37"></script>
+<script src="app.js?v=38"></script>
 
 </html>
