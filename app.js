@@ -453,19 +453,33 @@ async function load(){
   connect(my);
 }
 
+// 실시간: 바이낸스 선물은 2026년부터 시세 스트림 주소가 /market 아래로 옮겨짐 (예전 /ws 주소는 캔들 데이터를 안 보냄)
+let wsSeen=0,wsDog=null,wsTok=-1;
+function applyBar(my,b){
+  if(my!==token)return;
+  const last=bars[bars.length-1];if(last&&b.t<last.t)return;
+  if(last&&last.t===b.t){bars[bars.length-1]=b;candle.update({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})}
+  else{const nd=last&&dayOf(b.t)!==dayOf(last.t);bars.push(b);render();if(nd)loadDaily(1).then(d=>{if(my===token&&d.length){daily=d;render()}})}
+  head();
+}
 function connect(my){
-  try{ws=new WebSocket(`${market==='futures'?'wss://fstream.binance.com':'wss://data-stream.binance.vision'}/ws/${symbol.toLowerCase()}@kline_${interval}`)}catch(e){$('live').textContent='실시간 끊김';return}
+  const host=market==='futures'?'wss://fstream.binance.com/market':'wss://data-stream.binance.vision';
+  try{ws=new WebSocket(`${host}/ws/${symbol.toLowerCase()}@kline_${interval}`)}catch(e){$('live').textContent='실시간 끊김'}
+  // 감시(종목마다 한 번만): 20초 넘게 실시간 데이터가 안 오면 REST로 최신 봉을 직접 받아와 갱신
+  if(wsTok!==my){wsTok=my;wsSeen=Date.now();clearInterval(wsDog);wsDog=setInterval(async()=>{
+    if(my!==token){clearInterval(wsDog);return}
+    if(Date.now()-wsSeen<20e3||!bars.length)return;
+    const d=await klines(`&startTime=${(bars[bars.length-1].t-KST)*1000}`);if(my!==token||!d)return;
+    d.map(toBar).forEach(b=>applyBar(my,b));$('live').textContent='● 실시간 (10초마다 갱신)';
+  },10e3)}
+  if(!ws)return;
   ws.onopen=()=>{$('live').textContent='● 실시간'};
   ws.onmessage=ev=>{
     if(my!==token)return;
-    const k=JSON.parse(ev.data).k;
-    const b={t:Math.floor(k.t/1000)+KST,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v};
-    const last=bars[bars.length-1];
-    if(last&&last.t===b.t){bars[bars.length-1]=b;candle.update({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})}
-    else{const nd=last&&dayOf(b.t)!==dayOf(last.t);bars.push(b);render();if(nd)loadDaily(1).then(d=>{if(my===token&&d.length){daily=d;render()}})}
-    head();
+    const k=JSON.parse(ev.data).k;if(!k)return;wsSeen=Date.now();
+    applyBar(my,{t:Math.floor(k.t/1000)+KST,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v});
   };
-  ws.onclose=()=>{if(my===token){$('live').textContent='재연결 중…';setTimeout(()=>my===token&&connect(my),3000)}};
+  ws.onclose=()=>{if(my===token){if(Date.now()-wsSeen<20e3)$('live').textContent='재연결 중…';setTimeout(()=>my===token&&connect(my),3000)}};
 }
 
 function init(){
