@@ -138,8 +138,8 @@ aside{display:flex;flex-direction:column;gap:12px}
         <div class="row"><span>VWAP (일간)</span><span id="rVw">—</span></div>
         <div class="row"><span>지금 가격 위치</span><span id="rPos" style="white-space:normal;text-align:right">—</span></div>
         <div class="row"><span>추세 힘 (ADX)</span><span id="rAdx">—</span></div>
-        <div class="row"><span>다음 진입 신호</span><span id="rNext">—</span></div>
-        <p class="cnote">추세 힘은 진입을 허락하는 조건일 뿐이에요. 실제 신호는 종가가 위 가격을 넘고, 20EMA·MACD·거래량 조건도 같이 맞아야 나와요.</p>
+        <div class="row"><span>다음 진입 신호</span><span id="rNext" style="text-align:right">—</span></div>
+        <p class="cnote">추세 힘은 진입을 허락하는 조건일 뿐이에요. 실제 신호는 종가가 위 가격을 넘고, 20EMA·MACD·거래량 조건도 같이 맞아야 나와요. 손절로 끝난 뒤에는 같은 방향 재진입 가격도 같이 보여요.</p>
       </div>
       <div class="card">
         <h2>진입 위치 (최근 확정 신호)</h2>
@@ -172,7 +172,7 @@ aside{display:flex;flex-direction:column;gap:12px}
       <div class="card legend">
         <div><span class="dot" style="background:#00e5ff"></span><span class="dot" style="background:#c13cff"></span><b>하늘색 봉 · 롱 진입, 보라색 봉 · 숏 진입</b><br>나머지 봉은 회색이에요(밝은 회색 오름, 어두운 회색 내림). 직전 스윙 고점 돌파 + EMA20 위 마감 + MACD가 시그널 위 + 거래량이 평균 이상이면 상승 확정. 하락 확정은 반대. 단, 추세 힘(ADX)이 20 이상일 때만 진입해요. 20 미만이면 작은 회색 화살표(추세 약함)만 찍고 들어가지 않아요. 박스권에서 연속 손절을 줄이려는 조건이에요.</div>
         <div><span class="dot" style="background:#4f8cff"></span><span class="dot" style="background:#ff9f43"></span><b>순방향 · 역방향 (파란 선 200일선, 주황 선 VWAP)</b><br>진입 봉 종가가 200일 이동평균선과 VWAP 둘 다 위면 롱은 순방향, 숏은 역방향이에요. 둘 다 아래면 반대로 숏이 순방향, 롱이 역방향입니다. 가격이 두 선 사이에 끼어 있으면 두 선의 위치로 봐요. VWAP이 200일선 위면 롱이 순방향, 아래면 숏이 순방향이에요. 200일선은 어제까지 마감된 일봉 200개의 단순 평균이고, VWAP은 매일 UTC 0시(한국 9시)에 새로 시작하는 일간 VWAP입니다. 진입 물량은 순방향·역방향 모두 같은 위험 비율로 계산해요.</div>
-        <div><span class="dot" style="background:#eaecef"></span><b>진입 · 손절선</b><br>확정 봉 종가에 진입. 손절은 진입가에서 최근 평균 흔들림 폭(ATR)의 2배 떨어진 곳. 목표가는 따로 없고, 반대 방향 확정 신호가 나오면 정리해요(그때 ADX가 20 이상이면 반대로 들어가요). 거래마다 진입부터 정리될 때까지 빨간 점선(손절)과 흰 점선(진입)이 이어지고, 진행 중인 거래는 오른쪽 가격 눈금에도 표시됩니다.</div>
+        <div><span class="dot" style="background:#eaecef"></span><b>진입 · 손절선</b><br>확정 봉 종가에 진입. 손절은 진입가에서 최근 평균 흔들림 폭(ATR)의 2배 떨어진 곳. 목표가는 따로 없고, 반대 방향 확정 신호가 나오면 정리해요(그때 ADX가 20 이상이면 반대로 들어가요). 손절로 끝났는데 추세가 그대로면, 손절 뒤 새로 생긴 고점(숏은 저점)을 다시 넘을 때 같은 방향으로 한 번 더 들어가요(재진입, ADX 20 조건 같음). 거래마다 진입부터 정리될 때까지 빨간 점선(손절)과 흰 점선(진입)이 이어지고, 진행 중인 거래는 오른쪽 가격 눈금에도 표시됩니다.</div>
       </div>
     </aside>
   </div>
@@ -205,6 +205,6 @@ aside{display:flex;flex-direction:column;gap:12px}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 
 </html>
