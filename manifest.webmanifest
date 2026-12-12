@@ -1,6 +1,6 @@
 {
-  "name": "코인 4시간봉 반전 차트",
-  "short_name": "반전 차트",
+  "name": "Chart Signal",
+  "short_name": "Chart Signal",
   "description": "바이낸스 시세로 4시간봉 반전 신호와 순방향·역방향을 보여주는 차트",
   "lang": "ko",
   "start_url": "./",
