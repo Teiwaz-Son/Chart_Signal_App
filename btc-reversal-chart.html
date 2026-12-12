@@ -120,6 +120,9 @@ aside{display:flex;flex-direction:column;gap:12px}
       <div class="card">
         <h2>현재 추세 판정</h2>
         <div class="state" id="state">—</div>
+        <div class="row"><span>200일선</span><span id="rMa">—</span></div>
+        <div class="row"><span>VWAP (일간)</span><span id="rVw">—</span></div>
+        <div class="row"><span>지금 가격 위치</span><span id="rPos">—</span></div>
       </div>
       <div class="card">
         <h2>진입 위치 (최근 확정 신호)</h2>
@@ -153,7 +156,7 @@ aside{display:flex;flex-direction:column;gap:12px}
       </div>
       <div class="card legend">
         <div><span class="dot" style="background:#00e5ff"></span><span class="dot" style="background:#c13cff"></span><b>하늘색 봉 · 상승 확정, 보라색 봉 · 하락 확정</b><br>직전 스윙 고점 돌파 + EMA20 위 마감 + MACD가 시그널 위 + 거래량이 평균 이상이면 상승 확정. 하락 확정은 반대.</div>
-        <div><span class="dot" style="background:var(--warn)"></span><b>순방향 · 역방향</b><br>신호가 일봉 50일 이동평균선 기준 큰 추세와 같은 방향이면 순방향, 반대면 역방향이에요. 과거 데이터에서 순방향 신호가 거래당 약 5배 더 벌어서, 역방향은 진입 물량 계산에서 위험 비율을 절반으로 줄입니다.</div>
+        <div><span class="dot" style="background:#4f8cff"></span><span class="dot" style="background:#ff9f43"></span><b>순방향 · 역방향 (파란 선 200일선, 주황 선 VWAP)</b><br>진입 봉 종가가 200일 이동평균선과 VWAP 둘 다 위면 롱은 순방향, 숏은 역방향이에요. 둘 다 아래면 반대로 숏이 순방향, 롱이 역방향입니다. 두 선 사이에 끼어 있으면 중립이에요. 200일선은 어제까지 마감된 일봉 200개의 단순 평균이고, VWAP은 매일 UTC 0시(한국 9시)에 새로 시작하는 일간 VWAP입니다. 역방향과 중립은 진입 물량 계산에서 위험 비율을 절반으로 줄여요.</div>
         <div><span class="dot" style="background:#eaecef"></span><b>진입 · 손절 · 목표선</b><br>확정 봉 종가에 진입. 손절은 진입가에서 최근 평균 흔들림 폭(ATR)의 2배 떨어진 곳. 목표가는 따로 없고, 반대 방향 확정 신호가 나오면 정리하고 반대로 들어갑니다. 거래마다 진입부터 정리될 때까지 빨간 점선(손절)과 흰 점선(진입)이 이어지고, 진행 중인 거래는 오른쪽 가격 눈금에도 표시됩니다.</div>
       </div>
     </aside>
@@ -181,7 +184,7 @@ aside{display:flex;flex-direction:column;gap:12px}
     </div>
     <p class="btd" id="btNote" hidden>테두리 칸이 그 간격에서 가장 나은 규칙이에요. 어떤 조건을 뺐을 때 결과가 좋아지면 그 조건이 손실의 원인입니다. 표본이 적은 칸(거래 20회 미만)은 우연일 수 있고, 과거 성과가 앞으로를 보장하지 않습니다.</p>
   </section>
-  <p class="note">차트를 오른쪽으로 끌어 과거로 가면 예전 봉을 자동으로 더 불러옵니다. 가격 눈금을 위아래로 끌면 세로로 늘어나고, 두 번 탭하면 원래대로 돌아와요.차트에는 캔들과 신호 화살표만 표시하고, 판단에 쓰는 지표는 안에서만 계산합니다. 신호는 마감된 봉으로만 계산해 한번 찍힌 화살표는 사라지지 않습니다. 확률을 높이는 참고 지표일 뿐 반전을 보장하지 않습니다.</p>
+  <p class="note">차트를 오른쪽으로 끌어 과거로 가면 예전 봉을 자동으로 더 불러옵니다. 가격 눈금을 위아래로 끌면 세로로 늘어나고, 두 번 탭하면 원래대로 돌아와요. 차트에는 캔들과 신호 화살표, 순방향·역방향 기준인 200일선(파랑)과 VWAP(주황)만 얇게 표시하고, 나머지 지표는 안에서만 계산합니다. 신호는 마감된 봉으로만 계산해 한번 찍힌 화살표는 사라지지 않습니다. 확률을 높이는 참고 지표일 뿐 반전을 보장하지 않습니다.</p>
 </div>
 
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
@@ -189,17 +192,37 @@ aside{display:flex;flex-direction:column;gap:12px}
 {
 const KST=9*3600, PIV=5, WINDOW=40;
 const $=id=>document.getElementById(id);
-let symbol='BTCUSDT',PD=2,plan=null,interval='1h', bars=[], ws=null, chart, candle, stopS, entS, token=0, plines=[];
+let symbol='BTCUSDT',PD=2,plan=null,interval='1h', bars=[], daily=[], ws=null, chart, candle, stopS, entS, maS, vwS, token=0, plines=[];
 interval='4h';
 
 const ema=(a,n)=>{const k=2/(n+1),o=[];let p;a.forEach((v,i)=>{p=i?v*k+p*(1-k):v;o.push(p)});return o};
 const sma=(a,n)=>a.map((_,i)=>i<n-1?null:a.slice(i-n+1,i+1).reduce((s,v)=>s+v,0)/n);
 function rsi(c,n=14){const o=Array(c.length).fill(null);let g=0,l=0;for(let i=1;i<c.length;i++){const d=c[i]-c[i-1],up=Math.max(d,0),dn=Math.max(-d,0);if(i<=n){g+=up;l+=dn;if(i===n){g/=n;l/=n;o[i]=100-100/(1+g/(l||1e-9))}}else{g=(g*(n-1)+up)/n;l=(l*(n-1)+dn)/n;o[i]=100-100/(1+g/(l||1e-9))}}return o}
 
+// 200일선: 4시간봉이 속한 UTC 날짜의 전날까지 마감된 일봉 200개 종가 평균 (다시 그려지지 않음)
+const dayOf=t=>Math.floor((t-KST)/86400);
+function ma200(B){
+  const out=Array(B.length).fill(null);if(!daily.length)return out;
+  const dc=daily.map(b=>b.c),dm=sma(dc,200);let k=-1;
+  B.forEach((b,i)=>{const D=dayOf(b.t);while(k+1<daily.length&&dayOf(daily[k+1].t)<D)k++;if(k>=0)out[i]=dm[k]});
+  return out;
+}
+// 일간 VWAP: UTC 0시마다 새로 시작, 대표가격 (고+저+종)/3 을 거래량으로 가중
+function vwapDaily(B){
+  let day=null,pv=0,vv=0;
+  return B.map(b=>{const D=dayOf(b.t);if(D!==day){day=D;pv=0;vv=0}pv+=(b.h+b.l+b.c)/3*b.v;vv+=b.v;return vv?pv/vv:b.c});
+}
+// 순방향/역방향/중립 판정
+function sideOf(d,c,ma,vw){
+  if(ma==null||vw==null)return '중립';
+  const above=c>ma&&c>vw,below=c<ma&&c<vw;
+  if(!above&&!below)return '중립';
+  return (above===(d==='up'))?'순방향':'역방향';
+}
 function analyse(B,o={}){
   const O={early:true,vol:true,macd:true,t200:false,stop:'origin',tg:2,...o};
   const c=B.map(b=>b.c),h=B.map(b=>b.h),lo=B.map(b=>b.l),v=B.map(b=>b.v);
-  const r=rsi(c),e20=ema(c,20),e50=ema(c,50),e200=ema(c,200),d50=ema(c,300),e26=ema(c,26),atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27),m=ema(c,12).map((x,i)=>x-e26[i]),sg=ema(m,9),va=sma(v,20);
+  const r=rsi(c),e20=ema(c,20),e50=ema(c,50),e200=ema(c,200),m200=ma200(B),vw=vwapDaily(B),e26=ema(c,26),atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27),m=ema(c,12).map((x,i)=>x-e26[i]),sg=ema(m,9),va=sma(v,20);
   const marks=[],log=[],trades=[];let eN=0,eHit=0,state=null,early=null,lastPH=null,lastPL=null,cur=null;
   const openTrade=(d,i,ei)=>{
     if(cur&&!cur.res){cur.res='반대 신호로 종료';cur.exit=c[i];cur.xt=B[i].t}
@@ -210,7 +233,8 @@ function analyse(B,o={}){
     if(!isFinite(st))for(let k=Math.max(0,ei-PIV*2);k<=i;k++)st=d==='up'?Math.min(st,lo[k]):Math.max(st,h[k]);
     if(O.cap){const lim=d==='up'?c[i]*(1-O.cap/100):c[i]*(1+O.cap/100);st=d==='up'?Math.max(st,lim):Math.min(st,lim)}
     const en=c[i],risk=Math.abs(en-st);if(!risk)return false;
-    cur={t:B[i].t,d,en,st,al:d==='up'?c[i]>d50[i]:c[i]<d50[i],tg:O.tg?(d==='up'?en+O.tg*risk:en-O.tg*risk):null,res:null};trades.push(cur);return true;
+    const side=sideOf(d,c[i],m200[i],vw[i]);
+    cur={t:B[i].t,d,en,st,side,al:side==='순방향',tg:O.tg?(d==='up'?en+O.tg*risk:en-O.tg*risk):null,res:null};trades.push(cur);return true;
   };
   for(let i=60;i<B.length;i++){
     if(state===null)state=e20[i]<e50[i]?'down':'up';
@@ -231,19 +255,19 @@ function analyse(B,o={}){
       const pre=O.early?(early&&early.dir==='up'&&i-early.i<=WINDOW):true;
       if(pre&&lastPH&&c[i]>lastPH.p&&c[i]>e20[i]&&(!O.macd||m[i]>sg[i])&&(!O.vol||v[i]>=(va[i]||0))){
         const hadE=early&&early.dir==='up';
-        state='up';const ok=openTrade('up',i,hadE?early.i:i-20);marks.push({time:t,position:'belowBar',color:'#00e5ff',shape:'arrowUp',size:ok?2.4:1.4,text:ok?'롱 진입 · '+(cur.al?'순방향':'역방향'):'확정 (진입 제외)'});if(hadE)eHit++;early=null;log.push({t,k:'확정',d:'up',why:'스윙 고점 돌파',p:c[i]})}
+        state='up';const ok=openTrade('up',i,hadE?early.i:i-20);marks.push({time:t,position:'belowBar',color:'#00e5ff',shape:'arrowUp',size:ok?2.4:1.4,text:ok?'롱 진입 · '+cur.side:'확정 (진입 제외)'});if(hadE)eHit++;early=null;log.push({t,k:'확정',d:'up',why:'스윙 고점 돌파',p:c[i]})}
     }else{
       const why=bearDiv?'RSI 하락 다이버전스':(r[i-1]>70&&r[i]<=70?'RSI 70 하향 이탈':null);
       if(why&&(!early||i-early.i>PIV)){early={i,dir:'down'};eN++;marks.push({time:t,position:'aboveBar',color:'#f0b90b',shape:'arrowDown',size:1,text:'조짐'});log.push({t,k:'조짐',d:'down',why,p:c[i]})}
       const pre=O.early?(early&&early.dir==='down'&&i-early.i<=WINDOW):true;
       if(pre&&lastPL&&c[i]<lastPL.p&&c[i]<e20[i]&&(!O.macd||m[i]<sg[i])&&(!O.vol||v[i]>=(va[i]||0))){
         const hadE=early&&early.dir==='down';
-        state='down';const ok=openTrade('down',i,hadE?early.i:i-20);marks.push({time:t,position:'aboveBar',color:'#c13cff',shape:'arrowDown',size:ok?2.4:1.4,text:ok?'숏 진입 · '+(cur.al?'순방향':'역방향'):'확정 (진입 제외)'});if(hadE)eHit++;early=null;log.push({t,k:'확정',d:'down',why:'스윙 저점 이탈',p:c[i]})}
+        state='down';const ok=openTrade('down',i,hadE?early.i:i-20);marks.push({time:t,position:'aboveBar',color:'#c13cff',shape:'arrowDown',size:ok?2.4:1.4,text:ok?'숏 진입 · '+cur.side:'확정 (진입 제외)'});if(hadE)eHit++;early=null;log.push({t,k:'확정',d:'down',why:'스윙 저점 이탈',p:c[i]})}
     }
     if(early&&i-early.i>WINDOW)early=null;
   }
   const n=B.length-1;
-  return{marks,log,trades,cur,eN,eHit,state,early:early&&{dir:early.dir,left:WINDOW-(n-early.i)},r:r[n],md:m[n]-sg[n],e20:e20,e50:e50};
+  return{marks,log,trades,cur,eN,eHit,state,early:early&&{dir:early.dir,left:WINDOW-(n-early.i)},r:r[n],md:m[n]-sg[n],e20:e20,e50:e50,m200,vw};
 }
 
 const fmt=x=>x.toLocaleString('en-US',{maximumFractionDigits:PD});
@@ -261,7 +285,7 @@ function calc(){
   const sp=Math.abs(plan.en-plan.st)/plan.en;
   if(!seed||!rp){['cLoss','cPos','cQty','cLev','cMar','cLiq'].forEach(i=>set(i,'—'));set('cNote',`시드를 넣으면 계산돼요. 이번 손절 폭은 ${(sp*100).toFixed(2)}%예요.`);return}
   const erp=plan.al?rp:rp/2,loss=seed*erp/100,pos=loss/sp,qty=pos/plan.en,lev=pos/seed;
-  set('cLoss',f(loss)+' USDT ('+(+erp.toFixed(2))+'%'+(plan.al?'':', 역방향이라 절반')+')');set('cPos',f(pos)+' USDT');set('cQty',f(qty,qty>=100?1:4)+' '+base());
+  set('cLoss',f(loss)+' USDT ('+(+erp.toFixed(2))+'%'+(plan.al?'':', '+plan.side+'이라 절반')+')');set('cPos',f(pos)+' USDT');set('cQty',f(qty,qty>=100?1:4)+' '+base());
   set('cLev',lev<=1?'가능 (시드의 '+Math.round(lev*100)+'%)':Math.ceil(lev*10)/10+'배 이상 필요');
   const mar=pos/L,MMR=0.005,liq=plan.d==='up'?plan.en*(1-1/L+MMR):plan.en*(1+1/L-MMR);
   set('cMar',f(mar)+' USDT'+(mar>seed?' (시드 초과)':''));
@@ -298,13 +322,20 @@ function render(){
   a.trades.forEach(x=>{const end=x.xt||lastT;first.add(x.t);bars.forEach(b=>{if(b.t>=x.t&&b.t<=end&&(b.t<end||!x.xt||!a.trades.some(y=>y.t===end))){sv.set(b.t,x.st);ev.set(b.t,x.en)}})});
   const seg=m=>bars.map((b,i)=>{if(!m.has(b.t))return{time:b.t};const nx=bars[i+1],o={time:b.t,value:m.get(b.t)};if(nx&&first.has(nx.t))o.color='rgba(0,0,0,0)';return o});
   stopS.setData(seg(sv));entS.setData(seg(ev));
+  const cm=ma200(bars),cv=vwapDaily(bars);
+  maS.setData(bars.map((b,i)=>cm[i]==null?{time:b.t}:{time:b.t,value:cm[i]}));
+  vwS.setData(bars.map((b,i)=>{const o={time:b.t,value:cv[i]},nx=bars[i+1];if(nx&&dayOf(nx.t)!==dayOf(b.t))o.color='rgba(0,0,0,0)';return o}));
+  {const n=bars.length-1,lp=bars[n].c,ma=cm[n],vv=cv[n],pct=x=>{const d=(lp-x)/x*100;return ` (${d>=0?'+':''}${d.toFixed(2)}%)`};
+   $('rMa').textContent=ma==null?'데이터 부족':fmt(ma)+pct(ma);$('rVw').textContent=fmt(vv)+pct(vv);
+   const up=ma!=null&&lp>ma&&lp>vv,dn=ma!=null&&lp<ma&&lp<vv,rp=$('rPos');
+   rp.textContent=up?'둘 다 위 · 롱이 순방향':dn?'둘 다 아래 · 숏이 순방향':'두 선 사이 · 중립';rp.style.color=up?'var(--up)':dn?'var(--dn)':'var(--mute)';}
   plines.forEach(p=>candle.removePriceLine(p));plines=[];
   const T=a.cur,live=T&&!T.res,pc=x=>{const d=(x-T.en)/T.en*100;return ` (${d>=0?'+':''}${d.toFixed(2)}%)`};
   stopS.applyOptions({lastValueVisible:!!live,title:live?'손절':''});entS.applyOptions({lastValueVisible:!!live,title:live?'진입':''});
   if(live&&T.tg!=null)plines=[candle.createPriceLine({price:T.tg,color:'#16c784',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'목표'})];
   const pl=$('plan');
   if(T){pl.textContent=(T.d==='up'?'롱 (매수)':'숏 (매도)')+' · '+fmtT(T.t);pl.style.color=T.d==='up'?'#00e5ff':'#c13cff';
-    const pa=$('pal');pa.textContent=T.al?'순방향 (위험 1배)':'역방향 (위험 절반)';pa.style.color=T.al?'var(--up)':'var(--warn)';$('pen').textContent=fmt(T.en);$('pst').textContent=fmt(T.st)+pc(T.st);$('ptg').textContent=T.tg==null?'반대 신호가 날 때까지':fmt(T.tg)+pc(T.tg);$('pres').textContent=T.res||'진행 중';}
+    const pa=$('pal');pa.textContent=T.al?'순방향 (위험 1배)':T.side+' (위험 절반)';pa.style.color=T.al?'var(--up)':T.side==='역방향'?'var(--warn)':'var(--mute)';$('pen').textContent=fmt(T.en);$('pst').textContent=fmt(T.st)+pc(T.st);$('ptg').textContent=T.tg==null?'반대 신호가 날 때까지':fmt(T.tg)+pc(T.tg);$('pres').textContent=T.res||'진행 중';}
   else{pl.textContent='확정 신호 대기';pl.style.color='var(--mute)';['pal','pen','pst','ptg','pres'].forEach(id=>$(id).textContent='—')}
   plan=T||null;calc();
   const done=a.trades.filter(x=>x.res),win=done.filter(x=>rOf(x)>0).length,sumR=done.reduce((q,x)=>q+rOf(x),0);
@@ -330,6 +361,11 @@ async function klines(extra,iv=interval){
     try{const r=await fetch(`${h}/api/v3/klines?symbol=${symbol}&interval=${iv}&limit=1000${extra}`);if(r.ok)return await r.json()}catch(e){}
   }
   return null;
+}
+async function loadDaily(pages=1){
+  let all=[],end='';
+  for(let k=0;k<pages;k++){const d=await klines(end,'1d');if(!d||!d.length)break;all=d.filter(x=>x[6]<Date.now()).map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}
+  return all;
 }
 const FEE=0.0008;
 const PRESET={
@@ -395,7 +431,7 @@ function summaryText(){
 function saveData(){
   if(!lastData)return;
   const out={source:'Binance '+symbol+' klines',symbol,saved:new Date().toISOString(),columns:['openTimeUTCms','open','high','low','close','volume'],fee:FEE,presets:Object.fromEntries(IVS.map(([k])=>[k,PRESET[k]])),summary:summaryText(),klines:{}};
-  IVS.forEach(([k])=>{out.klines[k]=(lastData[k]||[]).map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v])});
+  IVS.forEach(([k])=>{out.klines[k]=(lastData[k]||[]).map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v])});out.klines['1d']=daily.map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v]);
   const d=new Date(),p=n=>String(n).padStart(2,'0');
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${base().toLowerCase()}-data-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`;
@@ -433,6 +469,8 @@ async function backtest(){
     }
     data[iv]=all.slice(0,-1);
   }
+  msg.textContent='일봉(200일선용) 불러오는 중…';
+  {const sym=symbol,d=await loadDaily(3);if(sym===symbol&&d.length>daily.length)daily=d}
   msg.textContent='계산 중…';await new Promise(r=>setTimeout(r,30));
   const ym=t=>{const d=new Date(t*1000);return `${String(d.getUTCFullYear()).slice(2)}.${String(d.getUTCMonth()+1).padStart(2,'0')}`};
   const res=VARS.map(([nm,o])=>IVS.map(([iv])=>data[iv].length>=300?stats(analyse(data[iv],o)):null));
@@ -456,9 +494,9 @@ function setSymbol(v){
   const opt=[...$('sym').options].some(o=>o.value===v);$('sym').value=opt?v:'custom';$('symCustom').hidden=opt;if(!opt)$('symIn').value=base();
   $('symName').textContent=NAMES[base()]||base();$('symWarn').hidden=v==='BTCUSDT';
   document.title=(NAMES[base()]||base())+' 4시간봉 반전';
-  lastData=null;plan=null;bars=[];['btTab','rk','save','btNote'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='원인 찾기 실행';
+  lastData=null;plan=null;bars=[];daily=[];['btTab','rk','save','btNote'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='원인 찾기 실행';
   ['plan','pal','pen','pst','ptg','pres','pstat','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
-  $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);stopS.setData([]);entS.setData([]);
+  $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);stopS.setData([]);entS.setData([]);maS.setData([]);vwS.setData([]);['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   load();
 }
 async function load(){
@@ -467,12 +505,13 @@ async function load(){
   $('msg').hidden=false;$('msg').textContent='바이낸스에서 시세를 불러오는 중…';
   if(ws){ws.onclose=null;ws.close();ws=null}
   oldDone=false;loadingOld=false;$('hist').textContent='';
-  const data=await klines('');
+  const [data,dd]=await Promise.all([klines(''),loadDaily(1)]);
   if(my!==token)return;
+  daily=dd;
   if(!data){$('msg').textContent=`${symbol} 시세를 불러오지 못했어요. 종목 이름이 맞는지, 인터넷이 연결됐는지 확인해 주세요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.`;$('live').textContent='연결 안 됨';return}
   bars=data.map(toBar);$('msg').hidden=true;try{localStorage.setItem('btcSym',symbol)}catch(e){}
   const lp=bars[bars.length-1].c;PD=lp>=1000?2:lp>=10?3:lp>=1?4:lp>=0.01?5:7;
-  const pf={type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)};candle.applyOptions({priceFormat:pf});stopS.applyOptions({priceFormat:pf});entS.applyOptions({priceFormat:pf});
+  const pf={type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)};candle.applyOptions({priceFormat:pf});stopS.applyOptions({priceFormat:pf});entS.applyOptions({priceFormat:pf});maS.applyOptions({priceFormat:pf});vwS.applyOptions({priceFormat:pf});
   render();head();chart.timeScale().scrollToRealTime();
   connect(my);
 }
@@ -486,7 +525,7 @@ function connect(my){
     const b={t:Math.floor(k.t/1000)+KST,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v};
     const last=bars[bars.length-1];
     if(last&&last.t===b.t){bars[bars.length-1]=b;candle.update({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})}
-    else{bars.push(b);render()}
+    else{const nd=last&&dayOf(b.t)!==dayOf(last.t);bars.push(b);render();if(nd)loadDaily(1).then(d=>{if(my===token&&d.length){daily=d;render()}})}
     head();
   };
   ws.onclose=()=>{if(my===token){$('live').textContent='재연결 중…';setTimeout(()=>my===token&&connect(my),3000)}};
@@ -498,6 +537,8 @@ function init(){
   chart=LightweightCharts.createChart(el,{autoSize:true,layout:{background:{color:'#151a21'},textColor:'#8a93a0',fontFamily:'Noto Sans KR, system-ui'},grid:{vertLines:{color:'#1d232b'},horzLines:{color:'#1d232b'}},rightPriceScale:{borderColor:'#262d36'},timeScale:{borderColor:'#262d36',timeVisible:true,rightOffset:6,barSpacing:8},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:false}});
   stopS=chart.addLineSeries({title:'손절',color:'#ea3943',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   entS=chart.addLineSeries({title:'진입',color:'rgba(234,236,239,.7)',lineWidth:1,lineStyle:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+  maS=chart.addLineSeries({title:'200일',color:'rgba(79,140,255,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+  vwS=chart.addLineSeries({title:'VWAP',color:'rgba(255,159,67,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(r&&r.from<40)loadOlder()});
   try{$('seed').value=localStorage.getItem('btcSeed')||'';const r=localStorage.getItem('btcRisk');if(r)$('riskPct').value=r;const l=localStorage.getItem('btcLev');if(l)$('lev').value=l}catch(e){}
   $('seed').addEventListener('input',calc);$('riskPct').addEventListener('input',calc);$('lev').addEventListener('input',calc);
