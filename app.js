@@ -222,7 +222,7 @@ async function loadOlder(){
     $('hist').textContent=(oldDone?'상장 시점까지 모두 불러왔어요 · ':'')+`${d0.getUTCFullYear()}.${String(d0.getUTCMonth()+1).padStart(2,'0')}부터 ${bars.length.toLocaleString()}봉`;
   }finally{if(my===token)loadingOld=false}
 }
-function nav(a){if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+function nav(a){if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
@@ -245,7 +245,7 @@ async function vpFetch(list){ // list: 4시간봉들(시간순), 최대 20개씩
     const d=await klines(`&startTime=${st}&endTime=${en}`,'5m');if(my!==token)return;vpErr=!d;if(!d){vpReq&&vpReq();return}
     const sub=d.map(toBar);
     grp.forEach(B=>{const p=vpCompute(B,sub.filter(x=>x.t>=B.t&&x.t<B.t+H));if(p)vpMap.set(B.t,p)});
-    vpReq&&vpReq();
+    vpReq&&vpReq();hmReq&&hmReq();
   }
 }
 // 그릴 선 목록: 거래량 급증 캔들의 선 + 돌파되면 돌파 봉까지 최근 30봉 중 거래량이 가장 큰 캔들의 선을 이어서(그것도 돌파되면 또 이어서)
@@ -263,12 +263,14 @@ function vpLines(from){
   return{res,missing};
 }
 async function vpLoad(){
-  if(!vpOn||vpBusy||!chart||bars.length<2)return;
+  if((!vpOn&&!hmOn)||vpBusy||!chart||bars.length<2)return;
   const r=chart.timeScale().getVisibleLogicalRange();if(!r)return;
   const sp=chart.timeScale().timeToCoordinate(bars[1].t)-chart.timeScale().timeToCoordinate(bars[0].t);if(!(sp>=VP_MIN_SPACING))return;
   const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to));
-  const L=vpLines(vpFrom(i0)),need=[...L.missing].sort((a,b)=>b-a).slice(0,VP_MAX).map(i=>bars[i]);
-  const last=bars.length-1;if(L.res.some(x=>x.i===last)&&Date.now()-vpLiveAt>60e3&&!need.includes(bars[last]))need.unshift(bars[last]);
+  const L=vpOn?vpLines(vpFrom(i0)):{res:[],missing:new Set()},miss=new Set(L.missing);
+  if(hmOn)for(let i=Math.max(0,i0-HM_WIN);i<=i1;i++)if(!vpMap.has(bars[i].t))miss.add(i); // 히트맵: 화면에 보이는 캔들과 그 앞 30봉
+  const need=[...miss].sort((a,b)=>b-a).slice(0,VP_MAX).map(i=>bars[i]);
+  const last=bars.length-1;if((L.res.some(x=>x.i===last)||(hmOn&&i1===last))&&Date.now()-vpLiveAt>60e3&&!need.includes(bars[last]))need.unshift(bars[last]);
   if(!need.length)return;
   vpBusy=true;vpReq&&vpReq();try{if(need.includes(bars[bars.length-1]))vpLiveAt=Date.now();await vpFetch(need.reverse())}finally{vpBusy=false;vpReq&&vpReq()}
   if(!vpErr&&need.some(b=>!vpMap.has(b.t))===false)vpSchedule(); // 이어지는 선에 필요한 캔들 더 불러오기
@@ -295,6 +297,33 @@ function vpExplain(p){
   box.hidden=false;
 }
 const vpSchedule=()=>{clearTimeout(vpTimer);vpTimer=setTimeout(vpLoad,300)};
+// 거래량 히트맵: 캔들마다 5분봉으로 가격대별 거래량을 구하고, 직전 30봉(5일)에 쌓인 거래량을 가격대별로 더해 진하기로 칠함
+// (거래가 많이 쌓인 가격대 = 지지·저항이 되기 쉬운 곳이 띠처럼 보임)
+const HM_WIN=30,HM_ROW=4;let hmOn=false;
+const hmPrim={
+  attached(p){hmReq=p.requestUpdate},detached(){hmReq=null},updateAllViews(){},
+  paneViews(){return[{zOrder:()=>'bottom',renderer:()=>({draw:()=>{},drawBackground:target=>{
+    if(!hmOn||bars.length<2)return;
+    const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();if(!r)return;
+    const sp=ts.timeToCoordinate(bars[1].t)-ts.timeToCoordinate(bars[0].t);if(!(sp>=VP_MIN_SPACING))return;
+    target.useBitmapCoordinateSpace(({context:ctx,horizontalPixelRatio:hr,verticalPixelRatio:vr,mediaSize})=>{
+      const H=mediaSize.height,R=Math.ceil(H/HM_ROW),i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to));
+      const rowsOf=i=>{const p=vpMap.get(bars[i].t);if(!p)return null;const o=new Float64Array(R);
+        for(let k=0;k<p.v.length;k++){if(!p.v[k])continue;const y=candle.priceToCoordinate(p.lo+(k+0.5)*p.step);if(y==null)continue;const j=Math.floor(y/HM_ROW);if(j>=0&&j<R)o[j]+=p.v[k]}return o};
+      const cache=new Map(),get=i=>{if(!cache.has(i))cache.set(i,rowsOf(i));return cache.get(i)};
+      const acc=new Float64Array(R),cols=[];let mx=0;
+      for(let k=Math.max(0,i0-HM_WIN+1);k<i0;k++){const o=get(k);if(o)for(let j=0;j<R;j++)acc[j]+=o[j]}
+      for(let i=i0;i<=i1;i++){const o=get(i);if(o)for(let j=0;j<R;j++)acc[j]+=o[j];
+        const c=Float64Array.from(acc);cols.push(c);for(let j=0;j<R;j++)if(c[j]>mx)mx=c[j];
+        const out=i-HM_WIN+1>=0?get(i-HM_WIN+1):null;if(out)for(let j=0;j<R;j++)acc[j]-=out[j]}
+      if(!mx)return;
+      cols.forEach((c,n)=>{const xc=ts.logicalToCoordinate(i0+n);if(xc==null)return;const x0=Math.round((xc-sp/2)*hr),w=Math.max(1,Math.round((xc+sp/2)*hr)-x0);
+        for(let j=0;j<R;j++){const f=Math.pow(c[j]/mx,0.7);if(f<0.06)continue;
+          ctx.fillStyle=`rgba(${Math.round(40+215*f)},${Math.round(80+140*f)},${Math.round(200-160*f)},${(0.08+0.5*f).toFixed(2)})`;
+          ctx.fillRect(x0,Math.round(j*HM_ROW*vr),w,Math.max(1,Math.round(HM_ROW*vr)))}});
+    })}})}]}
+};
+let hmReq=null;
 const vpPrim={
   attached(p){vpReq=p.requestUpdate},detached(){vpReq=null},updateAllViews(){},
   paneViews(){return[{zOrder:()=> 'top',renderer:()=>({draw:target=>{
@@ -463,7 +492,8 @@ function init(){
   $('btCopy').addEventListener('click',copySummary);
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});
   candle=chart.addCandlestickSeries({upColor:'#9aa3ad',downColor:'#535b67',borderVisible:false,wickUpColor:'#9aa3ad',wickDownColor:'#535b67'});
-  candle.attachPrimitive(vpPrim);
+  candle.attachPrimitive(hmPrim);candle.attachPrimitive(vpPrim);
+  try{hmOn=localStorage.getItem('btcHm')==='1'}catch(e){}$('hmBtn').setAttribute('aria-pressed',hmOn);
   try{vpOn=localStorage.getItem('btcVp')!=='0'}catch(e){}$('vpBtn').setAttribute('aria-pressed',vpOn);
   chart.timeScale().subscribeVisibleLogicalRangeChange(vpSchedule);
   chart.subscribeClick(vpExplain);
