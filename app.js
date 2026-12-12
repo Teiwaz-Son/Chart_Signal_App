@@ -442,7 +442,7 @@ async function load(){
   const dd=await loadDaily(1);
   if(my!==token)return;
   daily=dd;
-  if(!data){$('msg').textContent=`${symbol} 시세를 불러오지 못했어요. 종목 이름이 맞는지, 인터넷이 연결됐는지 확인해 주세요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.`;$('live').textContent='연결 안 됨';return}
+  if(!data){$('msg').textContent=`${symbol} 시세를 불러오지 못했어요. 종목 이름이 맞는지, 인터넷이 연결됐는지 확인해 주세요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.`;setLive('off','연결 안 됨');return}
   bars=data.map(toBar);$('msg').hidden=true;try{localStorage.setItem('btcSym',symbol)}catch(e){}
   const lp=bars[bars.length-1].c;PD=lp>=1000?2:lp>=10?3:lp>=1?4:lp>=0.01?5:7;
   const pf={type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)};candle.applyOptions({priceFormat:pf});stopS.applyOptions({priceFormat:pf});entS.applyOptions({priceFormat:pf});maS.applyOptions({priceFormat:pf});vwS.applyOptions({priceFormat:pf});
@@ -454,7 +454,9 @@ async function load(){
 }
 
 // 실시간: 바이낸스 선물은 2026년부터 시세 스트림 주소가 /market 아래로 옮겨짐 (예전 /ws 주소는 캔들 데이터를 안 보냄)
-let wsSeen=0,wsDog=null,wsTok=-1;
+let wsSeen=0,wsDog=null,wsTok=-1,liveKind='';
+// 상태 동그라미: 초록=실시간 시세가 들어오는 중, 노랑=10초마다 직접 갱신, 회색=기다리는 중, 빨강=끊김
+function setLive(kind,text){liveKind=kind;const e=$('live'),d=document.createElement('span');d.textContent='● ';d.style.color={on:'#16c784',poll:'#f0b90b',wait:'#8a93a0',off:'#ea3943'}[kind];e.replaceChildren(d,text)}
 function applyBar(my,b){
   if(my!==token)return;
   const last=bars[bars.length-1];if(last&&b.t<last.t)return;
@@ -464,22 +466,22 @@ function applyBar(my,b){
 }
 function connect(my){
   const host=market==='futures'?'wss://fstream.binance.com/market':'wss://data-stream.binance.vision';
-  try{ws=new WebSocket(`${host}/ws/${symbol.toLowerCase()}@kline_${interval}`)}catch(e){$('live').textContent='실시간 끊김'}
+  try{ws=new WebSocket(`${host}/ws/${symbol.toLowerCase()}@kline_${interval}`)}catch(e){setLive('off','실시간 끊김')}
   // 감시(종목마다 한 번만): 20초 넘게 실시간 데이터가 안 오면 REST로 최신 봉을 직접 받아와 갱신
   if(wsTok!==my){wsTok=my;wsSeen=Date.now();clearInterval(wsDog);wsDog=setInterval(async()=>{
     if(my!==token){clearInterval(wsDog);return}
     if(Date.now()-wsSeen<20e3||!bars.length)return;
     const d=await klines(`&startTime=${(bars[bars.length-1].t-KST)*1000}`);if(my!==token||!d)return;
-    d.map(toBar).forEach(b=>applyBar(my,b));$('live').textContent='● 실시간 (10초마다 갱신)';
+    d.map(toBar).forEach(b=>applyBar(my,b));setLive('poll','10초마다 갱신');
   },10e3)}
   if(!ws)return;
-  ws.onopen=()=>{$('live').textContent='● 실시간'};
+  ws.onopen=()=>{if(Date.now()-wsSeen<20e3)setLive('wait','연결됨 · 시세 기다리는 중')};
   ws.onmessage=ev=>{
     if(my!==token)return;
-    const k=JSON.parse(ev.data).k;if(!k)return;wsSeen=Date.now();
+    const k=JSON.parse(ev.data).k;if(!k)return;wsSeen=Date.now();if(liveKind!=='on')setLive('on','실시간');
     applyBar(my,{t:Math.floor(k.t/1000)+KST,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v});
   };
-  ws.onclose=()=>{if(my===token){if(Date.now()-wsSeen<20e3)$('live').textContent='재연결 중…';setTimeout(()=>my===token&&connect(my),3000)}};
+  ws.onclose=()=>{if(my===token){if(Date.now()-wsSeen<20e3)setLive('off','재연결 중…');setTimeout(()=>my===token&&connect(my),3000)}};
 }
 
 function init(){
