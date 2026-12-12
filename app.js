@@ -447,4 +447,16 @@ function init(){
 }
 init();
 }
+// 차트 밖에서 화면 확대·축소 막기 (아이폰 사파리는 viewport 설정을 무시해서 직접 막음)
+{
+  const inChart=e=>e.target&&e.target.closest&&e.target.closest('#chart');
+  // 사파리 전용 핀치 이벤트: 차트는 터치 이벤트로 확대하므로 어디서든 막아도 됨
+  ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+  // 두 손가락 터치는 차트 밖이면 막음 (한 손가락 세로 스크롤은 그대로)
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!inChart(e))e.preventDefault()},{passive:false});
+  // 차트 밖 빠른 두 번 탭 확대 막기
+  let lastTap=0;document.addEventListener('touchend',e=>{if(inChart(e)||e.touches.length)return;const now=Date.now();if(now-lastTap<300&&!e.target.closest('input,select,textarea,button,a,label'))e.preventDefault();lastTap=now},{passive:false});
+  // 데스크톱 Ctrl+휠 확대도 차트 밖에선 막음
+  document.addEventListener('wheel',e=>{if(e.ctrlKey&&!inChart(e))e.preventDefault()},{passive:false});
+}
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
