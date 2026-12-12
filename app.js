@@ -33,8 +33,13 @@ function myCalc(d,B){
   const out=Array(B.length).fill(null);
   if(d.tf==='4h'){const m=maFn(d.kind,B.map(b=>b.c),d.n);return m.map((v,i)=>i+1<d.n?null:v)}
   const src=d.tf==='1d'?daily:weekly,key=d.tf==='1d'?dayOf:weekOf;if(src.length<d.n)return out;
-  const m=maFn(d.kind,src.map(b=>b.c),d.n);let k=-1;
-  B.forEach((b,i)=>{const K=key(b.t);while(k+1<src.length&&key(src[k+1].t)<K)k++;if(k>=d.n-2)out[i]=m[k]});
+  // 계단 없이 부드럽게: 창을 4시간씩 밀어서 계산. 진행 중인 날·주는 지난 비율(f)만큼 지금 종가를 넣고, 가장 오래된 날·주는 그만큼 빼냄
+  // f=1(날·주 마감)이면 정확히 그 날·주의 이평값, 다음 봉으로 끊김 없이 이어짐. 그 봉 시점까지의 정보만 씀
+  const c=src.map(b=>b.c),N=d.n,P=d.tf==='1d'?86400:604800,st=K=>(d.tf==='1d'?K:K*7-3)*86400+KST;let k=-1;
+  const ps=[0];c.forEach(v=>ps.push(ps[ps.length-1]+v));const e=d.kind==='E'?ema(c,N):null,al=2/(N+1);
+  B.forEach((b,i)=>{const K=key(b.t);while(k+1<src.length&&key(src[k+1].t)<K)k++;if(k<N-1)return;
+    const f=Math.min(1,Math.max(0,(b.t+14400-st(K))/P));
+    out[i]=e?e[k]+al*f*(b.c-e[k]):((1-f)*c[k-N+1]+ps[k+1]-ps[k-N+2]+f*b.c)/N});
   return out;
 }
 const myName=d=>(d.tf==='4h'?`4시간 ${d.n}`:`${d.n}${TF_NM[d.tf]}`)+(d.kind==='E'?' 지수':'');
@@ -199,7 +204,7 @@ function render(){
     for(let i=out.length-1;i>=0;i--){const o=out[i];if(o.value===undefined)continue;if(nextFirst)o.color='rgba(0,0,0,0)';nextFirst=first.has(o.time)}return out};
   stopS.setData(seg(sv));entS.setData(seg(ev));
   const cm=ma200(bars),cv=vwapDaily(bars);
-  maS.setData(bars.map((b,i)=>cm[i]==null?{time:b.t}:{time:b.t,value:cm[i]}));
+  {const sm=myCalc({tf:'1d',kind:'S',n:200},bars);maS.setData(bars.map((b,i)=>sm[i]==null?{time:b.t}:{time:b.t,value:sm[i]}))} // 화면용은 부드럽게, 신호·카드 값은 마감 일봉 기준 그대로
   myDraw();
   vwS.setData(bars.map((b,i)=>{const o={time:b.t,value:cv[i]},nx=bars[i+1];if(nx&&dayOf(nx.t)!==dayOf(b.t))o.color='rgba(0,0,0,0)';return o}));
   {const n=bars.length-1,lp=bars[n].c,ma=cm[n],vv=cv[n],pct=x=>{const d=(lp-x)/x*100;return ` (${d>=0?'+':''}${d.toFixed(2)}%)`};
