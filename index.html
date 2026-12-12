@@ -66,6 +66,7 @@ h1{font-size:clamp(24px,3.4vw,34px);line-height:1.1;letter-spacing:-.02em;margin
 #stIv{font:inherit;font-size:16px;padding:6px 8px;margin-left:4px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px}
 .tab td.best{outline:2px solid var(--warn);outline-offset:-2px;border-radius:4px}
 .tab tr.cur td:first-child{font-weight:700}
+#compPct{font:inherit;font-size:16px;width:4em;padding:6px 8px;margin:0 4px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;text-align:right}
 #riskAmt{font:inherit;font-size:16px;width:8em;padding:6px 8px;margin:0 4px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;text-align:right}
 #btTab th,#btTab td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
 #btTab th{color:var(--mute);font-weight:500;font-size:13px}
@@ -189,6 +190,10 @@ aside{display:flex;flex-direction:column;gap:12px}
       <h2 style="margin-top:18px">위험 확인 (지금 차트에 적용된 규칙)</h2>
       <label class="btd" for="riskAmt">한 번 손절될 때 잃을 금액 <input id="riskAmt" inputmode="numeric" value="100,000"> 원</label>
       <div class="scroll"><table id="rkTab" class="tab"></table></div>
+      <h2 style="margin-top:18px">복리 계산</h2>
+      <label class="btd" for="compPct">매번 지금 계좌의 <input id="compPct" inputmode="decimal" value="1"> %를 손절 금액으로 걸 때</label>
+      <div class="scroll"><table id="compTab" class="tab"></table></div>
+      <p class="btd">과거 거래를 순서대로 따라가며, 이기면 불어난 계좌에서 다음 거래 금액을 다시 정하는 방식이에요. 최종 배수 2.00배면 시드가 두 배가 됐다는 뜻이에요. 위쪽 '내 진입 물량'에 시드를 넣으면 최종 금액도 보여요. 최대 낙폭은 계좌가 가장 높았던 때에서 가장 많이 줄었던 비율이에요. 비율을 올리면 더 크게 불어나지만 낙폭도 같이 커져요.</p>
       <h2 style="margin-top:18px">승률 올리기 후보</h2>
       <div class="scroll"><table id="winTab" class="tab"></table></div>
       <p class="btd">지금 4시간 규칙에 조건을 하나씩 더해 같은 데이터로 돌린 결과예요. 테두리는 승률이 가장 높은 칸과 누적이 가장 큰 칸이에요. 절반 익절은 +1R(손절 폭만큼 오르면) 절반을 팔고 나머지 손절을 진입가로 올리는 방식이라, 그 뒤에 본전으로 끝나도 이익으로 셉니다. 승률이 올라도 누적 R이 크게 줄면 결국 버는 돈은 줄어요.</p>
@@ -207,6 +212,6 @@ aside{display:flex;flex-direction:column;gap:12px}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 
 </html>
