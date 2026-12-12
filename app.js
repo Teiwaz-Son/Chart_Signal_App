@@ -100,6 +100,9 @@ function adx(B,n=14){
 // 롱: 하락 추세 중 종가가 직전 스윙 고점 돌파 + 20EMA 위 + MACD가 시그널 위 + 거래량이 20봉 평균 이상 (숏은 반대)
 // 진입은 추세가 강할 때만 (ADX 20 이상). 손절은 진입가에서 ATR×1.5, 목표 없이 반대 신호가 날 때까지 보유.
 const ADX_MIN=20,ATR_K=1.5,RE_MIN=0.02; // 재진입은 원래 진입가보다 2% 이상 유리한 가격에서만
+// 종목별 설정: XRP는 거래량 조건 없이, 손절 ATR×2 (2020~2026 XRP 선물 백테스트에서 가장 큰 1건을 빼고도 덜 흔들렸음). 나머지는 기본 규칙
+const SYM_P={XRPUSDT:{atr:2,noVol:true}};
+const symP=()=>Object.assign({atr:ATR_K,noVol:false},SYM_P[symbol]||{});
 // 펀딩·금 필터: 펀딩이 과열된 쪽(롱은 0.03% 초과, 숏은 0% 미만)이면서 금(PAXG) 20일 흐름도 반대면 진입 안 함
 // 둘 중 하나라도 괜찮으면 진입. 데이터가 없는 구간(2020년 이전 등)은 거르지 않음. 진입 시점에 이미 나온 값만 씀
 const FR_LONG=0.0003,FR_SHORT=0;let fundT=[],fundR=[],goldT=[],goldC=[];
@@ -125,12 +128,12 @@ function analyse(B){
   const c=B.map(b=>b.c),h=B.map(b=>b.h),lo=B.map(b=>b.l),v=B.map(b=>b.v);
   const e20=ema(c,20),e50=ema(c,50),m200=ma200(B),vw=vwapDaily(B),e26=ema(c,26),m=ema(c,12).map((x,i)=>x-e26[i]),sg=ema(m,9),va=sma(v,20),ad=adx(B);
   const atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27);
-  const marks=[],log=[],trades=[],iv=B.length>1?B[1].t-B[0].t:14400;let state=null,lastPH=null,lastPL=null,cur=null,reUsed=-1,blk='';
+  const SP=symP(),marks=[],log=[],trades=[],iv=B.length>1?B[1].t-B[0].t:14400;let state=null,lastPH=null,lastPL=null,cur=null,reUsed=-1,blk='';
   const openTrade=(d,i)=>{blk='';
     if(cur&&!cur.res){cur.res='반대 신호로 종료';cur.exit=c[i];cur.xt=B[i].t}
     if(!(ad[i]>=ADX_MIN)){blk='추세 약함';return false} // 추세가 약하면(ADX 20 미만) 진입 안 함
     if(macroBlock(d,macroOf(B[i].t,iv))){blk='펀딩 과열·금 반대';return false}
-    const en=c[i],st=d==='up'?en-ATR_K*atr[i]:en+ATR_K*atr[i],risk=Math.abs(en-st);if(!risk)return false;
+    const en=c[i],st=d==='up'?en-SP.atr*atr[i]:en+SP.atr*atr[i],risk=Math.abs(en-st);if(!risk)return false;
     const side=sideOf(d,en,m200[i],vw[i]);
     cur={t:B[i].t,d,en,st,r0:risk,side,al:side==='순방향',res:null};trades.push(cur);return true;
   };
@@ -140,7 +143,7 @@ function analyse(B){
     const j=i-PIV;
     if(lo.slice(j-PIV,i+1).every(x=>x>=lo[j]))lastPL={i:j,p:lo[j]};
     if(h.slice(j-PIV,i+1).every(x=>x<=h[j]))lastPH={i:j,p:h[j]};
-    const t=B[i].t,volOk=v[i]>=(va[i]||0),why=x=>x+(blk==='추세 약함'?' · ADX '+Math.round(ad[i]||0)+', 진입 안 함':blk?' · '+blk+', 진입 안 함':'');
+    const t=B[i].t,volOk=SP.noVol||v[i]>=(va[i]||0),why=x=>x+(blk==='추세 약함'?' · ADX '+Math.round(ad[i]||0)+', 진입 안 함':blk?' · '+blk+', 진입 안 함':'');
     // 재진입: 손절로 끝났고 추세가 그대로면, 손절 뒤 새로 생긴 스윙 고점(숏은 저점)을 다시 넘을 때 같은 방향으로 진입 (ADX 20 조건 포함)
     if(cur&&cur.res==='손절'&&cur.d===state&&cur.xi<i){
       const up=state==='up',sw=up?lastPH:lastPL,lv=sw&&(up?Math.max(sw.p,cur.en*(1+RE_MIN)):Math.min(sw.p,cur.en*(1-RE_MIN)));
@@ -212,7 +215,7 @@ function tick(){
 function render(){
   const closed=bars.slice(0,-1);if(closed.length<80)return;
   const a=analyse(closed);
-  $('prule').textContent=RULE;
+  $('prule').textContent=ruleOf();
   {const M=a.mac,el=$('rMac');if(el){const L=macroBlock('up',M),S=macroBlock('down',M);
      el.textContent=(M.fr==null?'펀딩 —':'펀딩 '+(M.fr*100).toFixed(3)+'%')+' · 금 '+(M.g==null?'—':M.g==='up'?'오름':'내림')+' · '+(L?'롱 건너뜀':S?'숏 건너뜀':'통과');el.style.color=L||S?'var(--warn)':''}}
   {const ax=$('rAdx'),v=a.adx;ax.textContent=v==null?'—':v.toFixed(1)+(v>=ADX_MIN?' · 충분 (신호 대기)':' · 약함 (진입 안 함)');
@@ -456,7 +459,7 @@ const vpPrim={
     })}})}]}
 };
 const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
-const RULE='스윙 돌파 · ADX 20 이상 · 손절 ATR×1.5 · 재진입은 2% 앞에서 · 펀딩 과열에 금까지 반대면 건너뜀';
+const ruleOf=()=>{const p=symP();return `스윙 돌파 · ADX 20 이상${p.noVol?' · 거래량 조건 없음':''} · 손절 ATR×${p.atr} · 재진입은 2% 앞에서 · 펀딩 과열에 금까지 반대면 건너뜀${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}`};
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st);return (x.d==='up'?1:-1)*(x.exit-x.en)/risk-x.en*FEE/risk}
 let lastData=null;
 function riskStats(a){
@@ -476,11 +479,11 @@ function yearTable(a){
 function tableText(id){return [...document.querySelectorAll('#'+id+' tr')].map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join(' | ')).join('\n')}
 function summaryText(){
   const d=lastData&&lastData['4h'],from=d&&d.length?fmtD(d[0].t):'—';
-  return `[${base()} 4시간봉 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${RULE}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적 (1회 손절 금액 ${$('riskAmt').value}원)\n${tableText('rkTab')}\n\n## 복리 계산 (1회 위험 ${$('compPct').value}%)\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab')}`;
+  return `[${base()} 4시간봉 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적 (1회 손절 금액 ${$('riskAmt').value}원)\n${tableText('rkTab')}\n\n## 복리 계산 (1회 위험 ${$('compPct').value}%)\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab')}`;
 }
 function saveData(){
   if(!lastData)return;
-  const out={source:'Binance '+(market==='futures'?'USDⓈ-M futures ':'spot ')+symbol+' klines',symbol,market,saved:new Date().toISOString(),columns:['openTimeUTCms','open','high','low','close','volume'],fee:FEE,rule:RULE,summary:summaryText(),klines:{}};
+  const out={source:'Binance '+(market==='futures'?'USDⓈ-M futures ':'spot ')+symbol+' klines',symbol,market,saved:new Date().toISOString(),columns:['openTimeUTCms','open','high','low','close','volume'],fee:FEE,rule:ruleOf(),summary:summaryText(),klines:{}};
   out.klines['4h']=(lastData['4h']||[]).map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v]);out.klines['1d']=daily.map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v]);
   const d=new Date(),p=n=>String(n).padStart(2,'0');
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
