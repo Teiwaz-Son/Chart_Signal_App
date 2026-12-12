@@ -359,7 +359,7 @@ function stopTable(){
 function tableText(id){return [...document.querySelectorAll('#'+id+' tr')].map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join(' | ')).join('\n')}
 function summaryText(){
   const iv=$('stIv').value;
-  return `[${base()} 반전 차트 검증 결과 ${new Date().toLocaleString('ko-KR')}]\n수수료 왕복 ${FEE*100}% 반영\n\n## 규칙 비교\n${tableText('btTab')}\n\n## 위험 확인 (1회 손절 금액 ${$('riskAmt').value}원)\n${tableText('rkTab')}\n\n## 복리 계산 (1회 위험 ${$('compPct').value}%)\n${tableText('compTab')}\n\n## 순방향/역방향 손절 따로\n${tableText('ssTab')}\n\n## 승률 올리기 후보\n${tableText('winTab')}\n\n## 손절 후 같은 방향 재진입 비교\n${tableText('reTab')}\n\n## 손절 위치 비교 (${iv})\n${tableText('stTab')}\n\n## 적용 규칙\n`+IVS.map(([k,n])=>`${n}: ${PRESET[k].name}`).join('\n');
+  return `[${base()} 반전 차트 검증 결과 ${new Date().toLocaleString('ko-KR')}]\n수수료 왕복 ${FEE*100}% 반영\n\n## 규칙 비교\n${tableText('btTab')}\n\n## 위험 확인 (1회 손절 금액 ${$('riskAmt').value}원)\n${tableText('rkTab')}\n\n## 복리 계산 (1회 위험 ${$('compPct').value}%)\n${tableText('compTab')}\n\n## 지표 없는 규칙 비교\n${tableText('paTab')}\n\n## 순방향/역방향 손절 따로\n${tableText('ssTab')}\n\n## 승률 올리기 후보\n${tableText('winTab')}\n\n## 손절 후 같은 방향 재진입 비교\n${tableText('reTab')}\n\n## 손절 위치 비교 (${iv})\n${tableText('stTab')}\n\n## 적용 규칙\n`+IVS.map(([k,n])=>`${n}: ${PRESET[k].name}`).join('\n');
 }
 function saveData(){
   if(!lastData)return;
@@ -397,6 +397,78 @@ function winTable(){
   let html='<thead><tr><th>규칙</th><th>승률</th><th>누적</th><th>거래</th><th>최장 연속 손절</th><th>최대 낙폭</th></tr></thead><tbody>';
   rows.forEach(({nm,k,win},ri)=>{html+=`<tr${ri?'':' class="cur"'}><td>${nm}${ri&&base>0&&k.sum<base*0.7?'<br><small>누적이 많이 줄어요</small>':''}</td><td${win===bw?' class="best"':''}>${win}%</td><td${k.sum===bs?' class="best"':''} style="color:${k.sum>=0?'var(--up)':'var(--dn)'}">${k.sum>=0?'+':''}${k.sum.toFixed(1)}R</td><td>${k.n}회</td><td>${k.maxRun}회</td><td style="color:var(--dn)">−${k.mdd.toFixed(1)}R</td></tr>`});
   $('winTab').innerHTML=html+'</tbody>';
+}
+// 지표 없는 규칙: 캔들 모양·스윙 고저점·거래량만으로 진입 (손절 ATR×2, 반대 신호까지 같은 방식)
+function paAnalyse(B,mode){
+  const c=B.map(b=>b.c),h=B.map(b=>b.h),lo=B.map(b=>b.l),op=B.map(b=>b.o),v=B.map(b=>b.v);
+  const atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27),va=sma(v,20),m200=ma200(B),vw=vwapDaily(B);
+  const rg=sma(B.map(b=>b.h-b.l),14);
+  const trades=[],PH=[],PL=[];let cur=null,state=null,lastPH=null,lastPL=null,brk=null;
+  const open=(d,i)=>{
+    if(cur&&!cur.res){if(cur.d===d)return;cur.res='반대 신호로 종료';cur.exit=c[i];cur.xt=B[i].t}
+    const en=c[i],st=d==='up'?en-2*atr[i]:en+2*atr[i],risk=Math.abs(en-st);if(!risk)return;
+    const side=sideOf(d,en,m200[i],vw[i]);
+    cur={t:B[i].t,d,en,st,r0:risk,ptR:0,pt:false,side,al:side==='순방향',tg:null,res:null};trades.push(cur);state=d;
+  };
+  // 근처 지지(저점)·저항(고점) 찾기: 최근 확정된 스윙 고저점 10개, 200봉 이내
+  const near=(L,p,tol,i)=>L.some(x=>i-x.i<200&&Math.abs(p-x.p)<=tol);
+  for(let i=60;i<B.length;i++){
+    if(cur&&!cur.res){
+      if(cur.d==='up'?lo[i]<=cur.st:h[i]>=cur.st){cur.res='손절';cur.exit=cur.st;cur.xt=B[i].t;cur.xi=i}
+    }
+    const j=i-PIV;
+    if(lo.slice(j-PIV,i+1).every(x=>x>=lo[j])){lastPL={i:j,p:lo[j]};PL.push(lastPL);if(PL.length>10)PL.shift()}
+    if(h.slice(j-PIV,i+1).every(x=>x<=h[j])){lastPH={i:j,p:h[j]};PH.push(lastPH);if(PH.length>10)PH.shift()}
+    const tol=0.5*(rg[i]||0),body=Math.abs(c[i]-op[i]),R=h[i]-lo[i]||1e-9,volOk=v[i]>=(va[i]||0);
+    const upB=c[i]>op[i],dnB=c[i]<op[i];
+    const loW=Math.min(op[i],c[i])-lo[i],hiW=h[i]-Math.max(op[i],c[i]);
+    // 지지 근처 = 이번 봉 저가가 이전 스윙 저점(또는 고점이 뒤집혀 지지가 된 자리) 근처
+    const lv=[...PL,...PH].filter(x=>x.i<j),atSup=near(lv,lo[i],tol,i),atRes=near(lv,h[i],tol,i);
+    let sig=null;
+    if(mode==='bos'||mode==='bosVol'){
+      const vOk=mode==='bos'||volOk;
+      if(state!=='up'&&lastPH&&c[i]>lastPH.p&&vOk)sig='up';
+      else if(state!=='down'&&lastPL&&c[i]<lastPL.p&&vOk)sig='down';
+    }else if(mode==='wick'){
+      if(atSup&&loW>=2*body&&loW>=0.5*R&&c[i]>lo[i]+0.5*R)sig='up';
+      else if(atRes&&hiW>=2*body&&hiW>=0.5*R&&c[i]<h[i]-0.5*R)sig='down';
+    }else if(mode==='candle'){
+      const bEng=upB&&c[i-1]<op[i-1]&&c[i]>=op[i-1]&&op[i]<=c[i-1];
+      const sEng=dnB&&c[i-1]>op[i-1]&&c[i]<=op[i-1]&&op[i]>=c[i-1];
+      const ham=loW>=2*body&&hiW<=body&&body>0,star=hiW>=2*body&&loW<=body&&body>0;
+      if(atSup&&(bEng||ham))sig='up';
+      else if(atRes&&(sEng||star))sig='down';
+    }else if(mode==='retest'){
+      // 스윙 고점 돌파 후 20봉 안에 그 가격까지 되돌렸다가 위에서 마감하면 롱 (숏은 반대)
+      if(lastPH&&c[i]>lastPH.p&&c[i-1]<=lastPH.p)brk={d:'up',p:lastPH.p,i};
+      else if(lastPL&&c[i]<lastPL.p&&c[i-1]>=lastPL.p)brk={d:'down',p:lastPL.p,i};
+      if(brk&&i-brk.i>20)brk=null;
+      if(brk&&i>brk.i){
+        if(brk.d==='up'&&lo[i]<=brk.p+tol&&c[i]>brk.p&&upB){sig='up';brk=null}
+        else if(brk.d==='down'&&h[i]>=brk.p-tol&&c[i]<brk.p&&dnB){sig='down';brk=null}
+        else if(brk.d==='up'?c[i]<brk.p-tol:c[i]>brk.p+tol)brk=null;
+      }
+    }
+    if(sig&&!(cur&&!cur.res&&cur.d===sig))open(sig,i);
+  }
+  return{trades,cur};
+}
+const PAS=[
+  ['구조 전환만','bos','직전 스윙 고점(저점)을 종가로 넘으면 진입'],
+  ['구조 전환 + 거래량','bosVol','위 조건 + 거래량이 20봉 평균 이상'],
+  ['지지·저항에서 긴 꼬리','wick','이전 고저점 근처에서 꼬리가 몸통 2배 이상'],
+  ['지지·저항에서 반전 캔들','candle','장악형, 망치형·역망치형'],
+  ['돌파 후 되돌림 확인','retest','돌파 뒤 20봉 안에 그 가격을 다시 지지'],
+];
+function paTable(){
+  if(!lastData)return;const d=lastData['4h'];
+  if(!d||d.length<300){$('paTab').innerHTML='<tbody><tr><td>데이터 없음</td></tr></tbody>';return}
+  const pc=t=>t.length?Math.round(t.filter(x=>rOf(x)>0).length/t.length*100):0;
+  const rows=[['지금 규칙 (지표 사용)',null,PRESET['4h'].name,analyse(d,PRESET['4h'].o)],...PAS.map(([nm,m,ds])=>[nm,m,ds,paAnalyse(d,m)])].map(([nm,m,ds,a])=>{const t=a.trades.filter(x=>x.res);return{nm,ds,k:riskStats(a),win:pc(t)}});
+  const bs=Math.max(...rows.map(r=>r.k.sum)),bw=Math.max(...rows.map(r=>r.win));
+  let html='<thead><tr><th>규칙</th><th>승률</th><th>누적</th><th>거래</th><th>최장 연속 손절</th><th>최대 낙폭</th></tr></thead><tbody>';
+  rows.forEach(({nm,ds,k,win},ri)=>{html+=`<tr${ri?'':' class="cur"'}><td>${nm}<br><small>${ds}</small></td><td${win===bw?' class="best"':''}>${win}%</td><td${k.sum===bs?' class="best"':''} style="color:${k.sum>=0?'var(--up)':'var(--dn)'}">${k.sum>=0?'+':''}${k.sum.toFixed(1)}R</td><td>${k.n}회</td><td>${k.maxRun}회</td><td style="color:var(--dn)">−${k.mdd.toFixed(1)}R</td></tr>`});
+  $('paTab').innerHTML=html+'</tbody>';
 }
 // 순방향/역방향 손절 따로 정하기 비교 (ATR 배수)
 const SIDE_STOPS=[[2,2],[3,2],[2.5,1.5],[3,1.5],[2,1.5],[3,1],[2,1],[1.5,2]];
@@ -445,7 +517,7 @@ function riskTable(){
     const P=PRESET[iv],k=riskStats(analyse(d,P.o));
     html+=`<tr><td>${nm}<br><small>${P.name}</small></td><td>${k.n}회</td><td style="color:${k.sum>=0?'var(--up)':'var(--dn)'}">${k.sum>=0?'+':''}${k.sum.toFixed(1)}R<br><small>${won(k.sum)}</small></td><td>${k.spAvg.toFixed(1)}% / ${k.spMax.toFixed(1)}%</td><td>${k.maxRun}회<br><small>${won(-k.maxRun)}</small></td><td style="color:var(--dn)">−${k.mdd.toFixed(1)}R<br><small>−${won(k.mdd)}</small></td></tr>`;
   });
-  $('rkTab').innerHTML=html+'</tbody>';$('rk').hidden=false;stopTable();reTable();winTable();compTable();sideStopTable();
+  $('rkTab').innerHTML=html+'</tbody>';$('rk').hidden=false;stopTable();reTable();winTable();compTable();sideStopTable();paTable();
 }
 async function backtest(){
   const btn=$('btRun'),msg=$('btMsg'),tab=$('btTab');btn.disabled=true;
