@@ -126,9 +126,9 @@ async function loadMacro(){
 }
 function analyse(B){
   const c=B.map(b=>b.c),h=B.map(b=>b.h),lo=B.map(b=>b.l),v=B.map(b=>b.v);
-  const e20=ema(c,20),e50=ema(c,50),m200=ma200(B),vw=vwapDaily(B),e26=ema(c,26),m=ema(c,12).map((x,i)=>x-e26[i]),sg=ema(m,9),va=sma(v,20),ad=adx(B);
+  const e20=ema(c,20),e50=ema(c,50),m200=ma200(B),vw=vwapDaily(B),e26=ema(c,26),e12=ema(c,12),m=e12.map((x,i)=>x-e26[i]),sg=ema(m,9),va=sma(v,20),ad=adx(B);
   const atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27);
-  const SP=symP(),marks=[],log=[],trades=[],iv=B.length>1?B[1].t-B[0].t:14400;let state=null,lastPH=null,lastPL=null,cur=null,reUsed=-1,blk='';
+  const SP=symP(),marks=[],log=[],trades=[],iv=B.length>1?B[1].t-B[0].t:14400;let state=null,lastPH=null,lastPL=null,cur=null,reUsed=-1,blk='';const pre=[];
   const openTrade=(d,i)=>{blk='';
     if(cur&&!cur.res){cur.res='반대 신호로 종료';cur.exit=c[i];cur.xt=B[i].t}
     if(!(ad[i]>=ADX_MIN)){blk='추세 약함';return false} // 추세가 약하면(ADX 20 미만) 진입 안 함
@@ -139,6 +139,7 @@ function analyse(B){
   };
   for(let i=60;i<B.length;i++){
     if(state===null)state=e20[i]<e50[i]?'down':'up';
+    pre[i]={st:state,ph:lastPH&&lastPH.p,pl:lastPL&&lastPL.p}; // 조기 진입 계산용: 이 봉이 열릴 때의 추세·돌파 레벨
     if(cur&&!cur.res&&(cur.d==='up'?lo[i]<=cur.st:h[i]>=cur.st)){cur.res='손절';cur.exit=cur.st;cur.xt=B[i].t;cur.xi=i}
     const j=i-PIV;
     if(lo.slice(j-PIV,i+1).every(x=>x>=lo[j]))lastPL={i:j,p:lo[j]};
@@ -168,7 +169,8 @@ function analyse(B){
   const nx=[];
   if(cur&&cur.res==='손절'&&cur.d===state){const up=state==='up',sw=up?lastPH:lastPL;nx.push({d:state,re:true,p:sw&&sw.i>=cur.xi&&sw.i!==reUsed?(up?Math.max(sw.p,cur.en*(1+RE_MIN)):Math.min(sw.p,cur.en*(1-RE_MIN))):null})}
   const fl=state==='down'?(lastPH&&{d:'up',p:lastPH.p}):(lastPL&&{d:'down',p:lastPL.p});if(fl)nx.push(fl);
-  return{marks,log,trades,cur,state,adx:ad[n],next:nx,m200,vw,mac:macroOf(B[n].t,iv)};
+  pre[n+1]={st:state,ph:lastPH&&lastPH.p,pl:lastPL&&lastPL.p};
+  return{marks,log,trades,cur,state,adx:ad[n],next:nx,m200,vw,mac:macroOf(B[n].t,iv),ex:{pre,va,e20,e12,e26,sg,ad,atr,iv}};
 }
 
 const fmt=x=>x.toLocaleString('en-US',{maximumFractionDigits:PD});
@@ -223,7 +225,7 @@ function render(){
   // 진입이 실제로 일어난 봉만 색칠(상승 진입 하늘색, 하락 진입 보라색), 나머지는 회색
   const paint={};a.trades.forEach(x=>{paint[x.t]=x.d==='up'?'#00e5ff':'#c13cff'});
   candle.setData(bars.map(b=>{const o={time:b.t,open:b.o,high:b.h,low:b.l,close:b.c};const p=paint[b.t];if(p){o.color=p;o.wickColor=p;o.borderColor=p}return o}));
-  candle.setMarkers(a.marks);
+  lastA=a;earlyApply();earlyReq();
   const sv=new Map(),ev=new Map(),first=new Set(),lastT=bars[bars.length-1].t;
   a.trades.forEach(x=>{const end=x.xt||lastT;first.add(x.t);bars.forEach(b=>{if(b.t>=x.t&&b.t<=end&&(b.t<end||!x.xt||!a.trades.some(y=>y.t===end))){sv.set(b.t,x.st);ev.set(b.t,x.en)}})});
   // 선 시리즈는 빈 칸을 건너뛰고 다음 점과 이어 그리므로, 다음 거래 시작 점으로 이어지는 구간은 투명하게 (대각선 방지)
@@ -305,12 +307,65 @@ async function loadOlder(){
   }finally{if(my===token)loadingOld=false}
 }
 // 전체 화면: 차트+버튼 줄을 화면 가득. 브라우저 전체 화면을 지원하면(안드로이드·PC) 주소창까지 숨기고, 아이폰은 화면 안에서만 크게
+// 조기 진입: 4시간봉이 끝나기 전에 1분봉 종가가 돌파 레벨을 넘고, 그 가격으로 치면 20EMA·MACD 조건이 맞고,
+// 이 봉 거래량이 벌써 평소 4시간치(20봉 평균)를 넘으면 진입. 종가에 진짜 신호가 안 나오면 가짜 돌파로 보고 종가에 정리.
+let earlyOn=true,lastA=null,earlyMap=new Map(),earlyBusy=false,earlyLiveAt=0,earlyErr=false;
+const EH=4*3600;
+function earlyCands(){
+  if(!lastA||!lastA.ex)return[];const X=lastA.ex,SP=symP(),out=[],n=bars.length-1;
+  for(let i=61;i<=n;i++){const P=X.pre[i];if(!P||!bars[i])continue;const d=P.st==='up'?-1:1,lv=d>0?P.ph:P.pl;if(lv==null)continue;
+    if(!(X.ad[i-1]>=ADX_MIN)||X.va[i-1]==null)continue;const b=bars[i];
+    if(!(d>0?b.h>lv:b.l<lv)||!(b.v>=X.va[i-1]))continue; // 봉 전체로 봐도 레벨을 못 넘었거나 거래량이 모자라면 1분봉 볼 필요 없음
+    if(!SP.noMacro&&macroBlock(d>0?'up':'down',macroOf(b.t,X.iv)))continue;
+    out.push({i,d,lv})}
+  return out}
+function earlyScan(c,sub){
+  const X=lastA.ex,p1=c.i-1,d=c.d,rk=symP().atr*X.atr[p1];let cv=0;
+  for(let k=0;k<sub.length;k++){const m=sub[k],p=m.c;cv+=m.v;
+    if(!(d>0?p>c.lv:p<c.lv))continue;
+    const E20=p*2/21+X.e20[p1]*19/21,E12=p*2/13+X.e12[p1]*11/13,E26=p*2/27+X.e26[p1]*25/27,M=E12-E26,S=M*0.2+X.sg[p1]*0.8;
+    if(!(d>0?p>E20&&M>S:p<E20&&M<S)||cv<X.va[p1])continue;
+    let stop=false;for(let j=k+1;j<sub.length;j++)if(d>0?sub[j].l<=p-rk:sub[j].h>=p+rk){stop=true;break}
+    return{t:m.t+60,p,rk,stop}}
+  return null}
+async function earlyLoad(){
+  if(!earlyOn||earlyBusy||!lastA)return;const my=token,n=bars.length-1,key=i=>symbol+'|'+bars[i].t;
+  const need=earlyCands().filter(c=>c.i===n?Date.now()-earlyLiveAt>60e3:!earlyMap.has(key(c.i))||earlyMap.get(key(c.i)).live).reverse();
+  if(!need.length)return;earlyBusy=true;earlyInfo();let more=false;
+  try{for(const [q,c] of need.entries()){if(q>=30){more=true;break}const b=bars[c.i];if(c.i===n)earlyLiveAt=Date.now();
+      const d=await klines(`&startTime=${(b.t-KST)*1000}&endTime=${(b.t+EH-KST)*1000-1}`,'1m');if(my!==token)return;
+      earlyErr=!d;if(!d)break;
+      earlyMap.set(key(c.i),{hit:earlyScan(c,d.map(toBar)),live:c.i===n})}}
+  finally{earlyBusy=false}
+  earlyApply();if(more)setTimeout(earlyLoad,300);
+}
+function earlyReq(){if(earlyOn)earlyLoad()}
+function earlyApply(){
+  if(!lastA||!candle)return;const mk=lastA.marks.slice(),n=bars.length-1,S={nr:0,nf:0,fr:0,lead:0,gain:0,live:null};
+  if(earlyOn)for(const c of earlyCands()){const e=earlyMap.get(symbol+'|'+bars[c.i].t);if(!e||!e.hit)continue;
+    const b=bars[c.i],h=e.hit,up=c.d>0,nm=up?'롱':'숏',pos=up?'belowBar':'aboveBar';
+    if(c.i===n){S.live={d:c.d,p:h.p,t:h.t};mk.push({time:b.t,position:pos,color:'#ffd166',shape:'circle',size:1.6,text:`조기 ${nm} ${fmt(h.p)} · 마감 전`});continue}
+    const real=lastA.trades.find(x=>x.t===b.t&&x.d===(up?'up':'down'));
+    if(real){S.nr++;S.lead+=(b.t+EH-h.t)/3600;S.gain+=(up?1:-1)*(real.en-h.p)/real.en*100;
+      mk.push({time:b.t,position:pos,color:'#ffd166',shape:'circle',size:1.4,text:`조기 ${nm} ${fmtT(h.t)} · ${fmt(h.p)}`})}
+    else{const R=(h.stop?-1:(up?1:-1)*(b.c-h.p)/h.rk)-h.p*FEE/h.rk;S.nf++;S.fr+=R;
+      mk.push({time:b.t,position:pos,color:'#f4a261',shape:'square',size:1,text:`가짜 돌파 ${R>=0?'+':''}${R.toFixed(1)}R`})}}
+  mk.sort((a,b)=>a.time-b.time);candle.setMarkers(mk);earlyInfo(S);
+}
+let earlyS=null;
+function earlyInfo(S){if(S)earlyS=S;S=earlyS;const el=$('rEarly');if(!el)return;el.replaceChildren();el.style.color='';
+  if(!earlyOn){el.textContent='꺼짐 (차트 위 조기 진입 버튼)';return}
+  const line=(t,col)=>{const d=document.createElement('div');d.textContent=t;if(col)d.style.color=col;el.append(d)};
+  if(S&&S.live)line(`지금 조기 ${S.live.d>0?'롱':'숏'} 조건 충족 · ${fmt(S.live.p)} (${fmtT(S.live.t)}) · 마감 때 신호가 안 나오면 가짜 돌파`,'#ffd166');
+  else line(earlyBusy?'1분봉 확인 중…':earlyErr?'1분봉을 못 불러왔어요':'이번 봉은 아직 조건 안 맞음');
+  if(S&&(S.nr||S.nf))line(`불러온 구간: 진짜 ${S.nr}번 (평균 ${(S.lead/Math.max(1,S.nr)).toFixed(1)}시간 빨리, 진입가 ${(S.gain/Math.max(1,S.nr)).toFixed(2)}% 유리) · 가짜 ${S.nf}번 (${S.fr>=0?'+':''}${S.fr.toFixed(1)}R)`,'var(--mute)');
+}
 function setFs(on){const w=$('chartWrap');if(!w)return;w.classList.toggle('fs',on);document.body.classList.toggle('fsOn',on);const b=$('fsBtn');b.setAttribute('aria-pressed',on);b.textContent=on?'전체 화면 끄기':'전체 화면';
   const de=document.documentElement;if(on&&de.requestFullscreen&&!document.fullscreenElement)de.requestFullscreen().catch(()=>{});if(!on&&document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
   if(on)window.scrollTo(0,0)}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('chartWrap').classList.contains('fs'))setFs(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('chartWrap').classList.contains('fs'))setFs(false)});
-function nav(a){if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){const p=$('maCfg');p.hidden=!p.hidden;$('maBtn').setAttribute('aria-pressed',!p.hidden)}if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);$('netCfg').hidden=!netOn;try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+function nav(a){if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{localStorage.setItem('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){const p=$('maCfg');p.hidden=!p.hidden;$('maBtn').setAttribute('aria-pressed',!p.hidden)}if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);$('netCfg').hidden=!netOn;try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
@@ -625,6 +680,7 @@ function init(){
   try{$('seed').value=localStorage.getItem('btcSeed')||'';const r=localStorage.getItem('btcRisk');if(r)$('riskPct').value=r;const l=localStorage.getItem('btcLev');if(l)$('lev').value=l}catch(e){}
   $('seed').addEventListener('input',calc);$('riskPct').addEventListener('input',calc);$('lev').addEventListener('input',calc);
   tick();setInterval(tick,1000);
+  try{earlyOn=localStorage.getItem('btcEarly')!=='0'}catch(e){}$('earlyBtn').setAttribute('aria-pressed',earlyOn);setInterval(earlyReq,20e3);
   chart.timeScale().subscribeVisibleLogicalRangeChange(()=>placeCd());
   $('sym').addEventListener('change',e=>{if(e.target.value==='custom'){$('symCustom').hidden=false;$('symIn').focus()}else setSymbol(e.target.value)});
   $('symGo').addEventListener('click',()=>setSymbol($('symIn').value));
