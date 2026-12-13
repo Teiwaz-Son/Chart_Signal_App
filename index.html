@@ -105,7 +105,7 @@ body.fsOn{overflow:hidden}
 .tab td.best{outline:2px solid var(--warn);outline-offset:-2px;border-radius:4px}
 .tab tr.cur td:first-child{font-weight:700}
 #compPct{font:inherit;font-size:16px;width:4em;padding:6px 8px;margin:0 4px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;text-align:right}
-#riskAmt{font:inherit;font-size:16px;width:8em;padding:6px 8px;margin:0 4px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;text-align:right}
+#compSeed{font:inherit;font-size:16px;width:8em;padding:6px 8px;margin:0 4px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;text-align:right}
 #btTab th,#btTab td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
 #btTab th{color:var(--mute);font-weight:500;font-size:13px}
 #btTab th:first-child,#btTab td:first-child{text-align:left;white-space:normal;min-width:7em}
@@ -260,23 +260,23 @@ aside{display:flex;flex-direction:column;gap:12px}
     </div>
     <div id="rk" hidden>
       <h2 style="margin-top:18px">전체 성적</h2>
-      <label class="btd" for="riskAmt">한 번 손절될 때 잃을 금액 <input id="riskAmt" inputmode="numeric" value="100,000"> 원</label>
       <div class="scroll"><table id="rkTab" class="tab"></table></div>
       <p class="btd">레버리지와 상관없는 성적이에요. R은 "손절 한 번에 잃는 금액"을 1로 둔 단위라서, 손절 금액을 매번 똑같이 맞춘다면 레버리지를 몇 배로 쓰든 결과가 같아요. 레버리지는 필요한 증거금만 바꿔요(청산가가 손절가보다 멀다는 전제). 시장가 기준 왕복 수수료 0.1%는 뺐고, 선물 펀딩비와 시장가 미끄러짐은 빠져 있어요(둘 다 합쳐도 7년 동안 10~20R 정도예요).</p>
       <h2 style="margin-top:18px">복리 계산</h2>
-      <label class="btd" for="compPct">매번 지금 계좌의 <input id="compPct" inputmode="decimal" value="1"> %를 손절 금액으로 걸 때</label>
+      <label class="btd" for="compSeed" style="display:block;margin-bottom:6px">시작 시드 <input id="compSeed" inputmode="numeric" value="10,000"> USDT</label>
+      <label class="btd" for="compPct" style="display:block">매번 지금 계좌의 <input id="compPct" inputmode="decimal" value="1"> %를 손절 금액으로 걸 때</label>
       <div class="scroll"><table id="compTab" class="tab"></table></div>
-      <p class="btd">과거 거래를 순서대로 따라가며, 이기면 불어난 계좌에서 다음 거래 금액을 다시 정하는 방식이에요. 최종 배수 2.00배면 시드가 두 배가 됐다는 뜻이에요. 위쪽 '내 진입 물량'에 시드를 넣으면 최종 금액도 보여요. 최대 낙폭은 계좌가 가장 높았던 때에서 가장 많이 줄었던 비율이에요. 비율을 올리면 더 크게 불어나지만 낙폭도 같이 커져요.</p>
+      <p class="btd">과거 거래를 순서대로 따라가며, 이기면 불어난 계좌에서 다음 거래 금액을 다시 정하는 방식이에요. 최종 배수 2.00배면 시드가 두 배가 됐다는 뜻이에요. 최대 낙폭은 계좌가 가장 높았던 때에서 가장 많이 줄었던 비율이고, 아래 작은 숫자는 그때 줄어든 금액이에요. 비율을 올리면 더 크게 불어나지만 낙폭도 같이 커져요.</p>
       <h2 style="margin-top:18px">연도별 성적</h2>
       <div class="scroll"><table id="btTab" class="tab" hidden></table></div>
       <p class="btd">진입한 해 기준이에요. 특정 시기에만 잘 된 건 아닌지 볼 수 있어요.</p>
-      <p class="btd">1회 손절 폭은 진입가에서 손절가까지 거리예요. 레버리지 없이 100만 원어치 샀다면 손절 폭이 4%일 때 4만 원을 잃어요. 레버리지 10배면 40만 원이에요. 최대 낙폭은 과거에 계좌가 가장 높았던 때에서 가장 많이 떨어졌던 폭이에요. 손절 금액을 매번 같게 맞춘다면(손절 폭이 넓을수록 진입 금액을 줄여서) 위 금액만큼 잃었다는 뜻입니다. 앞으로는 이보다 더 클 수 있어요.</p>
+      <p class="btd">1회 손절 폭은 진입가에서 손절가까지 거리예요. 레버리지 없이 100만 원어치 샀다면 손절 폭이 4%일 때 4만 원을 잃어요. 레버리지 10배면 40만 원이에요. 최대 낙폭(R)은 과거에 누적 성적이 가장 높았던 때에서 가장 많이 떨어졌던 폭이에요. 앞으로는 이보다 더 클 수 있어요.</p>
     </div>
   </section>
   <p class="note">차트를 오른쪽으로 끌어 과거로 가면 예전 봉을 자동으로 더 불러옵니다. 가격 눈금을 위아래로 끌면 세로로 늘어나고, 두 번 탭하면 원래대로 돌아와요. 차트에는 캔들과 신호 화살표, 순방향·역방향 기준인 200일선(파랑)과 VWAP(주황), '이평선' 버튼에서 직접 고르는 참고용 이평선(기본은 20일선 분홍, 200주선 초록. 4시간·일·주 기준, 단순·지수, 기간·색·굵기를 바꾸고 최대 10개까지 추가할 수 있어요. 일·주 기준은 진행 중인 날·주의 종가 자리에 지금 4시간봉 종가를 넣어 부드러운 곡선으로 그리고, 주봉은 선물 기록이 짧아 현물로 계산해요. 신호에는 쓰지 않아요), 거래량이 직전 30봉 최고치를 넘은 캔들의 최대 거래 가격(흰 선, 종가가 넘어설 때까지 연장. 선을 누르면 어느 캔들의 선인지, 왜 생겼는지 보여줘요), 켜면 그물망(4시간봉 이동평균 여러 개. 기본은 지수 10~200, 10 간격 20개이고, 그물망을 켜면 나오는 칸에서 종류·시작·간격·개수를 바꾸거나 묶음을 고를 수 있어요. 최대 60개, 설정은 저장돼요. 오르는 선은 빨강, 내리는 선은 파랑. 선들이 한쪽으로 가지런히 벌어지면 추세가 강하고, 뒤엉키면 박스권이에요)과 거래량 히트맵(직전 30봉 동안 가격대별로 쌓인 거래량. 진할수록 노랗고, 거래가 많이 쌓인 가격대일수록 지지·저항이 되기 쉬워요)만 표시하고, 나머지 지표는 안에서만 계산합니다. 신호는 마감된 봉으로만 계산해 한번 찍힌 화살표는 사라지지 않습니다. 확률을 높이는 참고 지표일 뿐 반전을 보장하지 않습니다.</p>
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=53"></script>
+<script src="app.js?v=54"></script>
 
 </html>
