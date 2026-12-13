@@ -203,26 +203,7 @@ const NAMES={BTC:'비트코인',ETH:'이더리움',SOL:'솔라나',XRP:'리플',
 const base=()=>symbol.replace(/USDT$/,'');
 const fmtT=t=>{const d=new Date(t*1000);const p=n=>String(n).padStart(2,'0');return `${p(d.getUTCMonth()+1)}/${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`};
 
-function calc(){
-  const num=id=>parseFloat(String($(id).value).replace(/,/g,''))||0;
-  const seed=num('seed'),rp=num('riskPct'),L=Math.max(1,num('lev')||1);
-  try{localStorage.setItem('btcSeed',$('seed').value);localStorage.setItem('btcRisk',$('riskPct').value);localStorage.setItem('btcLev',$('lev').value)}catch(e){}
-  const set=(id,t)=>$(id).textContent=t,f=(x,d=2)=>x.toLocaleString('en-US',{maximumFractionDigits:d});
-  $('cWarn').hidden=true;
-  if(!plan){['cLoss','cPos','cQty','cLev','cMar','cLiq'].forEach(i=>set(i,'—'));set('cNote','확정 신호가 나오면 자동으로 계산돼요.');return}
-  const st0=plan.ma?(plan.d==='up'?plan.en-plan.r0:plan.en+plan.r0):plan.st,sp=Math.abs(plan.en-st0)/plan.en;
-  if(!seed||!rp){['cLoss','cPos','cQty','cLev','cMar','cLiq'].forEach(i=>set(i,'—'));set('cNote',`시드를 넣으면 계산돼요. 이번 손절 폭은 ${(sp*100).toFixed(2)}%예요.`);return}
-  const erp=rp,loss=seed*erp/100,pos=loss/sp,qty=pos/plan.en,lev=pos/seed;
-  set('cLoss',f(loss)+' USDT ('+(+erp.toFixed(2))+'%'+(plan.side?', '+plan.side:'')+')');set('cPos',f(pos)+' USDT');set('cQty',f(qty,qty>=100?1:4)+' '+base());
-  set('cLev',lev<=1?'가능 (시드의 '+Math.round(lev*100)+'%)':Math.ceil(lev*10)/10+'배 이상 필요');
-  const mar=pos/L,MMR=0.005,liq=plan.d==='up'?plan.en*(1-1/L+MMR):plan.en*(1+1/L-MMR);
-  set('cMar',f(mar)+' USDT'+(mar>seed?' (시드 초과)':''));
-  set('cLiq',L<=1?'없음':f(liq));
-  const w=$('cWarn');
-  if(L>1&&(plan.d==='up'?liq>=plan.st:liq<=plan.st)){w.hidden=false;w.textContent=`${L}배면 손절가(${f(plan.st)})보다 청산가(${f(liq)})에 먼저 닿아요. 레버리지를 낮추세요.`}
-  else if(mar>seed){w.hidden=false;w.textContent=`증거금이 시드보다 커요. 레버리지를 ${Math.ceil(lev*10)/10}배 이상으로 올려야 해요.`}
-  set('cNote',`${plan.d==='up'?'롱':'숏'} 진입가 ${fmt(plan.en)} · ${plan.ma?'물량 계산용 손절 기준 '+fmt(st0):'손절가 '+fmt(plan.st)} (손절 폭 ${(sp*100).toFixed(2)}%) 기준이에요.`+(plan.ma?` 실제 손절은 4시간 종가가 30일선(지금 ${fmt(plan.st)})을 넘을 때예요. 30일선까지 거리와 ATR×${symP().atr} 중 큰 쪽을 손절 폭으로 잡아서, 종가 손절이 조금 더 밀려도 손실이 커지지 않게 했어요.`:'')+(plan.res?' 이 거래는 이미 끝났어요. 다음 신호가 나오면 그 값으로 다시 계산돼요.':' 진입가는 확정 봉 종가라, 실제로 들어가는 가격이 다르면 손절가까지 거리도 달라져요.')+' 레버리지를 바꿔도 진입 금액과 BTC 수량은 그대로고, 내 돈(증거금)만 줄어요. 청산가는 바이낸스 선물 격리 기준 어림값이라 앱에 나오는 값을 꼭 확인하세요.');
-}
+function calc(){} // 진입 물량 계산 칸은 없앰 (복리 계산은 과거 데이터 분석에)
 function placeCd(txt){
   const cd=$('cd'),last=bars[bars.length-1];
   if(!chart||!last){cd.hidden=true;return}
@@ -579,7 +560,7 @@ async function sigLoad(){
 // 진입 위치 카드: 추가 진입 내역과 다음 추가 가격·권장 물량 (시드·손실 %를 넣으면 코인 수량도)
 let lastAddA=null;
 function addCard(a){if(a)lastAddA=a;a=lastAddA;const el=$('padd');if(!el||!a)return;el.replaceChildren();const T=a.cur;
-  const num=id=>parseFloat(String($(id).value).replace(/,/g,''))||0,unit=num('seed')*num('riskPct')/100;
+  const unit=0;
   const qty=(sz,rk)=>unit&&rk?` · ${(sz*unit/rk).toLocaleString('en-US',{maximumFractionDigits:4})} ${base()}`:'';
   const line=(t,col)=>{const d=document.createElement('div');d.textContent=t;if(col)d.style.color=col;el.append(d)};
   if(!T||T.res){el.textContent='—';return}
@@ -612,7 +593,7 @@ function yearTable(a){
 function tableText(id){return [...document.querySelectorAll('#'+id+' tr')].map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join(' | ')).join('\n')}
 function summaryText(){
   const d=lastData&&lastData['4h'],from=d&&d.length?fmtD(d[0].t):'—';
-  return `[${base()} 4시간봉 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 복리 계산 (시작 시드 ${$('compSeed').value} USDT · 1회 위험 ${$('compPct').value}%)\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab')}`;
+  return `[${base()} 4시간봉 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 복리 계산 (시작 시드 ${$('compSeed').value} USDT · 1회 위험 ${$('compPct').value}% · 레버리지 ${$('compLev').value}배)\n${$('compInfo').textContent}\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab')}`;
 }
 function saveData(){
   if(!lastData)return;
@@ -634,11 +615,16 @@ async function copySummary(){
 // 복리 계산: 거래 순서대로 매번 '지금 계좌의 p%'를 걸었을 때
 function compTable(){
   if(!lastData||!lastData.a)return;
-  const p=Math.max(0,parseFloat(String($('compPct').value).replace(/,/g,''))||0),seed=parseFloat(String($('compSeed').value).replace(/,/g,''))||0;
-  try{localStorage.setItem('btcComp',$('compPct').value);localStorage.setItem('btcCompSeed',$('compSeed').value)}catch(e){}
+  const p=Math.max(0,parseFloat(String($('compPct').value).replace(/,/g,''))||0),seed=parseFloat(String($('compSeed').value).replace(/,/g,''))||0,L=Math.max(1,parseFloat(String($('compLev').value).replace(/,/g,''))||1);
+  try{localStorage.setItem('btcComp',$('compPct').value);localStorage.setItem('btcCompSeed',$('compSeed').value);localStorage.setItem('btcCompLev',$('compLev').value)}catch(e){}
   const f=x=>x.toLocaleString('en-US',{maximumFractionDigits:0}),t=lastData.a.trades.filter(x=>x.res);
-  let eq=1,peak=1,mdd=0,mddA=0;t.forEach(x=>{eq*=Math.max(0,1+p/100*rOf(x));peak=Math.max(peak,eq);mdd=Math.max(mdd,1-eq/peak);mddA=Math.max(mddA,peak-eq)});
-  $('compTab').innerHTML=`<thead><tr><th>거래</th><th>최종 금액</th><th>최대 낙폭</th></tr></thead><tbody><tr><td>${t.length}회</td><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${seed?f(seed*eq)+' USDT<br><small>':''}${eq.toFixed(2)}배${seed?'</small>':''}</td><td style="color:var(--dn)">−${(mdd*100).toFixed(1)}%${seed?`<br><small>−${f(seed*mddA)} USDT</small>`:''}</td></tr></tbody>`;
+  const liqD=1/L-0.005;let eq=1,peak=1,mdd=0,mddA=0,nLiq=0,nCut=0,marMax=0;
+  t.forEach(x=>{const sp=(x.r0||Math.abs(x.en-x.st))/x.en;let rf=p/100;if(rf/sp>L){rf=L*sp;nCut++} // 물량 = 위험 ÷ 손절 폭, 계좌×레버리지까지만
+    const pos=rf/sp,mv=(x.d==='up'?1:-1)*(x.exit-x.en)/x.en;marMax=Math.max(marMax,pos/L);
+    const g=L>1&&mv<=-liqD?(nLiq++,-pos/L):rf*rOf(x); // 청산가까지 밀렸으면 증거금 전부 잃음
+    eq*=Math.max(0,1+g);peak=Math.max(peak,eq);mdd=Math.max(mdd,1-eq/peak);mddA=Math.max(mddA,peak-eq)});
+  $('compTab').innerHTML=`<thead><tr><th>최종 금액</th><th>최대 낙폭</th><th>청산</th></tr></thead><tbody><tr><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${seed?f(seed*eq)+' USDT<br><small>':''}${eq.toFixed(2)}배${seed?'</small>':''}</td><td style="color:var(--dn)">−${(mdd*100).toFixed(1)}%${seed?`<br><small>−${f(seed*mddA)} USDT</small>`:''}</td><td style="color:${nLiq?'var(--dn)':''}">${nLiq}회</td></tr></tbody>`;
+  $('compInfo').textContent=`거래 ${t.length}회 · ${L}배 기준 · 증거금은 계좌의 최대 ${Math.round(marMax*100)}%${nCut?` · 레버리지가 모자라 물량을 줄인 거래 ${nCut}회`:''}${nLiq?` · 청산 거래 ${nLiq}회 (레버리지를 낮추면 줄어요)`:''}`;
 }
 function riskTable(){
   if(!lastData||!lastData.a)return;
@@ -749,8 +735,7 @@ function init(){
   $('myReset').addEventListener('click',()=>{myMA=MY_DEF.map(d=>({...d}));show200=true;showVw=true;myApply(true)});
   $('my200').addEventListener('change',e=>{show200=e.target.checked;myApply(false)});$('myVw').addEventListener('change',e=>{showVw=e.target.checked;myApply(false)});
   chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(r&&r.from<40)loadOlder()});
-  try{$('seed').value=localStorage.getItem('btcSeed')||'';const r=localStorage.getItem('btcRisk');if(r)$('riskPct').value=r;const l=localStorage.getItem('btcLev');if(l)$('lev').value=l}catch(e){}
-  $('seed').addEventListener('input',()=>{calc();addCard()});$('riskPct').addEventListener('input',()=>{calc();addCard()});$('lev').addEventListener('input',calc);
+
   tick();setInterval(tick,1000);
   try{maOn=localStorage.getItem('btcMa30')!=='0'}catch(e){}$('ma30Btn').setAttribute('aria-pressed',maOn);
   try{earlyOn=localStorage.getItem('btcEarly')!=='0'}catch(e){}$('earlyBtn').setAttribute('aria-pressed',earlyOn);setInterval(earlyReq,20e3);
@@ -759,8 +744,8 @@ function init(){
   $('symGo').addEventListener('click',()=>setSymbol($('symIn').value));
   $('symIn').addEventListener('keydown',e=>{if(e.key==='Enter')setSymbol($('symIn').value)});
   $('btRun').addEventListener('click',backtest);
-  try{const cp=localStorage.getItem('btcComp');if(cp)$('compPct').value=cp;const cs=localStorage.getItem('btcCompSeed');if(cs)$('compSeed').value=cs}catch(e){}
-  $('compPct').addEventListener('input',compTable);$('compSeed').addEventListener('input',compTable);
+  try{const cp=localStorage.getItem('btcComp');if(cp)$('compPct').value=cp;const cs=localStorage.getItem('btcCompSeed');if(cs)$('compSeed').value=cs;const cl=localStorage.getItem('btcCompLev');if(cl)$('compLev').value=cl}catch(e){}
+  $('compPct').addEventListener('input',compTable);$('compSeed').addEventListener('input',compTable);$('compLev').addEventListener('input',compTable);
   $('btSave').addEventListener('click',saveData);
   $('btCopy').addEventListener('click',copySummary);
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});
