@@ -612,7 +612,7 @@ function yearTable(a){
 function tableText(id){return [...document.querySelectorAll('#'+id+' tr')].map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join(' | ')).join('\n')}
 function summaryText(){
   const d=lastData&&lastData['4h'],from=d&&d.length?fmtD(d[0].t):'—';
-  return `[${base()} 4시간봉 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적 (1회 손절 금액 ${$('riskAmt').value}원)\n${tableText('rkTab')}\n\n## 복리 계산 (1회 위험 ${$('compPct').value}%)\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab')}`;
+  return `[${base()} 4시간봉 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 복리 계산 (시작 시드 ${$('compSeed').value} USDT · 1회 위험 ${$('compPct').value}%)\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab')}`;
 }
 function saveData(){
   if(!lastData)return;
@@ -634,16 +634,16 @@ async function copySummary(){
 // 복리 계산: 거래 순서대로 매번 '지금 계좌의 p%'를 걸었을 때
 function compTable(){
   if(!lastData||!lastData.a)return;
-  const p=Math.max(0,parseFloat(String($('compPct').value).replace(/,/g,''))||0),seed=parseFloat(String($('seed').value).replace(/,/g,''))||0;
-  try{localStorage.setItem('btcComp',$('compPct').value)}catch(e){}
+  const p=Math.max(0,parseFloat(String($('compPct').value).replace(/,/g,''))||0),seed=parseFloat(String($('compSeed').value).replace(/,/g,''))||0;
+  try{localStorage.setItem('btcComp',$('compPct').value);localStorage.setItem('btcCompSeed',$('compSeed').value)}catch(e){}
   const f=x=>x.toLocaleString('en-US',{maximumFractionDigits:0}),t=lastData.a.trades.filter(x=>x.res);
-  let eq=1,peak=1,mdd=0;t.forEach(x=>{eq*=Math.max(0,1+p/100*rOf(x));peak=Math.max(peak,eq);mdd=Math.max(mdd,1-eq/peak)});
-  $('compTab').innerHTML=`<thead><tr><th>거래</th><th>최종 배수</th>${seed?'<th>최종 금액</th>':''}<th>최대 낙폭</th></tr></thead><tbody><tr><td>${t.length}회</td><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${eq.toFixed(2)}배</td>${seed?`<td>${f(seed*eq)} USDT</td>`:''}<td style="color:var(--dn)">−${(mdd*100).toFixed(1)}%</td></tr></tbody>`;
+  let eq=1,peak=1,mdd=0,mddA=0;t.forEach(x=>{eq*=Math.max(0,1+p/100*rOf(x));peak=Math.max(peak,eq);mdd=Math.max(mdd,1-eq/peak);mddA=Math.max(mddA,peak-eq)});
+  $('compTab').innerHTML=`<thead><tr><th>거래</th><th>최종 금액</th><th>최대 낙폭</th></tr></thead><tbody><tr><td>${t.length}회</td><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${seed?f(seed*eq)+' USDT<br><small>':''}${eq.toFixed(2)}배${seed?'</small>':''}</td><td style="color:var(--dn)">−${(mdd*100).toFixed(1)}%${seed?`<br><small>−${f(seed*mddA)} USDT</small>`:''}</td></tr></tbody>`;
 }
 function riskTable(){
   if(!lastData||!lastData.a)return;
-  const amt=+String($('riskAmt').value).replace(/[^0-9]/g,'')||0,won=r=>Math.round(r*amt).toLocaleString('ko-KR')+'원',k=riskStats(lastData.a);
-  $('rkTab').innerHTML=`<thead><tr><th>거래</th><th>승률</th><th>누적</th><th>1회 손절 폭<br><small>평균 / 최대</small></th><th>최장 연속 손절</th><th>최대 낙폭</th></tr></thead><tbody><tr><td>${k.n}회</td><td>${k.win}%</td><td>${fR(k.sum)}<br><small>${won(k.sum)}</small></td><td>${k.spAvg.toFixed(1)}% / ${k.spMax.toFixed(1)}%</td><td>${k.maxRun}회<br><small>${won(-k.maxRun)}</small></td><td style="color:var(--dn)">−${k.mdd.toFixed(1)}R<br><small>−${won(k.mdd)}</small></td></tr></tbody>`;
+  const k=riskStats(lastData.a);
+  $('rkTab').innerHTML=`<thead><tr><th>거래</th><th>승률</th><th>누적</th><th>1회 손절 폭<br><small>평균 / 최대</small></th><th>최장 연속 손절</th><th>최대 낙폭</th></tr></thead><tbody><tr><td>${k.n}회</td><td>${k.win}%</td><td>${fR(k.sum)}</td><td>${k.spAvg.toFixed(1)}% / ${k.spMax.toFixed(1)}%</td><td>${k.maxRun}회</td><td style="color:var(--dn)">−${k.mdd.toFixed(1)}R</td></tr></tbody>`;
   $('rk').hidden=false;compTable();
 }
 const fmtD=t=>{const d=new Date(t*1000);return `${d.getUTCFullYear()}.${String(d.getUTCMonth()+1).padStart(2,'0')}.${String(d.getUTCDate()).padStart(2,'0')}`};
@@ -759,9 +759,8 @@ function init(){
   $('symGo').addEventListener('click',()=>setSymbol($('symIn').value));
   $('symIn').addEventListener('keydown',e=>{if(e.key==='Enter')setSymbol($('symIn').value)});
   $('btRun').addEventListener('click',backtest);
-  $('riskAmt').addEventListener('input',riskTable);
-  try{const cp=localStorage.getItem('btcComp');if(cp)$('compPct').value=cp}catch(e){}
-  $('compPct').addEventListener('input',compTable);$('seed').addEventListener('input',compTable);
+  try{const cp=localStorage.getItem('btcComp');if(cp)$('compPct').value=cp;const cs=localStorage.getItem('btcCompSeed');if(cs)$('compSeed').value=cs}catch(e){}
+  $('compPct').addEventListener('input',compTable);$('compSeed').addEventListener('input',compTable);
   $('btSave').addEventListener('click',saveData);
   $('btCopy').addEventListener('click',copySummary);
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});
