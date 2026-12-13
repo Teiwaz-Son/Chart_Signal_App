@@ -1,6 +1,6 @@
 // 앱 껍데기만 저장해 두고, 시세(바이낸스)는 항상 인터넷에서 새로 받음
-const CACHE = 'chart-v56';
-const SHELL = ['./', 'index.html', 'app.js?v=58', 'manifest.webmanifest', 'vendor/lightweight-charts-4.1.3.js',
+const CACHE = 'chart-v57';
+const SHELL = ['./', 'index.html', 'app.js?v=59', 'manifest.webmanifest', 'vendor/lightweight-charts-4.1.3.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 
 self.addEventListener('install', e => {
