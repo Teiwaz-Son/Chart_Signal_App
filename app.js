@@ -99,7 +99,10 @@ function adx(B,n=14){
 // 진입 규칙 (4시간봉)
 // 롱: 하락 추세 중 종가가 직전 스윙 고점 돌파 + 20EMA 위 + MACD가 시그널 위 + 거래량이 20봉 평균 이상 (숏은 반대)
 // 진입은 추세가 강할 때만 (ADX 20 이상). 손절은 진입가에서 ATR×1.5, 목표 없이 반대 신호가 날 때까지 보유.
-const ADX_MIN=20,ATR_K=1.5,RE_MIN=0.02; // 재진입은 원래 진입가보다 2% 이상 유리한 가격에서만
+const ADX_MIN=20,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5;
+// 추가 물량(첫 진입 리스크 1배 기준): 추가분 손절가(en∓rk)에서 본 지금 들고 있는 물량의 손익(수수료 포함)을 넘지 않게, 최대 ADD_SZ
+function addSize(cur,en,rk){const s=cur.d==='up'?1:-1,ns=en-s*rk,F=0.001;let cush=s*(ns-cur.en)/cur.r0-F*cur.en/cur.r0;
+  cur.adds.forEach(a=>{if(!a.res)cush+=a.sz*(s*(ns-a.en)/a.rk-F*a.en/a.rk)});return Math.min(ADD_SZ,Math.max(0,(cush-F*en/rk)/(1+F*en/rk)))} // 재진입은 원래 진입가보다 2% 이상 유리한 가격에서만
 // 종목별 설정: XRP는 거래량 조건 없이, 손절 ATR×2 (2020~2026 XRP 선물 백테스트에서 가장 큰 1건을 빼고도 덜 흔들렸음). 나머지는 기본 규칙
 const SYM_P={XRPUSDT:{atr:2,noVol:true,noMacro:true}}; // XRP는 펀딩·금 필터도 끔 (BTC로 고른 필터라 XRP에선 좋은 롱을 걸러냈음)
 const symP=()=>Object.assign({atr:ATR_K,noVol:false,noMacro:false},SYM_P[symbol]||{});
@@ -130,21 +133,33 @@ function analyse(B){
   const atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27);
   const SP=symP(),marks=[],log=[],trades=[],iv=B.length>1?B[1].t-B[0].t:14400;let state=null,lastPH=null,lastPL=null,cur=null,reUsed=-1,blk='';const pre=[];
   const openTrade=(d,i)=>{blk='';
-    if(cur&&!cur.res){cur.res='반대 신호로 종료';cur.exit=c[i];cur.xt=B[i].t}
+    if(cur&&!cur.res){cur.res='반대 신호로 종료';cur.exit=c[i];cur.xt=B[i].t;cur.adds.forEach(a=>{if(!a.res){a.res='반대 신호로 종료';a.exit=c[i];a.xt=B[i].t}})}
     if(!(ad[i]>=ADX_MIN)){blk='추세 약함';return false} // 추세가 약하면(ADX 20 미만) 진입 안 함
     if(!SP.noMacro&&macroBlock(d,macroOf(B[i].t,iv))){blk='펀딩 과열·금 반대';return false}
     const en=c[i],st=d==='up'?en-SP.atr*atr[i]:en+SP.atr*atr[i],risk=Math.abs(en-st);if(!risk)return false;
     const side=sideOf(d,en,m200[i],vw[i]);
-    cur={t:B[i].t,d,en,st,r0:risk,side,al:side==='순방향',res:null};trades.push(cur);return true;
+    cur={t:B[i].t,i,d,en,st,r0:risk,side,al:side==='순방향',res:null,adds:[],used:new Set()};trades.push(cur);return true;
   };
   for(let i=60;i<B.length;i++){
     if(state===null)state=e20[i]<e50[i]?'down':'up';
     pre[i]={st:state,ph:lastPH&&lastPH.p,pl:lastPL&&lastPL.p}; // 조기 진입 계산용: 이 봉이 열릴 때의 추세·돌파 레벨
     if(cur&&!cur.res&&(cur.d==='up'?lo[i]<=cur.st:h[i]>=cur.st)){cur.res='손절';cur.exit=cur.st;cur.xt=B[i].t;cur.xi=i}
+    // 추가 진입 물량: 각자 손절(ATR), 원래 포지션이 손절되면 같이 정리
+    if(cur){const up=cur.d==='up';cur.adds.forEach(a=>{if(a.res)return;if(up?lo[i]<=a.st:h[i]>=a.st){a.res='손절';a.exit=a.st;a.xt=B[i].t}else if(cur.res==='손절'&&cur.xi===i){a.res='함께 정리';a.exit=cur.st;a.xt=B[i].t}})}
     const j=i-PIV;
     if(lo.slice(j-PIV,i+1).every(x=>x>=lo[j]))lastPL={i:j,p:lo[j]};
     if(h.slice(j-PIV,i+1).every(x=>x<=h[j]))lastPH={i:j,p:h[j]};
     const t=B[i].t,volOk=SP.noVol||v[i]>=(va[i]||0),why=x=>x+(blk==='추세 약함'?' · ADX '+Math.round(ad[i]||0)+', 진입 안 함':blk?' · '+blk+', 진입 안 함':'');
+    // 추가 진입(피라미딩): 진입 뒤 새로 생긴 스윙 고점(숏은 저점)을 같은 조건으로 넘으면 같은 방향으로 추가. 최대 3번.
+    // 물량 = '번 만큼만': 추가분 손절가까지 밀렸을 때 들고 있는 물량의 수익으로 추가분 손실을 메울 수 있는 만큼(최대 0.5배)
+    if(cur&&!cur.res&&cur.adds.length<ADD_MAX){const up=cur.d==='up',sg1=up?1:-1,sw=up?lastPH:lastPL;
+      if(sw&&sw.i>cur.i&&!cur.used.has(sw.i)&&(up?c[i]>sw.p&&c[i]>e20[i]&&m[i]>sg[i]:c[i]<sw.p&&c[i]<e20[i]&&m[i]<sg[i])&&volOk&&ad[i]>=ADX_MIN&&(SP.noMacro||!macroBlock(cur.d,macroOf(t,iv)))){
+        cur.used.add(sw.i);const sz=addSize(cur,c[i],SP.atr*atr[i]);
+        if(sz>0.01){const rk=SP.atr*atr[i];cur.adds.push({t,en:c[i],st:c[i]-sg1*rk,rk,sz,res:null});
+          marks.push({time:t,position:up?'belowBar':'aboveBar',color:up?'#8fe3ff':'#dba6ff',shape:up?'arrowUp':'arrowDown',size:1.1,text:'추가 '+(+sz.toFixed(2))+'배'});
+          log.push({t,ok:true,d:cur.d,why:`추가 진입 ${cur.adds.length}번째 · ${+sz.toFixed(2)}배 (번 만큼만)`,p:c[i]})}
+        else log.push({t,ok:false,d:cur.d,why:'추가 신호 · 벌어 둔 수익이 부족해 추가 안 함',p:c[i]});
+      }}
     // 재진입: 손절로 끝났고 추세가 그대로면, 손절 뒤 새로 생긴 스윙 고점(숏은 저점)을 다시 넘을 때 같은 방향으로 진입 (ADX 20 조건 포함)
     if(cur&&cur.res==='손절'&&cur.d===state&&cur.xi<i){
       const up=state==='up',sw=up?lastPH:lastPL,lv=sw&&(up?Math.max(sw.p,cur.en*(1+RE_MIN)):Math.min(sw.p,cur.en*(1-RE_MIN)));
@@ -170,7 +185,9 @@ function analyse(B){
   if(cur&&cur.res==='손절'&&cur.d===state){const up=state==='up',sw=up?lastPH:lastPL;nx.push({d:state,re:true,p:sw&&sw.i>=cur.xi&&sw.i!==reUsed?(up?Math.max(sw.p,cur.en*(1+RE_MIN)):Math.min(sw.p,cur.en*(1-RE_MIN))):null})}
   const fl=state==='down'?(lastPH&&{d:'up',p:lastPH.p}):(lastPL&&{d:'down',p:lastPL.p});if(fl)nx.push(fl);
   pre[n+1]={st:state,ph:lastPH&&lastPH.p,pl:lastPL&&lastPL.p};
-  return{marks,log,trades,cur,state,adx:ad[n],next:nx,m200,vw,mac:macroOf(B[n].t,iv),ex:{pre,va,e20,e12,e26,sg,ad,atr,iv}};
+  let addNext=null;if(cur&&!cur.res){const up=cur.d==='up',sw=up?lastPH:lastPL,rk=SP.atr*atr[n];
+    addNext=cur.adds.length>=ADD_MAX?{full:true}:{p:sw&&sw.i>cur.i&&!cur.used.has(sw.i)?sw.p:null,sz:addSize(cur,c[n],rk),rk}}
+  return{marks,log,trades,cur,state,adx:ad[n],next:nx,m200,vw,mac:macroOf(B[n].t,iv),addNext,ex:{pre,va,e20,e12,e26,sg,ad,atr,iv}};
 }
 
 const fmt=x=>x.toLocaleString('en-US',{maximumFractionDigits:PD});
@@ -250,6 +267,7 @@ function render(){
   vpReq&&vpReq();vpSchedule();
   plan=T||null;calc();
   sigCard();sigLoad();
+  addCard(a);
   const done=a.trades.filter(x=>x.res),win=done.filter(x=>rOf(x)>0).length,sumR=done.reduce((q,x)=>q+rOf(x),0);
   $('pstat').textContent=done.length?`${done.length}번 중 이익 ${win} · 손실 ${done.length-win} · ${sumR>=0?'+':''}${sumR.toFixed(1)}R`:'—';
   const s=$('state');s.textContent=a.state==='up'?'상승 추세':'하락 추세';s.style.color=a.state==='up'?'var(--up)':'var(--dn)';
@@ -549,6 +567,18 @@ async function sigLoad(){
   if(need.length){sigBusy=true;try{await vpFetch(need.slice(-80))}finally{sigBusy=false}}
   sigReq&&sigReq();sigCard();
 }
+// 진입 위치 카드: 추가 진입 내역과 다음 추가 가격·권장 물량 (시드·손실 %를 넣으면 코인 수량도)
+let lastAddA=null;
+function addCard(a){if(a)lastAddA=a;a=lastAddA;const el=$('padd');if(!el||!a)return;el.replaceChildren();const T=a.cur;
+  const num=id=>parseFloat(String($(id).value).replace(/,/g,''))||0,unit=num('seed')*num('riskPct')/100;
+  const qty=(sz,rk)=>unit&&rk?` · ${(sz*unit/rk).toLocaleString('en-US',{maximumFractionDigits:4})} ${base()}`:'';
+  const line=(t,col)=>{const d=document.createElement('div');d.textContent=t;if(col)d.style.color=col;el.append(d)};
+  if(!T||T.res){el.textContent='—';return}
+  T.adds.forEach((x,k)=>line(`${k+1}번째 ${fmtT(x.t)} · ${+x.sz.toFixed(2)}배 · ${fmt(x.en)} (손절 ${fmt(x.st)})${x.res?' · '+x.res:''}${x.res?'':qty(x.sz,x.rk)}`,x.res?'var(--mute)':(T.d==='up'?'#8fe3ff':'#dba6ff')));
+  const N=a.addNext;if(!N)return;
+  if(N.full){line('3번 다 넣었어요','var(--mute)');return}
+  line(N.p==null?`다음 추가: 진입 뒤 새 ${T.d==='up'?'고점':'저점'}이 생긴 뒤`:`다음 추가: 종가 ${fmt(N.p)} ${T.d==='up'?'위':'아래'}`,'var(--mute)');
+  line(N.sz>0.01?`지금 기준 권장 물량 최대 ${+N.sz.toFixed(2)}배${qty(N.sz,N.rk)}`:'지금은 벌어 둔 수익이 부족해 추가 안 함','var(--mute)')}
 function sigCard(){const el=$('ppoc');if(!el)return;const T=plan;const p=T&&pocOf(T.t);
   if(!T){el.textContent='—';return}if(p==null){el.textContent='계산 중…';return}
   const d=(p-T.en)/T.en*100;el.textContent=`${fmt(p)} (진입가 대비 ${d>=0?'+':''}${d.toFixed(2)}%)`}
@@ -711,7 +741,7 @@ function init(){
   $('my200').addEventListener('change',e=>{show200=e.target.checked;myApply(false)});$('myVw').addEventListener('change',e=>{showVw=e.target.checked;myApply(false)});
   chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(r&&r.from<40)loadOlder()});
   try{$('seed').value=localStorage.getItem('btcSeed')||'';const r=localStorage.getItem('btcRisk');if(r)$('riskPct').value=r;const l=localStorage.getItem('btcLev');if(l)$('lev').value=l}catch(e){}
-  $('seed').addEventListener('input',calc);$('riskPct').addEventListener('input',calc);$('lev').addEventListener('input',calc);
+  $('seed').addEventListener('input',()=>{calc();addCard()});$('riskPct').addEventListener('input',()=>{calc();addCard()});$('lev').addEventListener('input',calc);
   tick();setInterval(tick,1000);
   try{earlyOn=localStorage.getItem('btcEarly')!=='0'}catch(e){}$('earlyBtn').setAttribute('aria-pressed',earlyOn);setInterval(earlyReq,20e3);
   chart.timeScale().subscribeVisibleLogicalRangeChange(()=>placeCd());
