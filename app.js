@@ -249,6 +249,7 @@ function render(){
   else{pl.textContent='확정 신호 대기';pl.style.color='var(--mute)';['pal','pen','pst','pres'].forEach(id=>$(id).textContent='—')}
   vpReq&&vpReq();vpSchedule();
   plan=T||null;calc();
+  sigCard();sigLoad();
   const done=a.trades.filter(x=>x.res),win=done.filter(x=>rOf(x)>0).length,sumR=done.reduce((q,x)=>q+rOf(x),0);
   $('pstat').textContent=done.length?`${done.length}번 중 이익 ${win} · 손실 ${done.length-win} · ${sumR>=0?'+':''}${sumR.toFixed(1)}R`:'—';
   const s=$('state');s.textContent=a.state==='up'?'상승 추세':'하락 추세';s.style.color=a.state==='up'?'var(--up)':'var(--dn)';
@@ -525,6 +526,32 @@ const vpPrim={
       vpStatus(shown);
     })}})}]}
 };
+// 진입 신호봉 POC: 진입이 일어난 4시간봉 안에서 거래가 가장 많았던 가격(5분봉, 24칸)에 노란 선 + 가격 글씨
+// '최대 거래 가격'(흰 선, 거래량 급증 캔들)과는 따로, 진입 봉에만 항상 표시
+let sigReq=null,sigBusy=false;
+const pocOf=t=>{const p=vpMap.get(t);return p&&p.max?p.lo+(p.v.indexOf(p.max)+0.5)*p.step:null};
+const barIdx=t=>{let lo=0,hi=bars.length-1;while(lo<=hi){const m=(lo+hi)>>1;if(bars[m].t===t)return m;if(bars[m].t<t)lo=m+1;else hi=m-1}return -1};
+const sigPrim={
+  attached(p){sigReq=p.requestUpdate},detached(){sigReq=null},updateAllViews(){},
+  paneViews(){return[{zOrder:()=>'top',renderer:()=>({draw:target=>{
+    if(!lastA||bars.length<2)return;const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();if(!r)return;
+    const sp=Math.abs(ts.timeToCoordinate(bars[1].t)-ts.timeToCoordinate(bars[0].t))||6;
+    target.useBitmapCoordinateSpace(({context:ctx,horizontalPixelRatio:hr,verticalPixelRatio:vr})=>{
+      const lw=Math.max(2,Math.round(2*vr)),w=Math.max(sp*2.2,12);ctx.font=`600 ${Math.round(11*vr)}px Noto Sans KR, system-ui`;ctx.textBaseline='middle';
+      for(const x of lastA.trades){const i=barIdx(x.t);if(i<0||i<r.from-3||i>r.to+3)continue;const p=pocOf(x.t);if(p==null)continue;
+        const y=candle.priceToCoordinate(p),xc=ts.logicalToCoordinate(i);if(y==null||xc==null)continue;
+        ctx.fillStyle='#ffe066';ctx.fillRect(Math.round((xc-w/2)*hr),Math.round(y*vr)-(lw>>1),Math.round(w*hr),lw);
+        if(sp>=4){const s='POC '+fmt(p),tx=Math.round((xc+w/2+3)*hr),ty=Math.round(y*vr);ctx.lineWidth=Math.round(3*vr);ctx.strokeStyle='rgba(11,14,17,.85)';ctx.strokeText(s,tx,ty);ctx.fillText(s,tx,ty)}}
+    })}})}]}
+};
+async function sigLoad(){
+  if(sigBusy||!lastA)return;const need=lastA.trades.map(x=>bars[barIdx(x.t)]).filter(b=>b&&!vpMap.has(b.t));
+  if(need.length){sigBusy=true;try{await vpFetch(need.slice(-80))}finally{sigBusy=false}}
+  sigReq&&sigReq();sigCard();
+}
+function sigCard(){const el=$('ppoc');if(!el)return;const T=plan;const p=T&&pocOf(T.t);
+  if(!T){el.textContent='—';return}if(p==null){el.textContent='계산 중…';return}
+  const d=(p-T.en)/T.en*100;el.textContent=`${fmt(p)} (진입가 대비 ${d>=0?'+':''}${d.toFixed(2)}%)`}
 const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
 const ruleOf=()=>{const p=symP();return `스윙 돌파 · ADX 20 이상${p.noVol?' · 거래량 조건 없음':''} · 손절 ATR×${p.atr} · 재진입은 2% 앞에서${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}`};
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st);return (x.d==='up'?1:-1)*(x.exit-x.en)/risk-x.en*FEE/risk}
@@ -699,7 +726,7 @@ function init(){
   $('btCopy').addEventListener('click',copySummary);
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});
   candle=chart.addCandlestickSeries({upColor:'#9aa3ad',downColor:'#535b67',borderVisible:false,wickUpColor:'#9aa3ad',wickDownColor:'#535b67'});
-  candle.attachPrimitive(netPrim);candle.attachPrimitive(hmPrim);candle.attachPrimitive(vpPrim);
+  candle.attachPrimitive(netPrim);candle.attachPrimitive(hmPrim);candle.attachPrimitive(vpPrim);candle.attachPrimitive(sigPrim);
   try{hmOn=localStorage.getItem('btcHm')==='1';netOn=localStorage.getItem('btcNet')==='1'}catch(e){}$('netBtn').setAttribute('aria-pressed',netOn);$('netCfg').hidden=!netOn;
   {let c=null;try{c=JSON.parse(localStorage.getItem('btcNetCfg')||'null')}catch(e){}netApply(c||NET_DEF,false)}
   $('netCfg').addEventListener('change',()=>netApply({kind:$('netKind').value,start:$('netStart').value,step:$('netStep').value,count:$('netCount').value},true));

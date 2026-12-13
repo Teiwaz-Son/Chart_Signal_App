@@ -193,7 +193,7 @@ aside{display:flex;flex-direction:column;gap:12px}
         <div class="row"><span>펀딩·금 필터</span><span id="rMac" style="white-space:normal;text-align:right">—</span></div>
         <div class="row"><span>다음 진입 신호</span><span id="rNext" style="text-align:right">—</span></div>
         <div class="row"><span>조기 진입</span><span id="rEarly" style="white-space:normal;text-align:right">—</span></div>
-        <p class="cnote">추세 힘은 진입을 허락하는 조건일 뿐이에요. 실제 신호는 종가가 위 가격을 넘고, 20EMA·MACD·거래량 조건도 같이 맞아야 나와요. 손절로 끝난 뒤에는 같은 방향 재진입 가격도 같이 보여요. 펀딩비가 과열된 쪽(롱은 0.03% 초과, 숏은 0% 미만)이면서 금(PAXG) 20일 흐름까지 반대면 그 신호는 건너뛰어요(회색 화살표). 둘 중 하나만 걸리면 그대로 진입해요. XRP는 따로 맞춘 설정을 써요(거래량 조건 없이, 손절 ATR×2, 펀딩·금 필터 안 씀). 조기 진입(노란 동그라미)은 4시간봉 마감 전에 1시간봉 종가가 위 가격을 넘고, 그 가격 기준 20EMA·MACD 조건이 맞고, 그 봉 거래량이 벌써 평소 4시간치를 넘은 순간이에요. 마감 때 진짜 신호가 안 나오면 가짜 돌파로 보고 종가에 정리해요. 가짜 돌파는 차트엔 안 그리고 아래 카드 합계에만 넣어요. 신호 성적표·백테스트는 그대로 4시간 종가 기준이에요.</p>
+        <p class="cnote">추세 힘은 진입을 허락하는 조건일 뿐이에요. 실제 신호는 종가가 위 가격을 넘고, 20EMA·MACD·거래량 조건도 같이 맞아야 나와요. 손절로 끝난 뒤에는 같은 방향 재진입 가격도 같이 보여요. 펀딩비가 과열된 쪽(롱은 0.03% 초과, 숏은 0% 미만)이면서 금(PAXG) 20일 흐름까지 반대면 그 신호는 건너뛰어요(회색 화살표). 둘 중 하나만 걸리면 그대로 진입해요. XRP는 따로 맞춘 설정을 써요(거래량 조건 없이, 손절 ATR×2, 펀딩·금 필터 안 씀). 조기 진입(노란 동그라미)은 4시간봉 마감 전에 1시간봉 종가가 위 가격을 넘고, 그 가격 기준 20EMA·MACD 조건이 맞고, 그 봉 거래량이 벌써 평소 4시간치를 넘은 순간이에요. 마감 때 진짜 신호가 안 나오면 가짜 돌파로 보고 종가에 정리해요. 가짜 돌파는 차트엔 안 그리고 아래 카드 합계에만 넣어요. 신호 성적표·백테스트는 그대로 4시간 종가 기준이에요. 진입 봉의 노란 가로선은 그 봉 안에서 거래가 가장 많았던 가격(POC)이에요.</p>
       </div>
       <div class="card">
         <h2>진입 위치 (최근 확정 신호)</h2>
@@ -202,6 +202,7 @@ aside{display:flex;flex-direction:column;gap:12px}
         <div class="row"><span>큰 추세 방향</span><span id="pal">—</span></div>
         <div class="row"><span>진입가</span><span id="pen">—</span></div>
         <div class="row"><span>손절가</span><span id="pst">—</span></div>
+        <div class="row"><span>신호봉 POC</span><span id="ppoc">—</span></div>
         <div class="row"><span>상태</span><span id="pres">—</span></div>
         <div class="row"><span>화면에 불러온 기간 성적</span><span id="pstat">—</span></div>
         <div class="calc">
@@ -259,6 +260,6 @@ aside{display:flex;flex-direction:column;gap:12px}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=47"></script>
+<script src="app.js?v=48"></script>
 
 </html>
