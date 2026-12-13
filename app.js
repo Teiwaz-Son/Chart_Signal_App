@@ -593,7 +593,7 @@ function yearTable(a){
 function tableText(id){return [...document.querySelectorAll('#'+id+' tr')].map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join(' | ')).join('\n')}
 function summaryText(){
   const d=lastData&&lastData['4h'],from=d&&d.length?fmtD(d[0].t):'—';
-  return `[${base()} 4시간봉 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 복리 계산 (시작 시드 ${$('compSeed').value} USDT · 1회 위험 ${$('compPct').value}% · 레버리지 ${$('compLev').value}배)\n${$('compInfo').textContent}\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab')}`;
+  return `[${base()} 4시간봉 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 복리 계산 (시작 시드 ${$('compSeed').value} USDT · ${$('compMode').value==='size'?'진입 비율 '+$('compSize').value+'%':'1회 위험 '+$('compPct').value+'%'} · 레버리지 ${$('compLev').value}배)\n${$('compInfo').textContent}\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab')}`;
 }
 function saveData(){
   if(!lastData)return;
@@ -616,15 +616,19 @@ async function copySummary(){
 function compTable(){
   if(!lastData||!lastData.a)return;
   const p=Math.max(0,parseFloat(String($('compPct').value).replace(/,/g,''))||0),seed=parseFloat(String($('compSeed').value).replace(/,/g,''))||0,L=Math.max(1,parseFloat(String($('compLev').value).replace(/,/g,''))||1);
-  try{localStorage.setItem('btcComp',$('compPct').value);localStorage.setItem('btcCompSeed',$('compSeed').value);localStorage.setItem('btcCompLev',$('compLev').value)}catch(e){}
+  const mode=$('compMode').value,q=Math.max(0,parseFloat(String($('compSize').value).replace(/,/g,''))||0);$('compSizeL').hidden=mode!=='size';$('compPctL').hidden=mode==='size';
+  try{localStorage.setItem('btcCompMode',mode);localStorage.setItem('btcCompSize',$('compSize').value);localStorage.setItem('btcComp',$('compPct').value);localStorage.setItem('btcCompSeed',$('compSeed').value);localStorage.setItem('btcCompLev',$('compLev').value)}catch(e){}
   const f=x=>x.toLocaleString('en-US',{maximumFractionDigits:0}),t=lastData.a.trades.filter(x=>x.res);
-  const liqD=1/L-0.005;let eq=1,peak=1,mdd=0,mddA=0,nLiq=0,nCut=0,marMax=0;
-  t.forEach(x=>{const sp=(x.r0||Math.abs(x.en-x.st))/x.en;let rf=p/100;if(rf/sp>L){rf=L*sp;nCut++} // 물량 = 위험 ÷ 손절 폭, 계좌×레버리지까지만
+  const liqD=1/L-0.005;let eq=1,peak=1,mdd=0,mddA=0,nLiq=0,nCut=0,marMax=0,lsMin=1e9,lsMax=0,lsSum=0;
+  t.forEach(x=>{const sp=(x.r0||Math.abs(x.en-x.st))/x.en;let rf=p/100;if(mode==='size')rf=L*q/100*sp; // 진입 비율: 물량 = 계좌×레버리지×q%, 손절 때 잃는 돈 = 물량×손절 폭
+    else if(rf/sp>L){rf=L*sp;nCut++} // 손절 비율: 물량 = 위험 ÷ 손절 폭, 계좌×레버리지까지만
+    lsMin=Math.min(lsMin,rf);lsMax=Math.max(lsMax,rf);lsSum+=rf;
     const pos=rf/sp,mv=(x.d==='up'?1:-1)*(x.exit-x.en)/x.en;marMax=Math.max(marMax,pos/L);
     const g=L>1&&mv<=-liqD?(nLiq++,-pos/L):rf*rOf(x); // 청산가까지 밀렸으면 증거금 전부 잃음
     eq*=Math.max(0,1+g);peak=Math.max(peak,eq);mdd=Math.max(mdd,1-eq/peak);mddA=Math.max(mddA,peak-eq)});
   $('compTab').innerHTML=`<thead><tr><th>최종 금액</th><th>최대 낙폭</th><th>청산</th></tr></thead><tbody><tr><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${seed?f(seed*eq)+' USDT<br><small>':''}${eq.toFixed(2)}배${seed?'</small>':''}</td><td style="color:var(--dn)">−${(mdd*100).toFixed(1)}%${seed?`<br><small>−${f(seed*mddA)} USDT</small>`:''}</td><td style="color:${nLiq?'var(--dn)':''}">${nLiq}회</td></tr></tbody>`;
-  $('compInfo').textContent=`거래 ${t.length}회 · ${L}배 기준 · 증거금은 계좌의 최대 ${Math.round(marMax*100)}%${nCut?` · 레버리지가 모자라 물량을 줄인 거래 ${nCut}회`:''}${nLiq?` · 청산 거래 ${nLiq}회 (레버리지를 낮추면 줄어요)`:''}`;
+  const pc=x=>(x*100).toFixed(x<0.1?2:1)+'%';
+  $('compInfo').textContent=`거래 ${t.length}회 · ${L}배 기준 · 증거금은 계좌의 ${mode==='size'?pc(marMax):'최대 '+Math.round(marMax*100)+'%'}${mode==='size'&&t.length?` · 한 번 손절될 때 잃는 돈은 계좌의 ${pc(lsMin)}~${pc(lsMax)} (평균 ${pc(lsSum/t.length)})`:''}${nCut?` · 레버리지가 모자라 물량을 줄인 거래 ${nCut}회`:''}${nLiq?` · 청산 거래 ${nLiq}회 (레버리지를 낮추면 줄어요)`:''}`;
 }
 function riskTable(){
   if(!lastData||!lastData.a)return;
@@ -744,8 +748,8 @@ function init(){
   $('symGo').addEventListener('click',()=>setSymbol($('symIn').value));
   $('symIn').addEventListener('keydown',e=>{if(e.key==='Enter')setSymbol($('symIn').value)});
   $('btRun').addEventListener('click',backtest);
-  try{const cp=localStorage.getItem('btcComp');if(cp)$('compPct').value=cp;const cs=localStorage.getItem('btcCompSeed');if(cs)$('compSeed').value=cs;const cl=localStorage.getItem('btcCompLev');if(cl)$('compLev').value=cl}catch(e){}
-  $('compPct').addEventListener('input',compTable);$('compSeed').addEventListener('input',compTable);$('compLev').addEventListener('input',compTable);
+  try{const cp=localStorage.getItem('btcComp');if(cp)$('compPct').value=cp;const cs=localStorage.getItem('btcCompSeed');if(cs)$('compSeed').value=cs;const cm=localStorage.getItem('btcCompMode');if(cm)$('compMode').value=cm;const cz=localStorage.getItem('btcCompSize');if(cz)$('compSize').value=cz;const cl=localStorage.getItem('btcCompLev');if(cl)$('compLev').value=cl}catch(e){}
+  $('compPct').addEventListener('input',compTable);$('compSeed').addEventListener('input',compTable);$('compLev').addEventListener('input',compTable);$('compSize').addEventListener('input',compTable);$('compMode').addEventListener('change',compTable);
   $('btSave').addEventListener('click',saveData);
   $('btCopy').addEventListener('click',copySummary);
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});
