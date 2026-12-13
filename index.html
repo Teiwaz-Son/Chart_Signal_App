@@ -47,7 +47,7 @@ h1{font-size:clamp(24px,3.4vw,34px);line-height:1.1;letter-spacing:-.02em;margin
 #chartWrap.fs .nav{flex-wrap:nowrap;overflow-x:auto;flex:none;margin-top:3px;gap:4px;scrollbar-width:none}
 #chartWrap.fs .nav::-webkit-scrollbar{display:none}
 #chartWrap.fs .nav button{flex:none;white-space:nowrap;min-height:30px;min-width:0;padding:0 10px;font-size:12px;border-radius:6px}
-#chartWrap.fs .nav .live,#chartWrap.fs #netCfg{display:none}
+#chartWrap.fs .nav .live,#chartWrap.fs #netCfg,#chartWrap.fs #topCfg{display:none}
 #chartWrap.fs .netcfg,#chartWrap.fs .vpwhy{flex:none}
 #chartWrap.fs #maCfg{max-height:40dvh;overflow:auto}
 /* 가로로 눕힌 휴대폰: 전체 화면이면 메뉴를 오른쪽 세로 줄로, 아니면 차트를 화면 높이에 맞추고 메뉴를 작게 */
@@ -85,6 +85,12 @@ body.fsOn{overflow:hidden}
 .netcfg{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:6px;font-size:14px}
 .netcfg .np{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:3px 0}
 .netcfg .myrow{gap:4px;flex-wrap:nowrap}
+.toprow{display:grid;grid-template-columns:1.6em minmax(3.5em,1fr) 4.2em 2.6em 5.6em;white-space:nowrap;gap:6px;align-items:center;width:100%;font:inherit;font-size:14px;color:var(--ink);background:none;border:0;border-top:1px solid var(--line);padding:8px 2px;text-align:right;cursor:pointer;font-variant-numeric:tabular-nums}
+.tophead{cursor:default;color:var(--mute);font-size:12px;border-top:0;padding:4px 2px}
+.tophead span:nth-child(2){text-align:left}
+.toprow:active{background:#2b3139}
+.toprow[aria-pressed=true]{background:#1d2530}
+@media(max-width:420px){.toprow{font-size:13px;gap:4px;grid-template-columns:1.4em minmax(3em,1fr) 3.8em 2.4em 5.2em}}
 .netcfg .myrow input[data-f="n"]{width:3.2em;font-size:15px;padding:5px 4px}
 .netcfg .myrow select{font-size:14px;padding:5px 0 5px 3px;width:auto;min-width:0}
 .netcfg input[type=color]{width:30px;height:32px;padding:1px;flex:none}
@@ -186,6 +192,7 @@ aside{display:flex;flex-direction:column;gap:12px}
         <button data-a="fs" id="fsBtn" aria-pressed="false" title="차트를 화면 가득 보기">전체 화면</button>
         <button data-a="now">최신으로</button>
         <button data-a="ma30" id="ma30Btn" aria-pressed="true" title="켜면 30일선 위 롱만·아래 숏만(5% 넘게 멀면 건너뜀), 손절은 종가 30일선 이탈. 끄면 예전 규칙(ATR 손절)">30일선 필터</button>
+        <button data-a="top" id="topBtn" aria-pressed="false" title="바이낸스 선물에서 지금 추세가 가장 강한 10종목">추세 TOP10</button>
         <button data-a="early" id="earlyBtn" aria-pressed="true" title="4시간봉 마감 전에 1시간봉으로 돌파를 먼저 잡는 조기 진입 표시">조기 진입</button>
         <button data-a="vp" id="vpBtn" aria-pressed="true" title="캔들마다 거래가 가장 많았던 가격에 흰 선">최대 거래 가격</button>
         <button data-a="ma" id="maBtn" aria-pressed="false" title="차트에 띄울 이동평균선 고르기">이평선</button>
@@ -202,6 +209,11 @@ aside{display:flex;flex-direction:column;gap:12px}
         <div class="np"><button class="btn2" id="myAdd">+ 이평선 추가</button><button class="btn2" id="myReset">처음대로</button></div>
         <div class="np live" style="border-top:1px solid var(--line);padding-top:6px;margin-top:4px">신호 기준선 (기간 고정, 숨겨도 신호는 그대로)</div>
         <div class="np"><label><input type="checkbox" id="my200"> 200일선</label><label><input type="checkbox" id="myVw"> VWAP</label></div>
+      </div>
+      <div id="topCfg" class="netcfg" hidden>
+        <div class="np"><b>추세 강한 종목 TOP 10</b> <span id="topInfo" class="live"></span> <button class="btn2" id="topRe">새로고침</button></div>
+        <div id="topList"></div>
+        <div class="np live">바이낸스 USDT 선물 중 24시간 거래대금 상위 60종목을 4시간봉으로 봐요. 추세 힘(ADX 14)이 큰 순서이고, 방향(+DI·−DI)과 30일선 위치가 같은 쪽인 종목만 넣었어요. 상승은 30일선 위, 하락은 30일선 아래예요.</div>
       </div>
       <div id="netCfg" class="netcfg" hidden>
         <div class="np"><b>그물망 이평선</b> <span id="netSum" class="live"></span></div>
@@ -288,7 +300,7 @@ aside{display:flex;flex-direction:column;gap:12px}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=57"></script>
+<script src="app.js?v=58"></script>
 <script src="news.js?v=1"></script>
 
 </html>

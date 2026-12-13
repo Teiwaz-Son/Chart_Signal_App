@@ -380,7 +380,7 @@ function setFs(on){const w=$('chartWrap');if(!w)return;w.classList.toggle('fs',o
   if(on)window.scrollTo(0,0)}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('chartWrap').classList.contains('fs'))setFs(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('chartWrap').classList.contains('fs'))setFs(false)});
-function nav(a){if(a==='ma30'){maOn=!maOn;$('ma30Btn').setAttribute('aria-pressed',maOn);try{localStorage.setItem('btcMa30',maOn?'1':'0')}catch(e){}render();head();if(lastData&&!$('btRun').disabled)backtest();return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{localStorage.setItem('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){const p=$('maCfg');p.hidden=!p.hidden;$('maBtn').setAttribute('aria-pressed',!p.hidden)}if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);$('netCfg').hidden=!netOn;try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+function nav(a){if(a==='ma30'){maOn=!maOn;$('ma30Btn').setAttribute('aria-pressed',maOn);try{localStorage.setItem('btcMa30',maOn?'1':'0')}catch(e){}render();head();if(lastData&&!$('btRun').disabled)backtest();return}if(a==='top'){topOn=!topOn;$('topBtn').setAttribute('aria-pressed',topOn);$('topCfg').hidden=!topOn;if(topOn)topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{localStorage.setItem('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){const p=$('maCfg');p.hidden=!p.hidden;$('maBtn').setAttribute('aria-pressed',!p.hidden)}if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);$('netCfg').hidden=!netOn;try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
@@ -656,6 +656,55 @@ async function backtest(){
   msg.textContent=ok?`완료 · ${fmtD(data[0].t)}부터 ${data.length.toLocaleString('en-US')}봉`:'바이낸스에 연결하지 못했어요';btn.disabled=false;btn.textContent='다시 실행';
 }
 
+// 추세 강한 종목 TOP 10: 바이낸스 USDT 무기한 선물 중 24시간 거래대금 상위 60종목의 4시간봉으로
+// ADX(14)가 높은 순. 단, 방향(+DI/−DI)과 30일선(4시간봉 180개) 위치가 같은 쪽인 종목만 (상승=둘 다 위, 하락=둘 다 아래)
+const TOP_N=10,TOP_POOL=60,TOP_TTL=5*60e3;let topOn=false,topBusy=false,topAt=0,topList=[];
+function dmi(B,n=14){ // 마지막 봉의 ADX, +DI, −DI
+  let tr=0,pd=0,md=0,ax=0,cnt=0,pdi=0,mdi=0;
+  for(let i=1;i<B.length;i++){
+    const up=B[i].h-B[i-1].h,dn=B[i-1].l-B[i].l,t=Math.max(B[i].h-B[i].l,Math.abs(B[i].h-B[i-1].c),Math.abs(B[i].l-B[i-1].c));
+    const p=up>dn&&up>0?up:0,m=dn>up&&dn>0?dn:0;
+    if(i<=n){tr+=t;pd+=p;md+=m;if(i<n)continue}else{tr=tr-tr/n+t;pd=pd-pd/n+p;md=md-md/n+m}
+    pdi=tr?100*pd/tr:0;mdi=tr?100*md/tr:0;const dx=pdi+mdi?100*Math.abs(pdi-mdi)/(pdi+mdi):0;
+    if(cnt<n){ax+=dx;cnt++;if(cnt===n)ax/=n}else ax=(ax*(n-1)+dx)/n;
+  }
+  return cnt>=n?{adx:ax,pdi,mdi}:null;
+}
+async function topScan(){
+  const r=await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr');if(!r.ok)throw 0;
+  const now=Date.now(),pool=(await r.json()).filter(x=>/^[A-Z0-9]+USDT$/.test(x.symbol)&&now-x.closeTime<3600e3)
+    .sort((a,b)=>b.quoteVolume-a.quoteVolume).slice(0,TOP_POOL);
+  const out=[];let k=0,done=0;
+  const one=async x=>{let d=null;try{const q=await fetch(`${KL.futures[0]}?symbol=${x.symbol}&interval=4h&limit=250`);if(q.ok)d=await q.json()}catch(e){}
+    done++;topMsg(`불러오는 중… ${done}/${pool.length}`);
+    if(!d||d.length<MA30_N+30)return; // 상장 30일 안 된 종목은 빼요
+    const B=d.map(toBar),c=B.map(b=>b.c),n=B.length-1,ma=c.slice(n-MA30_N+1).reduce((s,v)=>s+v,0)/MA30_N,D=dmi(B);if(!D)return;
+    const dir=D.pdi>D.mdi?'up':'down';if(dir==='up'?c[n]<=ma:c[n]>=ma)return; // 방향과 30일선 위치가 엇갈리면 제외
+    out.push({s:x.symbol,dir,adx:D.adx,gap:(c[n]-ma)/ma,chg:+x.priceChangePercent});
+  };
+  await Promise.all(Array.from({length:6},async()=>{while(k<pool.length)await one(pool[k++])}));
+  return out.sort((a,b)=>b.adx-a.adx).slice(0,TOP_N);
+}
+function topMsg(t){const e=$('topInfo');if(e)e.textContent=t}
+function topDraw(){
+  const el=$('topList');el.replaceChildren();
+  if(topList.length){const h=document.createElement('div');h.className='toprow tophead';['','종목','방향','ADX','30일선 대비'].forEach(t=>{const s=document.createElement('span');s.textContent=t;h.append(s)});el.append(h)}
+  topList.forEach((x,i)=>{const b=document.createElement('button'),up=x.dir==='up',col=up?'var(--up)':'var(--dn)';b.className='toprow';b.dataset.s=x.s;
+    b.setAttribute('aria-pressed',x.s===symbol);
+    const cell=(t,css)=>{const s=document.createElement('span');s.textContent=t;if(css)s.style.cssText=css;b.append(s)};
+    cell(String(i+1),'color:var(--mute)');cell(x.s.replace(/USDT$/,''),'font-weight:700;text-align:left');cell(up?'상승 ▲':'하락 ▼','color:'+col);
+    cell(x.adx.toFixed(0));cell((x.gap>=0?'+':'')+(x.gap*100).toFixed(1)+'%','color:var(--mute)');
+    el.append(b)});
+}
+async function topLoad(force){
+  if(!topOn||topBusy)return;if(!force&&topList.length&&Date.now()-topAt<TOP_TTL){topDraw();return}
+  topBusy=true;$('topRe').disabled=true;topMsg('불러오는 중…');
+  try{topList=await topScan();topAt=Date.now();topDraw();
+    const d=new Date(topAt),p=n=>String(n).padStart(2,'0');topMsg(topList.length?`${p(d.getHours())}:${p(d.getMinutes())} 기준 · 누르면 그 종목 차트로`:'지금은 조건에 맞는 종목이 없어요')}
+  catch(e){topMsg('바이낸스에 연결하지 못했어요')}
+  topBusy=false;$('topRe').disabled=false;
+}
+
 function setSymbol(v){
   v=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;if(!/USDT$/.test(v))v+='USDT';
   symbol=v;
@@ -665,6 +714,7 @@ function setSymbol(v){
   lastData=null;plan=null;bars=[];daily=[];vpMap=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
   $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);stopS.setData([]);entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
+  if(topList.length)topDraw();
   load();
 }
 async function load(){
@@ -748,6 +798,8 @@ function init(){
   $('symGo').addEventListener('click',()=>setSymbol($('symIn').value));
   $('symIn').addEventListener('keydown',e=>{if(e.key==='Enter')setSymbol($('symIn').value)});
   $('btRun').addEventListener('click',backtest);
+  $('topRe').addEventListener('click',()=>topLoad(true));
+  $('topList').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b&&b.dataset.s){setSymbol(b.dataset.s);$('chart').scrollIntoView({block:'nearest',behavior:'smooth'})}});
   try{const cp=localStorage.getItem('btcComp');if(cp)$('compPct').value=cp;const cs=localStorage.getItem('btcCompSeed');if(cs)$('compSeed').value=cs;const cm=localStorage.getItem('btcCompMode');if(cm)$('compMode').value=cm;const cz=localStorage.getItem('btcCompSize');if(cz)$('compSize').value=cz;const cl=localStorage.getItem('btcCompLev');if(cl)$('compLev').value=cl}catch(e){}
   $('compPct').addEventListener('input',compTable);$('compSeed').addEventListener('input',compTable);$('compLev').addEventListener('input',compTable);$('compSize').addEventListener('input',compTable);$('compMode').addEventListener('change',compTable);
   $('btSave').addEventListener('click',saveData);
