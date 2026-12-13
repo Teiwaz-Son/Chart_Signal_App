@@ -584,35 +584,35 @@ function riskStats(a){
 }
 const fR=x=>`<span style="color:${x>=0?'var(--up)':'var(--dn)'}">${x>=0?'+':''}${x.toFixed(1)}R</span>`;
 // 연도별 성적 (진입한 해 기준). 연도 줄을 누르면 그해 월별 성적이 펼쳐짐
-let monthText='';
+let monthText='',compG=new Map(),yrOpen=null;
 function yearTable(a){
-  const Y={},add=(o,r)=>{o.n++;if(r>0)o.w++;o.s+=r};
+  const Y={},add=(o,r,g)=>{o.n++;if(r>0)o.w++;o.s+=r;o.g*=1+g};
   a.trades.filter(x=>x.res).forEach(x=>{const d=new Date((x.t-KST)*1000),y=d.getUTCFullYear(),m=d.getUTCMonth()+1,r=rOf(x);
-    const o=Y[y]=Y[y]||{n:0,w:0,s:0,m:{}};add(o,r);add(o.m[m]=o.m[m]||{n:0,w:0,s:0},r)});
-  const ys=Object.keys(Y).sort(),open=new Set([ys[ys.length-1]]);
-  const tab=$('btTab'),pct=o=>Math.round(o.w/o.n*100)+'%';
-  let html='<thead><tr><th>연도·월</th><th>거래</th><th>승률</th><th>누적</th></tr></thead><tbody>';monthText='';
+    const g=compG.get(x)||0,o=Y[y]=Y[y]||{n:0,w:0,s:0,g:1,m:{}};add(o,r,g);add(o.m[m]=o.m[m]||{n:0,w:0,s:0,g:1},r,g)});
+  const ys=Object.keys(Y).sort(),open=yrOpen||(yrOpen=new Set([ys[ys.length-1]]));
+  const tab=$('btTab'),pct=o=>Math.round(o.w/o.n*100)+'%',gP=o=>{const v=(o.g-1)*100;return `${v>=0?'+':''}${Math.abs(v)>=100?Math.round(v).toLocaleString('en-US'):v.toFixed(1)}%`},fP=o=>`<span style="color:${o.g>=1?'var(--up)':'var(--dn)'}">${gP(o)}</span>`;
+  let html='<thead><tr><th>연도·월</th><th>거래</th><th>승률</th><th>누적</th><th>수익률</th></tr></thead><tbody>';monthText='';
   ys.forEach(y=>{const o=Y[y],ms=Object.keys(o.m).map(Number),rs=ms.map(m=>o.m[m].s),pos=rs.filter(r=>r>0).length;
     const best=rs.length?Math.max(...rs):0,worst=rs.length?Math.min(...rs):0;
-    html+=`<tr class="yr" data-y="${y}" tabindex="0" role="button" aria-expanded="false"><td><span class="tw">▸</span> ${y}<br><small>플러스 달 ${pos}/${ms.length}</small></td><td>${o.n}회</td><td>${pct(o)}</td><td>${fR(o.s)}</td></tr>`;
+    html+=`<tr class="yr" data-y="${y}" tabindex="0" role="button" aria-expanded="false"><td><span class="tw">▸</span> ${y}<br><small>플러스 달 ${pos}/${ms.length}</small></td><td>${o.n}회</td><td>${pct(o)}</td><td>${fR(o.s)}</td><td>${fP(o)}</td></tr>`;
     monthText+=`\n${y}년`;
     for(let m=1;m<=12;m++){const q=o.m[m];
       const cls=q&&ms.length>1&&(q.s===best&&best>0||q.s===worst&&worst<0)?' class="best"':'';
-      html+=q?`<tr class="mo" data-y="${y}" hidden><td>${m}월</td><td>${q.n}회</td><td>${pct(q)}</td><td${cls}>${fR(q.s)}</td></tr>`
-             :`<tr class="mo" data-y="${y}" hidden><td>${m}월</td><td colspan="3"><small>거래 없음</small></td></tr>`;
-      monthText+=`\n${m}월 | ${q?`${q.n}회 | ${pct(q)} | ${q.s>=0?'+':''}${q.s.toFixed(1)}R`:'거래 없음'}`}});
+      html+=q?`<tr class="mo" data-y="${y}" hidden><td>${m}월</td><td>${q.n}회</td><td>${pct(q)}</td><td${cls}>${fR(q.s)}</td><td>${fP(q)}</td></tr>`
+             :`<tr class="mo" data-y="${y}" hidden><td>${m}월</td><td colspan="4"><small>거래 없음</small></td></tr>`;
+      monthText+=`\n${m}월 | ${q?`${q.n}회 | ${pct(q)} | ${q.s>=0?'+':''}${q.s.toFixed(1)}R | ${gP(q)}`:'거래 없음'}`}});
   tab.innerHTML=html+'</tbody>';tab.hidden=false;
-  const set=(y,on)=>{tab.querySelectorAll(`tr.mo[data-y="${y}"]`).forEach(r=>r.hidden=!on);const h=tab.querySelector(`tr.yr[data-y="${y}"]`);h.setAttribute('aria-expanded',on);h.querySelector('.tw').textContent=on?'▾':'▸'};
+  const set=(y,on)=>{on?open.add(y):open.delete(y);tab.querySelectorAll(`tr.mo[data-y="${y}"]`).forEach(r=>r.hidden=!on);const h=tab.querySelector(`tr.yr[data-y="${y}"]`);h.setAttribute('aria-expanded',on);h.querySelector('.tw').textContent=on?'▾':'▸'};
   ys.forEach(y=>set(y,open.has(y)));
   tab.onclick=e=>{const h=e.target.closest('tr.yr');if(h)set(h.dataset.y,h.getAttribute('aria-expanded')!=='true')};
   tab.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr.yr')){e.preventDefault();e.target.click()}};
-  $('btAll').hidden=false;$('btAll').textContent='월별 모두 펼치기';
+  $('btAll').hidden=false;$('btAll').textContent=open.size===ys.length?'월별 모두 접기':'월별 모두 펼치기';
   $('btAll').onclick=()=>{const on=$('btAll').textContent.includes('펼치기');ys.forEach(y=>set(y,on));$('btAll').textContent=on?'월별 모두 접기':'월별 모두 펼치기'};
 }
 function tableText(id,raw){return [...document.querySelectorAll(raw?'#'+id:'#'+id+' tr')].map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join(' | ')).join('\n')}
 function summaryText(){
   const d=lastData&&lastData['4h'],from=d&&d.length?fmtD(d[0].t):'—';
-  return `[${base()} 4시간봉 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 복리 계산 (시작 시드 ${$('compSeed').value} USDT · ${$('compMode').value==='size'?'진입 비율 '+$('compSize').value+'%':'1회 위험 '+$('compPct').value+'%'} · 레버리지 ${$('compLev').value}배)\n${$('compInfo').textContent}\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab tr:not(.mo)',1).replace(/[▸▾] /g,'')}\n\n## 월별 (진입한 달 기준, 거래 | 승률 | 누적)${monthText}`;
+  return `[${base()} 4시간봉 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 복리 계산 (시작 시드 ${$('compSeed').value} USDT · ${$('compMode').value==='size'?'진입 비율 '+$('compSize').value+'%':'1회 위험 '+$('compPct').value+'%'} · 레버리지 ${$('compLev').value}배)\n${$('compInfo').textContent}\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab tr:not(.mo)',1).replace(/[▸▾] /g,'')}\n\n## 월별 (진입한 달 기준, 거래 | 승률 | 누적 | 수익률)${monthText}`;
 }
 function saveData(){
   if(!lastData)return;
@@ -638,14 +638,15 @@ function compTable(){
   const mode=$('compMode').value,q=Math.max(0,parseFloat(String($('compSize').value).replace(/,/g,''))||0);$('compSizeL').hidden=mode!=='size';$('compPctL').hidden=mode==='size';
   try{localStorage.setItem('btcCompMode',mode);localStorage.setItem('btcCompSize',$('compSize').value);localStorage.setItem('btcComp',$('compPct').value);localStorage.setItem('btcCompSeed',$('compSeed').value);localStorage.setItem('btcCompLev',$('compLev').value)}catch(e){}
   const f=x=>x.toLocaleString('en-US',{maximumFractionDigits:0}),t=lastData.a.trades.filter(x=>x.res);
-  const liqD=1/L-0.005;let eq=1,peak=1,mdd=0,mddA=0,nLiq=0,nCut=0,marMax=0,lsMin=1e9,lsMax=0,lsSum=0;
+  compG=new Map();const liqD=1/L-0.005;let eq=1,peak=1,mdd=0,mddA=0,nLiq=0,nCut=0,marMax=0,lsMin=1e9,lsMax=0,lsSum=0;
   t.forEach(x=>{const sp=(x.r0||Math.abs(x.en-x.st))/x.en;let rf=p/100;if(mode==='size')rf=L*q/100*sp; // 진입 비율: 물량 = 계좌×레버리지×q%, 손절 때 잃는 돈 = 물량×손절 폭
     else if(rf/sp>L){rf=L*sp;nCut++} // 손절 비율: 물량 = 위험 ÷ 손절 폭, 계좌×레버리지까지만
     lsMin=Math.min(lsMin,rf);lsMax=Math.max(lsMax,rf);lsSum+=rf;
     const pos=rf/sp,mv=(x.d==='up'?1:-1)*(x.exit-x.en)/x.en;marMax=Math.max(marMax,pos/L);
     const g=L>1&&mv<=-liqD?(nLiq++,-pos/L):rf*rOf(x); // 청산가까지 밀렸으면 증거금 전부 잃음
-    eq*=Math.max(0,1+g);peak=Math.max(peak,eq);mdd=Math.max(mdd,1-eq/peak);mddA=Math.max(mddA,peak-eq)});
+    compG.set(x,Math.max(-1,g));eq*=Math.max(0,1+g);peak=Math.max(peak,eq);mdd=Math.max(mdd,1-eq/peak);mddA=Math.max(mddA,peak-eq)});
   $('compTab').innerHTML=`<thead><tr><th>최종 금액</th><th>최대 낙폭</th><th>청산</th></tr></thead><tbody><tr><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${seed?f(seed*eq)+' USDT<br><small>':''}${eq.toFixed(2)}배${seed?'</small>':''}</td><td style="color:var(--dn)">−${(mdd*100).toFixed(1)}%${seed?`<br><small>−${f(seed*mddA)} USDT</small>`:''}</td><td style="color:${nLiq?'var(--dn)':''}">${nLiq}회</td></tr></tbody>`;
+  yearTable(lastData.a);
   const pc=x=>(x*100).toFixed(x<0.1?2:1)+'%';
   $('compInfo').textContent=`거래 ${t.length}회 · ${L}배 기준 · 증거금은 계좌의 ${mode==='size'?pc(marMax):'최대 '+Math.round(marMax*100)+'%'}${mode==='size'&&t.length?` · 한 번 손절될 때 잃는 돈은 계좌의 ${pc(lsMin)}~${pc(lsMax)} (평균 ${pc(lsSum/t.length)})`:''}${nCut?` · 레버리지가 모자라 물량을 줄인 거래 ${nCut}회`:''}${nLiq?` · 청산 거래 ${nLiq}회 (레버리지를 낮추면 줄어요)`:''}`;
 }
@@ -671,7 +672,7 @@ async function backtest(){
   {const d=await loadDaily(10);if(sym===symbol&&d.length>daily.length)daily=d}
   msg.textContent=`계산 중… (${data.length.toLocaleString('en-US')}봉)`;await new Promise(r=>setTimeout(r,30));
   const ok=data.length>=300;
-  if(ok){lastData={'4h':data,a:analyse(data)};yearTable(lastData.a);riskTable();$('save').hidden=false}
+  if(ok){lastData={'4h':data,a:analyse(data)};yrOpen=null;compG=new Map();yearTable(lastData.a);riskTable();$('save').hidden=false}
   msg.textContent=ok?`완료 · ${fmtD(data[0].t)}부터 ${data.length.toLocaleString('en-US')}봉`:'바이낸스에 연결하지 못했어요';btn.disabled=false;btn.textContent='다시 실행';
 }
 
