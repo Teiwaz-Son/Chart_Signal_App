@@ -348,8 +348,7 @@ function earlyApply(){
     const real=lastA.trades.find(x=>x.t===b.t&&x.d===(up?'up':'down'));
     if(real){S.nr++;S.lead+=(b.t+EH-h.t)/3600;S.gain+=(up?1:-1)*(real.en-h.p)/real.en*100;
       mk.push({time:b.t,position:pos,color:'#ffd166',shape:'circle',size:1.4,text:`조기 ${nm} ${fmtT(h.t)} · ${fmt(h.p)}`})}
-    else{const R=(h.stop?-1:(up?1:-1)*(b.c-h.p)/h.rk)-h.p*FEE/h.rk;S.nf++;S.fr+=R;
-      mk.push({time:b.t,position:pos,color:'#f4a261',shape:'square',size:1,text:`가짜 돌파 ${R>=0?'+':''}${R.toFixed(1)}R`})}}
+    else{const R=(h.stop?-1:(up?1:-1)*(b.c-h.p)/h.rk)-h.p*FEE/h.rk;S.nf++;S.fr+=R}} // 가짜 돌파는 차트에 표시 안 하고 카드 합계에만
   mk.sort((a,b)=>a.time-b.time);candle.setMarkers(mk);earlyInfo(S);
 }
 let earlyS=null;
