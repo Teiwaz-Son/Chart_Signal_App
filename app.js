@@ -99,7 +99,7 @@ function adx(B,n=14){
 // 진입 규칙 (4시간봉)
 // 롱: 하락 추세 중 종가가 직전 스윙 고점 돌파 + 20EMA 위 + MACD가 시그널 위 + 거래량이 20봉 평균 이상 (숏은 반대)
 // 진입은 추세가 강할 때만 (ADX 20 이상). 손절은 진입가에서 ATR×1.5, 목표 없이 반대 신호가 날 때까지 보유.
-const MA30_N=180,ADX_MIN=20,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5;
+const MA30_N=180,MA_DEV=0.05,ADX_MIN=20,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5;
 // 추가 물량(첫 진입 리스크 1배 기준): 추가분 손절가(en∓rk)에서 본 지금 들고 있는 물량의 손익(수수료 포함)을 넘지 않게, 최대 ADD_SZ
 function addSize(cur,en,rk){const s=cur.d==='up'?1:-1,ns=en-s*rk,F=0.001;let cush=s*(ns-cur.en)/cur.r0-F*cur.en/cur.r0;
   cur.adds.forEach(a=>{if(!a.res)cush+=a.sz*(s*(ns-a.en)/a.rk-F*a.en/a.rk)});return Math.min(ADD_SZ,Math.max(0,(cush-F*en/rk)/(1+F*en/rk)))} // 재진입은 원래 진입가보다 2% 이상 유리한 가격에서만
@@ -140,6 +140,7 @@ function analyse(B){
     if(!SP.noMacro&&macroBlock(d,macroOf(B[i].t,iv))){blk='펀딩 과열·금 반대';return false}
     const useMa=!SP.noMa&&ma30[i]!=null;
     if(useMa&&(d==='up'?c[i]<=ma30[i]:c[i]>=ma30[i])){blk='30일선 반대쪽';return false} // 30일선 위면 롱만, 아래면 숏만
+    if(useMa&&Math.abs(c[i]-ma30[i])/ma30[i]>MA_DEV){blk='30일선에서 5% 넘게 멂';return false} // 이미 30일선에서 멀리 간 뒤 나온 신호는 건너뜀
     // 손절: 30일선을 쓰면 4시간 종가가 30일선을 반대로 넘을 때 종가에 정리. 물량 계산용 손절 폭은 30일선까지 거리와 ATR×배수 중 큰 쪽
     const en=c[i],risk=useMa?Math.max(Math.abs(en-ma30[i]),SP.atr*atr[i]):SP.atr*atr[i],st=useMa?ma30[i]:(d==='up'?en-risk:en+risk);if(!risk)return false;
     const side=sideOf(d,en,m200[i],vw[i]);
@@ -343,7 +344,7 @@ function earlyCands(){
     if(!(X.ad[i-1]>=ADX_MIN)||X.va[i-1]==null)continue;const b=bars[i];
     if(!(d>0?b.h>lv:b.l<lv)||!(b.v>=X.va[i-1]))continue; // 봉 전체로 봐도 레벨을 못 넘었거나 거래량이 모자라면 1시간봉 볼 필요 없음
     if(!SP.noMacro&&macroBlock(d>0?'up':'down',macroOf(b.t,X.iv)))continue;
-    {const M=X.ma30[i-1];if(!SP.noMa&&M!=null&&(d>0?lv<=M:lv>=M))continue} // 30일선 반대쪽 돌파는 조기 진입도 안 함
+    {const M=X.ma30[i-1];if(!SP.noMa&&M!=null&&((d>0?lv<=M:lv>=M)||Math.abs(lv-M)/M>MA_DEV))continue} // 30일선 반대쪽 돌파는 조기 진입도 안 함
     out.push({i,d,lv})}
   return out}
 function earlyScan(c,sub){
@@ -591,7 +592,7 @@ function sigCard(){const el=$('ppoc');if(!el)return;const T=plan;const p=T&&pocO
   if(!T){el.textContent='—';return}if(p==null){el.textContent='계산 중…';return}
   const d=(p-T.en)/T.en*100;el.textContent=`${fmt(p)} (진입가 대비 ${d>=0?'+':''}${d.toFixed(2)}%)`}
 const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
-const ruleOf=()=>{const p=symP();return `스윙 돌파 · ADX 20 이상${p.noVol?' · 거래량 조건 없음':''}${p.noMa?' · 손절 ATR×'+p.atr:' · 30일선 위 롱만·아래 숏만 · 손절은 종가 30일선 이탈'} · 재진입은 2% 앞에서${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}`};
+const ruleOf=()=>{const p=symP();return `스윙 돌파 · ADX 20 이상${p.noVol?' · 거래량 조건 없음':''}${p.noMa?' · 손절 ATR×'+p.atr:' · 30일선 위 롱만·아래 숏만 · 30일선에서 5% 넘게 멀면 건너뜀 · 손절은 종가 30일선 이탈'} · 재진입은 2% 앞에서${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}`};
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st);return (x.d==='up'?1:-1)*(x.exit-x.en)/risk-x.en*FEE/risk}
 let lastData=null;
 function riskStats(a){
