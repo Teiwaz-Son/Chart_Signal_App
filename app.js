@@ -307,7 +307,7 @@ async function loadOlder(){
   }finally{if(my===token)loadingOld=false}
 }
 // 전체 화면: 차트+버튼 줄을 화면 가득. 브라우저 전체 화면을 지원하면(안드로이드·PC) 주소창까지 숨기고, 아이폰은 화면 안에서만 크게
-// 조기 진입: 4시간봉이 끝나기 전에 1분봉 종가가 돌파 레벨을 넘고, 그 가격으로 치면 20EMA·MACD 조건이 맞고,
+// 조기 진입: 4시간봉이 끝나기 전에 1시간봉 종가가 돌파 레벨을 넘고, 그 가격으로 치면 20EMA·MACD 조건이 맞고,
 // 이 봉 거래량이 벌써 평소 4시간치(20봉 평균)를 넘으면 진입. 종가에 진짜 신호가 안 나오면 가짜 돌파로 보고 종가에 정리.
 let earlyOn=true,lastA=null,earlyMap=new Map(),earlyBusy=false,earlyLiveAt=0,earlyErr=false;
 const EH=4*3600;
@@ -315,7 +315,7 @@ function earlyCands(){
   if(!lastA||!lastA.ex)return[];const X=lastA.ex,SP=symP(),out=[],n=bars.length-1;
   for(let i=61;i<=n;i++){const P=X.pre[i];if(!P||!bars[i])continue;const d=P.st==='up'?-1:1,lv=d>0?P.ph:P.pl;if(lv==null)continue;
     if(!(X.ad[i-1]>=ADX_MIN)||X.va[i-1]==null)continue;const b=bars[i];
-    if(!(d>0?b.h>lv:b.l<lv)||!(b.v>=X.va[i-1]))continue; // 봉 전체로 봐도 레벨을 못 넘었거나 거래량이 모자라면 1분봉 볼 필요 없음
+    if(!(d>0?b.h>lv:b.l<lv)||!(b.v>=X.va[i-1]))continue; // 봉 전체로 봐도 레벨을 못 넘었거나 거래량이 모자라면 1시간봉 볼 필요 없음
     if(!SP.noMacro&&macroBlock(d>0?'up':'down',macroOf(b.t,X.iv)))continue;
     out.push({i,d,lv})}
   return out}
@@ -326,18 +326,25 @@ function earlyScan(c,sub){
     const E20=p*2/21+X.e20[p1]*19/21,E12=p*2/13+X.e12[p1]*11/13,E26=p*2/27+X.e26[p1]*25/27,M=E12-E26,S=M*0.2+X.sg[p1]*0.8;
     if(!(d>0?p>E20&&M>S:p<E20&&M<S)||cv<X.va[p1])continue;
     let stop=false;for(let j=k+1;j<sub.length;j++)if(d>0?sub[j].l<=p-rk:sub[j].h>=p+rk){stop=true;break}
-    return{t:m.t+60,p,rk,stop}}
+    return{t:m.t+3600,p,rk,stop}}
   return null}
+let earlyH1=new Map(); // 1시간봉 모음 (종목|시각)
 async function earlyLoad(){
-  if(!earlyOn||earlyBusy||!lastA)return;const my=token,n=bars.length-1,key=i=>symbol+'|'+bars[i].t;
-  const need=earlyCands().filter(c=>c.i===n?Date.now()-earlyLiveAt>60e3:!earlyMap.has(key(c.i))||earlyMap.get(key(c.i)).live).reverse();
-  if(!need.length)return;earlyBusy=true;earlyInfo();let more=false;
-  try{for(const [q,c] of need.entries()){if(q>=30){more=true;break}const b=bars[c.i];if(c.i===n)earlyLiveAt=Date.now();
-      const d=await klines(`&startTime=${(b.t-KST)*1000}&endTime=${(b.t+EH-KST)*1000-1}`,'1m');if(my!==token)return;
-      earlyErr=!d;if(!d)break;
-      earlyMap.set(key(c.i),{hit:earlyScan(c,d.map(toBar)),live:c.i===n})}}
-  finally{earlyBusy=false}
-  earlyApply();if(more)setTimeout(earlyLoad,300);
+  if(!earlyOn||earlyBusy||!lastA)return;const my=token,n=bars.length-1,key=i=>symbol+'|'+bars[i].t,hk=t=>symbol+'|'+t;
+  const need=earlyCands().filter(c=>c.i===n?Date.now()-earlyLiveAt>60e3:!earlyMap.has(key(c.i))||earlyMap.get(key(c.i)).live);
+  if(!need.length)return;earlyBusy=true;earlyInfo();
+  try{
+    const miss=need.filter(c=>c.i===n||!earlyH1.has(hk(bars[c.i].t+3*3600)));
+    if(miss.length){if(miss.some(c=>c.i===n))earlyLiveAt=Date.now();
+      // 1시간봉은 한 번에 1000개(약 41일)까지: 필요한 구간만 이어서 받기
+      const spans=[];miss.forEach(c=>{const t=bars[c.i].t,s=spans[spans.length-1];if(s&&t-s[0]<990*3600)s[1]=t+EH;else spans.push([t,t+EH])});
+      for(const [st,en] of spans){const d=await klines(`&startTime=${(st-KST)*1000}&endTime=${(en-KST)*1000-1}`,'1h');if(my!==token)return;
+        earlyErr=!d;if(!d)break;d.map(toBar).forEach(b=>earlyH1.set(hk(b.t),b))}}
+    for(const c of need){const b=bars[c.i],sub=[0,1,2,3].map(k=>earlyH1.get(hk(b.t+k*3600))).filter(x=>x&&(x.t-KST+3600)*1000<=Date.now()); // 마감된 1시간봉만
+      if(c.i!==n&&sub.length<4)continue;
+      earlyMap.set(key(c.i),{hit:earlyScan(c,sub),live:c.i===n})}
+  }finally{earlyBusy=false}
+  earlyApply();
 }
 function earlyReq(){if(earlyOn)earlyLoad()}
 function earlyApply(){
@@ -356,7 +363,7 @@ function earlyInfo(S){if(S)earlyS=S;S=earlyS;const el=$('rEarly');if(!el)return;
   if(!earlyOn){el.textContent='꺼짐 (차트 위 조기 진입 버튼)';return}
   const line=(t,col)=>{const d=document.createElement('div');d.textContent=t;if(col)d.style.color=col;el.append(d)};
   if(S&&S.live)line(`지금 조기 ${S.live.d>0?'롱':'숏'} 조건 충족 · ${fmt(S.live.p)} (${fmtT(S.live.t)}) · 마감 때 신호가 안 나오면 가짜 돌파`,'#ffd166');
-  else line(earlyBusy?'1분봉 확인 중…':earlyErr?'1분봉을 못 불러왔어요':'이번 봉은 아직 조건 안 맞음');
+  else line(earlyBusy?'1시간봉 확인 중…':earlyErr?'1시간봉을 못 불러왔어요':'이번 봉은 아직 조건 안 맞음');
   if(S&&(S.nr||S.nf))line(`불러온 구간: 진짜 ${S.nr}번 (평균 ${(S.lead/Math.max(1,S.nr)).toFixed(1)}시간 빨리, 진입가 ${(S.gain/Math.max(1,S.nr)).toFixed(2)}% 유리) · 가짜 ${S.nf}번 (${S.fr>=0?'+':''}${S.fr.toFixed(1)}R)`,'var(--mute)');
 }
 function setFs(on){const w=$('chartWrap');if(!w)return;w.classList.toggle('fs',on);document.body.classList.toggle('fsOn',on);const b=$('fsBtn');b.setAttribute('aria-pressed',on);b.textContent=on?'전체 화면 끄기':'전체 화면';
