@@ -106,18 +106,26 @@ function adxDi(B,n=14){
     p[i]=tr?100*pd/tr:0;q[i]=tr?100*md/tr:0}
   return{ad,p,q};
 }
-let adxOn=true,adxS=null,pdiS=null,mdiS=null;
+let adxOn=true,adxS=null,pdiS=null,mdiS=null,adxLine=null;
+// ADX 설정 (기간·기준선): 차트 선과 신호·과거 데이터 분석에 같이 적용. 백테스트는 기본값 14·20으로 검증함
+const ADX_DEF={n:14,min:20};let ADX_N=14,ADX_MIN=20;
+function adxFix(c){const n=Math.round(+c.n),m=+c.min;return{n:isFinite(n)&&n>=2?Math.min(n,100):ADX_DEF.n,min:isFinite(m)&&m>=1?Math.min(Math.round(m*10)/10,80):ADX_DEF.min}}
+function adxSet(c,save){const f=adxFix(c);ADX_N=f.n;ADX_MIN=f.min;$('adxN').value=f.n;$('adxMin').value=f.min;
+  if(save)try{localStorage.setItem('btcAdxCfg',JSON.stringify(f))}catch(e){}
+  if(adxS){if(adxLine)adxS.removePriceLine(adxLine);adxLine=adxS.createPriceLine({price:ADX_MIN,color:'rgba(240,185,11,.7)',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:String(ADX_MIN)});adxS.applyOptions({title:`ADX(${ADX_N})`})}
+  $('adxInfo').textContent=ADX_N===ADX_DEF.n&&ADX_MIN===ADX_DEF.min?'기본값':'기본값(14·20)과 달라요 · 백테스트 성적이 달라질 수 있어요';
+  if(save&&bars.length){render();head();if(lastData&&!$('btRun').disabled)backtest()}}
 function adxLayout(){if(!chart)return;
   chart.priceScale('right').applyOptions({scaleMargins:adxOn?{top:0.08,bottom:0.28}:{top:0.2,bottom:0.1}});
   chart.priceScale('adx').applyOptions({scaleMargins:{top:0.76,bottom:0.02},visible:adxOn,borderColor:'#262d36'});
   [adxS,pdiS,mdiS].forEach(x=>x&&x.applyOptions({visible:adxOn}))}
 function adxDraw(){if(!adxS)return;if(!adxOn||bars.length<30){[adxS,pdiS,mdiS].forEach(x=>x.setData([]));return}
-  const D=adxDi(bars),f=a=>bars.map((b,i)=>a[i]==null?{time:b.t}:{time:b.t,value:+a[i].toFixed(1)});
+  const D=adxDi(bars,ADX_N),f=a=>bars.map((b,i)=>a[i]==null?{time:b.t}:{time:b.t,value:+a[i].toFixed(1)});
   adxS.setData(f(D.ad));pdiS.setData(f(D.p));mdiS.setData(f(D.q))}
 // 진입 규칙 (4시간봉)
 // 롱: 하락 추세 중 종가가 직전 스윙 고점 돌파 + 20EMA 위 + MACD가 시그널 위 + 거래량이 20봉 평균 이상 (숏은 반대)
 // 진입은 추세가 강할 때만 (ADX 20 이상). 손절은 진입가에서 ATR×1.5, 목표 없이 반대 신호가 날 때까지 보유.
-const MA30_N=180,MA_DEV=0.05,ADX_MIN=20,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5;
+const MA30_N=180,MA_DEV=0.05,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5;
 // 추가 물량(첫 진입 리스크 1배 기준): 추가분 손절가(en∓rk)에서 본 지금 들고 있는 물량의 손익(수수료 포함)을 넘지 않게, 최대 ADD_SZ
 function addSize(cur,en,rk){const s=cur.d==='up'?1:-1,ns=en-s*rk,F=0.001;let cush=s*(ns-cur.en)/cur.r0-F*cur.en/cur.r0;
   cur.adds.forEach(a=>{if(!a.res)cush+=a.sz*(s*(ns-a.en)/a.rk-F*a.en/a.rk)});return Math.min(ADD_SZ,Math.max(0,(cush-F*en/rk)/(1+F*en/rk)))} // 재진입은 원래 진입가보다 2% 이상 유리한 가격에서만
@@ -148,7 +156,7 @@ async function loadMacro(){
 }
 function analyse(B){
   const c=B.map(b=>b.c),h=B.map(b=>b.h),lo=B.map(b=>b.l),v=B.map(b=>b.v);
-  const e20=ema(c,20),e50=ema(c,50),m200=ma200(B),vw=vwapDaily(B),e26=ema(c,26),e12=ema(c,12),m=e12.map((x,i)=>x-e26[i]),sg=ema(m,9),va=sma(v,20),ad=adx(B);
+  const e20=ema(c,20),e50=ema(c,50),m200=ma200(B),vw=vwapDaily(B),e26=ema(c,26),e12=ema(c,12),m=e12.map((x,i)=>x-e26[i]),sg=ema(m,9),va=sma(v,20),ad=adx(B,ADX_N);
   const atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27);
   const ma30=smaFast(c,MA30_N); // 30일선(4시간봉 180개)
   const SP=symP(),marks=[],log=[],trades=[],iv=B.length>1?B[1].t-B[0].t:14400;let state=null,lastPH=null,lastPL=null,cur=null,reUsed=-1,blk='';const pre=[];
@@ -224,7 +232,7 @@ function analyse(B){
 // 당일 오전 9시에 강제로 정리하면 BTC +64R로 크게 줄어서 넣지 않음
 const DAY_IV=900,DAY_N=180,DAY_BUF=0.003;let dayOn=false,d180S=null;
 function dayAnalyse(B){
-  const c=B.map(b=>b.c),ad=adx(B),ma=smaFast(c,DAY_N);
+  const c=B.map(b=>b.c),ad=adx(B,ADX_N),ma=smaFast(c,DAY_N);
   const atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27);
   const m200=ma200(B),vw=vwapDaily(B);
   const dm=sma(daily.map(b=>b.c),30),m30=Array(B.length).fill(null);{let k=-1;B.forEach((b,i)=>{const D=dayOf(b.t);while(k+1<daily.length&&dayOf(daily[k+1].t)<D)k++;if(k>=0)m30[i]=dm[k]})}
@@ -434,7 +442,7 @@ function setFs(on){const w=$('chartWrap');if(!w)return;w.classList.toggle('fs',o
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('chartWrap').classList.contains('fs'))setFs(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('chartWrap').classList.contains('fs'))setFs(false)});
 function setMode(day){if(day===dayOn)return;dayOn=day;try{localStorage.setItem('btcDay',dayOn?'1':'0')}catch(e){}dayUi();setSymbol(symbol)}
-function nav(a){if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{localStorage.setItem('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='ma30'){maOn=!maOn;$('ma30Btn').setAttribute('aria-pressed',maOn);try{localStorage.setItem('btcMa30',maOn?'1':'0')}catch(e){}render();head();if(lastData&&!$('btRun').disabled)backtest();return}if(a==='top'){topOn=!topOn;$('topBtn').setAttribute('aria-pressed',topOn);$('topCfg').hidden=!topOn;if(topOn)topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{localStorage.setItem('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){const p=$('maCfg');p.hidden=!p.hidden;$('maBtn').setAttribute('aria-pressed',!p.hidden)}if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);$('netCfg').hidden=!netOn;try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+function nav(a){if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{localStorage.setItem('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='ma30'){maOn=!maOn;$('ma30Btn').setAttribute('aria-pressed',maOn);try{localStorage.setItem('btcMa30',maOn?'1':'0')}catch(e){}render();head();if(lastData&&!$('btRun').disabled)backtest();return}if(a==='top'){topOn=!topOn;$('topBtn').setAttribute('aria-pressed',topOn);$('topCfg').hidden=!topOn;if(topOn)topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{localStorage.setItem('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='adxCfg'){const p=$('adxCfg');p.hidden=!p.hidden;$('adxCfgBtn').setAttribute('aria-pressed',!p.hidden);return}if(a==='ma'){const p=$('maCfg');p.hidden=!p.hidden;$('maBtn').setAttribute('aria-pressed',!p.hidden)}if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);$('netCfg').hidden=!netOn;try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
@@ -627,7 +635,7 @@ function sigCard(){const el=$('ppoc');if(!el)return;const T=plan;const p=T&&pocO
   if(!T){el.textContent='—';return}if(p==null){el.textContent='계산 중…';return}
   const d=(p-T.en)/T.en*100;el.textContent=`${fmt(p)} (진입가 대비 ${d>=0?'+':''}${d.toFixed(2)}%)`}
 const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
-const ruleOf=()=>{if(dayOn)return `단타 15분봉 · 종가가 180선을 0.3% 넘게 돌파하면 진입 · ADX 20 이상${maOn?' · 일봉 30일선 위 롱만·아래 숏만':''} · 종가가 180선을 반대로 0.3% 넘게 벗어나면 청산 (고정 손절 없음) · 1R = 15분봉 ATR×1.5`;const p=symP();return `스윙 돌파 · ADX 20 이상${p.noVol?' · 거래량 조건 없음':''}${p.noMa?' · 손절 ATR×'+p.atr:' · 30일선 위 롱만·아래 숏만 · 30일선에서 5% 넘게 멀면 건너뜀 · 손절은 종가 30일선 이탈'} · 재진입은 2% 앞에서${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}`};
+const ruleOf=()=>{const AX=`ADX${ADX_N===14?'':'('+ADX_N+')'} ${ADX_MIN} 이상`;if(dayOn)return `단타 15분봉 · 종가가 180선을 0.3% 넘게 돌파하면 진입 · ${AX}${maOn?' · 일봉 30일선 위 롱만·아래 숏만':''} · 종가가 180선을 반대로 0.3% 넘게 벗어나면 청산 (고정 손절 없음) · 1R = 15분봉 ATR×1.5`;const p=symP();return `스윙 돌파 · ${AX}${p.noVol?' · 거래량 조건 없음':''}${p.noMa?' · 손절 ATR×'+p.atr:' · 30일선 위 롱만·아래 숏만 · 30일선에서 5% 넘게 멀면 건너뜀 · 손절은 종가 30일선 이탈'} · 재진입은 2% 앞에서${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}`};
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st);return (x.d==='up'?1:-1)*(x.exit-x.en)/risk-x.en*FEE/risk}
 let lastData=null;
 function riskStats(a){
@@ -860,7 +868,7 @@ function init(){
    adxS=chart.addLineSeries({...o,title:'ADX',color:'#ffffff',lineWidth:2,lastValueVisible:true});
    pdiS=chart.addLineSeries({...o,title:'+DI',color:'rgba(22,199,132,.8)',lineWidth:1,lastValueVisible:false});
    mdiS=chart.addLineSeries({...o,title:'−DI',color:'rgba(234,57,67,.8)',lineWidth:1,lastValueVisible:false});
-   adxS.createPriceLine({price:20,color:'rgba(240,185,11,.7)',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'20'})}
+}
   vwS=chart.addLineSeries({title:'VWAP',color:'rgba(255,159,67,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   {let a=null,sh=null;try{a=JSON.parse(localStorage.getItem('btcMyMa')||'null');sh=JSON.parse(localStorage.getItem('btcShow')||'null')}catch(e){}
    myMA=(Array.isArray(a)?a:MY_DEF).slice(0,MY_MAX).map(myFix);if(sh){show200=sh.s200!==false;showVw=sh.vw!==false}myBuildSeries();myPanel()}
@@ -875,6 +883,9 @@ function init(){
   try{maOn=localStorage.getItem('btcMa30')!=='0'}catch(e){}$('ma30Btn').setAttribute('aria-pressed',maOn);
   try{dayOn=localStorage.getItem('btcDay')==='1'}catch(e){}dayUi();
   try{adxOn=localStorage.getItem('btcAdx')!=='0'}catch(e){}$('adxBtn').setAttribute('aria-pressed',adxOn);adxLayout();
+  {let c=null;try{c=JSON.parse(localStorage.getItem('btcAdxCfg')||'null')}catch(e){}adxSet(c||ADX_DEF,false)}
+  $('adxCfg').addEventListener('change',()=>adxSet({n:$('adxN').value,min:$('adxMin').value},true));
+  $('adxReset').addEventListener('click',()=>adxSet(ADX_DEF,true));
   try{earlyOn=localStorage.getItem('btcEarly')!=='0'}catch(e){}$('earlyBtn').setAttribute('aria-pressed',earlyOn);setInterval(earlyReq,20e3);
   chart.timeScale().subscribeVisibleLogicalRangeChange(()=>placeCd());
   $('sym').addEventListener('change',e=>{if(e.target.value==='custom'){$('symCustom').hidden=false;$('symIn').focus()}else setSymbol(e.target.value)});
