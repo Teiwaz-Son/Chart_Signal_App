@@ -255,6 +255,12 @@ aside{display:flex;flex-direction:column;gap:12px}
       </div>
     </div>
     <aside>
+      <div class="card" id="nowCard">
+        <h2>지금 상황 분석 <small style="color:var(--mute);font-weight:400">봉이 닫힐 때마다 갱신</small></h2>
+        <div class="state" id="nowSum" style="font-size:18px">—</div>
+        <div id="nowRows"></div>
+        <p class="cnote" id="nowNote" hidden></p>
+      </div>
       <div class="card">
         <h2>현재 추세 판정</h2>
         <div class="state" id="state">—</div>
@@ -325,7 +331,7 @@ aside{display:flex;flex-direction:column;gap:12px}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=70"></script>
+<script src="app.js?v=71"></script>
 <script src="news.js?v=1"></script>
 
 </html>
