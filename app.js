@@ -373,10 +373,21 @@ async function klines(extra,iv=interval,mk=market){
   }
   return null;
 }
+// 실패하면 기다렸다 다시 시도 (바이낸스 요청 한도·모바일 끊김 대비). 끝내 실패하면 null
+async function klinesR(extra,iv,tries=5){
+  for(let k=0;k<tries;k++){
+    for(const u of KL[market]){
+      try{const r=await fetch(`${u}?symbol=${symbol}&interval=${iv}&limit=1000${extra}`);if(r.ok)return await r.json();
+        if(r.status===429||r.status===418){const ra=+r.headers.get('retry-after');await new Promise(z=>setTimeout(z,Math.min(60,ra>0?ra:5*(k+1))*1000));continue}}catch(e){}
+    }
+    await new Promise(z=>setTimeout(z,1000*(k+1)));
+  }
+  return null;
+}
 function showMarket(){const m=$('mkt');m.textContent=market==='futures'?'선물 시세':'현물 시세';m.style.color=market==='futures'?'var(--warn)':'var(--mute)'}
 async function loadDaily(pages=1){
   let all=[],end='';
-  for(let k=0;k<pages;k++){const d=await klines(end,'1d');if(!d||!d.length)break;all=d.filter(x=>x[6]<Date.now()).map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}
+  for(let k=0;k<pages;k++){const d=await klinesR(end,'1d',3);if(!d||!d.length)break;all=d.filter(x=>x[6]<Date.now()).map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}
   return all;
 }
 // 왼쪽(과거)으로 끌면 예전 봉 1000개씩 이어서 불러옴. 바이낸스 상장 시점까지.
@@ -750,21 +761,32 @@ function riskTable(){
   $('rk').hidden=false;compTable();
 }
 const fmtD=t=>{const d=new Date(t*1000);return `${d.getUTCFullYear()}.${String(d.getUTCMonth()+1).padStart(2,'0')}.${String(d.getUTCDate()).padStart(2,'0')}`};
+// 불러온 과거 봉은 종목·봉 단위별로 보관 → 설정을 바꾸거나 다시 실행할 때 새 봉만 받아서 붙임
+let btCache={},btTok=0;
 async function backtest(){
   const btn=$('btRun'),msg=$('btMsg');btn.disabled=true;
-  // 상장 시점까지 전부 (1000봉씩, 마지막 묶음이 1000개보다 적으면 끝)
-  let all=[],end='';const sym=symbol;
-  const btIv=dayOn?'15m':'4h',btNm=dayOn?'15분봉':'4시간봉',dm=dayOn;
-  for(let k=0;k<(dm?320:100)&&sym===symbol;k++){
-    msg.textContent=`${btNm} 불러오는 중… ${all.length.toLocaleString('en-US')}봉${all.length?' ('+fmtD(all[0].t)+'까지)':''}`;
-    const d=await klines(end,btIv);if(!d||!d.length)break;
-    all=d.map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break;
+  const my=++btTok,sym=symbol,dm=dayOn,btIv=dm?'15m':'4h',btNm=dm?'15분봉':'4시간봉',key=sym+'|'+market+'|'+btIv;
+  const gone=()=>my!==btTok||sym!==symbol||dm!==dayOn;
+  let all=(btCache[key]||[]).slice(),fail=false;
+  if(all.length){ // 마지막 봉부터 지금까지만 새로 받기
+    let st=(all[all.length-1].t-KST)*1000;all.pop();
+    for(let k=0;k<400;k++){msg.textContent=`${btNm} 새 봉 확인 중…`;
+      const d=await klinesR(`&startTime=${st}`,btIv);if(gone())return;if(!d){fail=true;break}
+      if(!d.length)break;all=all.concat(d.map(toBar));st=d[d.length-1][0]+1;if(d.length<1000)break}
+    if(fail){all=btCache[key].slice();fail=false}
+  }else{ // 상장 시점까지 전부 (1000봉씩, 마지막 묶음이 1000개보다 적으면 끝)
+    let end='';
+    for(let k=0;k<(dm?400:100);k++){
+      msg.textContent=`${btNm} 불러오는 중… ${all.length.toLocaleString('en-US')}봉${all.length?' ('+fmtD(all[0].t)+'까지)':''}`;
+      const d=await klinesR(end,btIv);if(gone())return;if(!d){fail=true;break}
+      if(!d.length)break;all=d.map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break;
+    }
+    if(!fail&&all.length)btCache={[key]:all}; // 끝까지 다 받았을 때만 보관 (한 종목·한 봉 단위만, 메모리 절약)
   }
-  if(sym!==symbol||dm!==dayOn){btn.disabled=false;return}
+  if(fail){msg.textContent=all.length?`바이낸스 연결이 중간에 끊겨 ${fmtD(all[0].t)}까지만 불러왔어요. 잠시 뒤 다시 실행해 주세요`:'바이낸스에 연결하지 못했어요. 잠시 뒤 다시 실행해 주세요';btn.disabled=false;btn.textContent='다시 실행';return}
   const data=all.slice(0,-1);
-  msg.textContent='일봉(200일선용) 불러오는 중…';
-  {const d=await loadDaily(10);if(sym===symbol&&d.length>daily.length)daily=d}
-  msg.textContent=`계산 중… (${data.length.toLocaleString('en-US')}봉)`;await new Promise(r=>setTimeout(r,30));
+  {msg.textContent='일봉 불러오는 중…';const d=await loadDaily(10);if(gone())return;if(d.length>daily.length)daily=d}
+  msg.textContent=`계산 중… (${data.length.toLocaleString('en-US')}봉)`;await new Promise(r=>setTimeout(r,30));if(gone())return;
   const ok=data.length>=300;
   if(ok){lastData={'4h':data,a:dm?dayAnalyse(data):analyse(data)};yrOpen=null;compG=new Map();yearTable(lastData.a);riskTable();$('save').hidden=false}
   msg.textContent=ok?`완료 · ${fmtD(data[0].t)}부터 ${data.length.toLocaleString('en-US')}봉`:'바이낸스에 연결하지 못했어요';btn.disabled=false;btn.textContent='다시 실행';
@@ -825,7 +847,7 @@ function setSymbol(v){
   const opt=[...$('sym').options].some(o=>o.value===v);$('sym').value=opt?v:'custom';$('symCustom').hidden=opt;if(!opt)$('symIn').value=base();
   $('symName').textContent=NAMES[base()]||base();$('symWarn').hidden=v==='BTCUSDT';
   document.title=(NAMES[base()]||base())+' · Chart Signal';
-  lastData=null;plan=null;bars=[];daily=[];vpMap=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
+  btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];daily=[];vpMap=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
   $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   if(topList.length)topDraw();
