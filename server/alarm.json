@@ -1,0 +1,22 @@
+{
+  "topic": "cs-alarm-751430",
+  "syms": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "BNBUSDT",
+    "DOGEUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT"
+  ],
+  "modes": [
+    "day",
+    "swing"
+  ],
+  "exit": true,
+  "backMinutes": 45,
+  "click": "https://teiwaz-son.github.io/Chart_Signal_App/",
+  "cfg": {}
+}

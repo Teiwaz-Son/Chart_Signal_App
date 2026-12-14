@@ -481,21 +481,24 @@ function alarmDraw(){const ul=$('alarmLog'),inf=$('alarmInfo');if(!ul)return;
   alarmLog.slice(0,12).forEach(x=>{const li=document.createElement('li');li.style.cursor='pointer';const a=document.createElement('span'),b=document.createElement('span'),c=document.createElement('span');
     a.className='tag';a.textContent=x.kind==='exit'?'청산':x.d==='up'?'▲ 롱':'▼ 숏';a.style.background=x.kind==='exit'?'#ffd166':x.d==='up'?'#00e5ff':'#c13cff';a.style.color='#0b0e11';
     b.textContent=`${fmtT(x.t)} · ${nm(x.sym)} · ${x.mode}`;c.textContent=pfmt(x.p);li.append(a,b,c);li.addEventListener('click',()=>{if(x.day!==dayOn)setMode(x.day);setSymbol(x.sym)});ul.append(li)})}
+async function scanOne(sym,day,exit,back){ // 한 종목의 최근 닫힌 봉 신호 (back초 이내 봉까지)
+  const iv=day?'15m':'4h',[k,dd]=await Promise.all([klinesOf(sym,iv,1000),klinesOf(sym,'1d',300)]);if(!k||!dd||k.length<300)return [];
+  const now=Date.now(),B=k.filter(x=>x[6]<now).map(toBar),D=dd.filter(x=>x[6]<now).map(toBar);if(B.length<300)return [];
+  const g={symbol,daily,fundT,fundR};let a;
+  try{symbol=sym;daily=D;if(sym!==g.symbol){fundT=[];fundR=[]}a=day?dayAnalyse(B):analyse(B)}catch(e){a=null}finally{symbol=g.symbol;daily=g.daily;fundT=g.fundT;fundR=g.fundR}
+  if(!a)return [];const lt=B[B.length-1].t,t0=lt-(back||0),mode=day?'단타':'스윙',ev=[];
+  a.trades.filter(x=>x.t>=t0).forEach(x=>ev.push({kind:'in',t:x.t,d:x.d,p:x.en}));
+  if(exit)a.trades.filter(x=>x.res&&x.xt>=t0).forEach(x=>ev.push({kind:'exit',t:x.xt,d:x.d,p:x.exit,why:x.res}));
+  return ev.map(e=>({...e,sym,day,mode,key:`${sym}|${day}|${e.t}|${e.kind}|${e.d}`,
+    title:`${nm(sym)} ${e.d==='up'?'롱':'숏'} ${e.kind==='exit'?'청산':'진입'} 신호`,body:`${mode} · ${fmtT(e.t)} 봉 · ${pfmt(e.p)}${e.why?' · '+e.why:''}`}))}
+window.chartScan=scanOne;
 async function alarmScan(){
-  if(!alarmOn||alarmBusy)return;alarmBusy=true;const day=dayOn,iv=day?'15m':'4h';
+  if(!alarmOn||alarmBusy)return;alarmBusy=true;const day=dayOn;
   try{for(const sym of alarmCfg.syms){
       if(!alarmOn||day!==dayOn)break;
-      const [k,dd]=await Promise.all([klinesOf(sym,iv,1000),klinesOf(sym,'1d',300)]);if(!k||!dd||k.length<300)continue;
-      const now=Date.now(),B=k.filter(x=>x[6]<now).map(toBar),D=dd.filter(x=>x[6]<now).map(toBar);if(B.length<300)continue;
-      const g={symbol,daily,fundT,fundR};let a;
-      try{symbol=sym;daily=D;if(sym!==g.symbol){fundT=[];fundR=[]}a=day?dayAnalyse(B):analyse(B)}catch(e){a=null}finally{symbol=g.symbol;daily=g.daily;fundT=g.fundT;fundR=g.fundR}
-      if(!a)continue;const lt=B[B.length-1].t,mode=day?'단타':'스윙';
-      const ev=a.trades.filter(x=>x.t===lt).map(x=>({kind:'in',d:x.d,p:x.en}));
-      if(alarmCfg.exit)a.trades.filter(x=>x.res&&x.xt===lt).forEach(x=>ev.push({kind:'exit',d:x.d,p:x.exit,why:x.res}));
-      for(const e of ev){const key=`${sym}|${day}|${lt}|${e.kind}|${e.d}`;if(alarmSeen.has(key))continue;alarmSeen.add(key);
-        alarmLog.unshift({sym,day,mode,t:lt,kind:e.kind,d:e.d,p:e.p});alarmLog=alarmLog.slice(0,30);
-        const title=e.kind==='exit'?`${nm(sym)} ${e.d==='up'?'롱':'숏'} 청산 신호`:`${nm(sym)} ${e.d==='up'?'롱':'숏'} 진입 신호`;
-        alarmNotify(title,`${mode} · ${fmtT(lt)} 봉 · ${pfmt(e.p)}${e.why?' · '+e.why:''}`,key)}
+      for(const e of await scanOne(sym,day,alarmCfg.exit,0)){if(alarmSeen.has(e.key))continue;alarmSeen.add(e.key);
+        alarmLog.unshift({sym,day,mode:e.mode,t:e.t,kind:e.kind,d:e.d,p:e.p});alarmLog=alarmLog.slice(0,30);
+        alarmNotify(e.title,e.body,e.key)}
     }}finally{alarmBusy=false;alarmSave();alarmDraw()}}
 function alarmTick(){if(!alarmOn)return;const P=dayOn?900:14400,now=Date.now()/1000,lc=Math.floor(now/P)*P;
   if(alarmLast!==lc&&now-lc>=8){alarmLast=lc;alarmScan()}}

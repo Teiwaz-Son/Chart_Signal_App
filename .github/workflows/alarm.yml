@@ -1,0 +1,41 @@
+name: 신호 알람 (ntfy)
+on:
+  schedule:
+    - cron: '3,18,33,48 * * * *'
+  push:
+    branches: [main]
+    paths: ['server/**', '.github/workflows/alarm.yml']
+  workflow_dispatch:
+    inputs:
+      test:
+        description: '시험 알림 한 번 보내기'
+        type: boolean
+        default: false
+concurrency: { group: alarm, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i --no-save --no-package-lock playwright-core@1
+        working-directory: server
+      - uses: actions/cache/restore@v4
+        with:
+          path: .alarm-seen.json
+          key: alarm-seen-${{ github.run_id }}
+          restore-keys: alarm-seen-
+      - name: 신호 검사
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          CHROME_CHANNEL: chrome
+          TEST: ${{ (github.event_name == 'push' || inputs.test) && '1' || '0' }}
+        run: node server/alarm.mjs
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .alarm-seen.json
+          key: alarm-seen-${{ github.run_id }}
