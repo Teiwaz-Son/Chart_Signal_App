@@ -131,7 +131,7 @@ function sideSet(on){splitOn=on;$('splitBtn').setAttribute('aria-pressed',on);$(
 
 // ── 설정 화면: 보조지표·필터 속성값 (기본값 = 백테스트로 검증한 값). 기기에 저장 ──
 // k: 저장 이름, g: 묶음, l: 이름, d: 기본값, lo/hi/st: 입력 범위, u: 단위, set: 값 적용
-let DI_SM=1,ADX_N=14,ADX_S=14,ADX_MIN=20,MA30_N=180,MA_D=30,MA_DEV=0.05,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5,FR_LONG=0.0003,FR_SHORT=0,GOLD_N=20,DAY_N=180,DAY_BUF=0.003,DAY_DEV=0.05;
+let DI_SM=1,ADX_N=14,ADX_S=14,ADX_MIN=20,MA30_N=180,MA_D=30,MA_DEV=0.05,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5,FR_LONG=0.0003,FR_SHORT=0,GOLD_N=20,DAY_N=180,DAY_BUF=0.003,DAY_DEV=0.05,SAR_ARM=0,SAR_AF=0.02,SAR_MX=0.2;
 const CFG=[
   {k:'adxN',g:'ADX (스윙·단타 공통)',l:'+DI·−DI 기간',d:14,lo:2,hi:100,st:1,u:'봉',set:v=>ADX_N=v},
   {k:'diSm',g:'ADX (스윙·단타 공통)',l:'+DI·−DI 선 부드럽게 (화면 표시만, 1 = 안 함)',d:1,lo:1,hi:50,st:1,u:'봉',disp:1,set:v=>DI_SM=v},
@@ -149,7 +149,10 @@ const CFG=[
   {k:'goldN',g:'펀딩·금 필터 (스윙)',l:'금(PAXG) 흐름 판단 기간',d:20,lo:2,hi:200,st:1,u:'일',set:v=>GOLD_N=v},
   {k:'dayN',g:'단타 (15분봉)',l:'기준 이평 기간',d:180,lo:10,hi:2000,st:10,u:'봉',set:v=>DAY_N=v},
   {k:'dayBuf',g:'단타 (15분봉)',l:'돌파·이탈 여유',d:0.3,lo:0,hi:5,st:0.05,u:'%',set:v=>DAY_BUF=v/100},
-  {k:'dayDev',g:'단타 (15분봉)',l:'일봉 30일선에서 이만큼 넘게 멀면 건너뜀 (0 = 안 씀)',d:5,lo:0,hi:50,st:0.5,u:'%',set:v=>DAY_DEV=v/100}];
+  {k:'dayDev',g:'단타 (15분봉)',l:'일봉 30일선에서 이만큼 넘게 멀면 건너뜀 (0 = 안 씀)',d:5,lo:0,hi:50,st:0.5,u:'%',set:v=>DAY_DEV=v/100},
+  {k:'sarArm',g:'단타 (15분봉)',l:'파라볼릭 SAR 추적 익절: 수익이 이만큼(R) 나면 켜짐 (0 = 안 씀)',d:0,lo:0,hi:20,st:0.5,u:'R',set:v=>SAR_ARM=v},
+  {k:'sarAf',g:'단타 (15분봉)',l:'SAR 가속 시작값',d:0.02,lo:0.001,hi:0.2,st:0.001,u:'',set:v=>SAR_AF=v},
+  {k:'sarMx',g:'단타 (15분봉)',l:'SAR 가속 최대값',d:0.2,lo:0.01,hi:1,st:0.01,u:'',set:v=>SAR_MX=v}];
 let cfgV={};
 function cfgFix(c,v){v=+v;if(!isFinite(v))return c.d;v=Math.min(c.hi,Math.max(c.lo,v));if(c.st>=1)v=Math.round(v);return +v.toFixed(4)}
 function cfgApply(vals,save){
@@ -282,16 +285,25 @@ function analyse(B){
 // 2021~2026 바이낸스 선물 백테스트(수수료 왕복 0.1%): BTC 1,002회 +460R(낙폭 −54R), ETH 1,101회 +481R(낙폭 −93R). 1R = 15분봉 ATR×1.5 (가격의 약 0.5%)
 // 당일 오전 9시에 강제로 정리하면 BTC +64R로 크게 줄어서 넣지 않음
 const DAY_IV=900;let dayOn=false,d180S=null;
+function psar(B,af0,mx){const n=B.length,o=Array(n).fill(null);if(n<3)return o;let up=true,af=af0,ep=B[0].h,sr=B[0].l;o[0]=sr;
+  for(let i=1;i<n;i++){let x=sr+af*(ep-sr);const b=B[i];
+    if(up){x=Math.min(x,B[i-1].l,B[Math.max(0,i-2)].l);if(b.l<x){up=false;x=ep;ep=b.l;af=af0}else if(b.h>ep){ep=b.h;af=Math.min(af+af0,mx)}}
+    else{x=Math.max(x,B[i-1].h,B[Math.max(0,i-2)].h);if(b.h>x){up=true;x=ep;ep=b.h;af=af0}else if(b.l<ep){ep=b.l;af=Math.min(af+af0,mx)}}
+    o[i]=sr=x}return o}
 function dayAnalyse(B){
   const c=B.map(b=>b.c),ad=adx(B,ADX_N,ADX_S),ma=smaFast(c,DAY_N);
   const atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27);
   const m200=ma200(B),vw=vwapDaily(B);
   const dm=sma(daily.map(b=>b.c),MA_D),m30=Array(B.length).fill(null);{let k=-1;B.forEach((b,i)=>{const D=dayOf(b.t);while(k+1<daily.length&&dayOf(daily[k+1].t)<D)k++;if(k>=0)m30[i]=dm[k]})}
-  const useMa=maOn,marks=[],log=[],trades=[],U=1+DAY_BUF,L=1-DAY_BUF;let cur=null;
+  const sar=SAR_ARM>0?psar(B,SAR_AF,SAR_MX):null;const useMa=maOn,marks=[],log=[],trades=[],U=1+DAY_BUF,L=1-DAY_BUF;let cur=null;
   for(let i=DAY_N+20;i<B.length;i++){
     const m=ma[i],t=B[i].t;if(m==null||ma[i-1]==null)continue;
-    if(cur&&!cur.res){const ex=cur.d==='up'?m*L:m*U;cur.st=ex;cur.stl[t]=ex;
-      if(cur.d==='up'?c[i]<ex:c[i]>ex){cur.res='180선 이탈';cur.exit=c[i];cur.xt=t;cur.xi=i}else continue}
+    if(cur&&!cur.res){const ex=cur.d==='up'?m*L:m*U,u=cur.d==='up';let st=ex,sx=false;
+      if(sar&&i>cur.i){if(!cur.arm&&(u?c[i]-cur.en:cur.en-c[i])>=SAR_ARM*cur.r0)cur.arm=true;
+        if(cur.arm&&sar[i]!=null){st=u?Math.max(ex,sar[i]):Math.min(ex,sar[i]);sx=u?c[i]<sar[i]:c[i]>sar[i]}}
+      cur.st=st;cur.stl[t]=st;
+      if(sx){cur.res='SAR 익절';cur.exit=c[i];cur.xt=t;cur.xi=i}
+      else if(u?c[i]<ex:c[i]>ex){cur.res='180선 이탈';cur.exit=c[i];cur.xt=t;cur.xi=i}else continue}
     const sig=c[i]>m*U&&c[i-1]<=ma[i-1]*U?'up':c[i]<m*L&&c[i-1]>=ma[i-1]*L?'down':null;if(!sig)continue;
     const up=sig==='up',blk=!(ad[i]>=ADX_MIN)?'추세 약함':useMa&&m30[i]==null?`${MA_D}일선 데이터 부족`:useMa&&(up?c[i]<=m30[i]:c[i]>=m30[i])?`${MA_D}일선 반대쪽`:useMa&&DAY_DEV>0&&Math.abs(c[i]-m30[i])/m30[i]>DAY_DEV?`${MA_D}일선에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멂`:'',ok=!blk;
     if(ok){const en=c[i],st=up?m*L:m*U,side=sideOf(sig,en,m200[i],vw[i]);
@@ -822,7 +834,7 @@ function sigCard(){const el=$('ppoc');if(!el)return;const T=plan;const p=T&&pocO
   if(!T){el.textContent='—';return}if(p==null){el.textContent='계산 중…';return}
   const d=(p-T.en)/T.en*100;el.textContent=`${fmt(p)} (진입가 대비 ${d>=0?'+':''}${d.toFixed(2)}%)`}
 const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
-const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+')'} ${ADX_MIN} 이상`,ML=`${MA_D}일선`,B=+(DAY_BUF*100).toFixed(2),cs=CFG.some(c=>!c.disp&&cfgV[c.k]!==c.d)?' · 설정 바꿈':'';if(dayOn)return `단타 15분봉 · 종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입 · ${AX}${maOn?` · 일봉 ${ML} 위 롱만·아래 숏만${DAY_DEV>0?` · ${ML}에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`:''}`:''} · 종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산 (고정 손절 없음) · 1R = 15분봉 ATR×1.5${cs}`;const p=symP();return `스윙 돌파(앞뒤 ${PIV}봉) · ${AX}${p.noVol?' · 거래량 조건 없음':''}${p.noMa?' · 손절 ATR×'+p.atr:` · ${ML} 위 롱만·아래 숏만 · ${ML}에서 ${+(MA_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀 · 손절은 종가 ${ML} 이탈`} · 재진입은 ${+(RE_MIN*100).toFixed(1)}% 앞에서 · 추가 진입 최대 ${ADD_MAX}번${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}${cs}`};
+const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+')'} ${ADX_MIN} 이상`,ML=`${MA_D}일선`,B=+(DAY_BUF*100).toFixed(2),cs=CFG.some(c=>!c.disp&&cfgV[c.k]!==c.d)?' · 설정 바꿈':'';if(dayOn)return `단타 15분봉 · 종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입 · ${AX}${maOn?` · 일봉 ${ML} 위 롱만·아래 숏만${DAY_DEV>0?` · ${ML}에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`:''}`:''} · 종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산 (고정 손절 없음)${SAR_ARM>0?` · 수익 ${SAR_ARM}R 넘으면 SAR(${SAR_AF}/${SAR_MX}) 종가 이탈 때 익절`:''} · 1R = 15분봉 ATR×1.5${cs}`;const p=symP();return `스윙 돌파(앞뒤 ${PIV}봉) · ${AX}${p.noVol?' · 거래량 조건 없음':''}${p.noMa?' · 손절 ATR×'+p.atr:` · ${ML} 위 롱만·아래 숏만 · ${ML}에서 ${+(MA_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀 · 손절은 종가 ${ML} 이탈`} · 재진입은 ${+(RE_MIN*100).toFixed(1)}% 앞에서 · 추가 진입 최대 ${ADD_MAX}번${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}${cs}`};
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st);return (x.d==='up'?1:-1)*(x.exit-x.en)/risk-x.en*FEE/risk}
 let lastData=null;
 function riskStats(a){
