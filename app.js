@@ -444,11 +444,25 @@ const pfmt=x=>x.toLocaleString('en-US',{maximumSignificantDigits:x>=1000?7:5});
 async function klinesOf(sym,iv,limit){for(let k=0;k<3;k++){try{const r=await fetch(`${KL.futures[0]}?symbol=${sym}&interval=${iv}&limit=${limit}`);if(r.ok)return await r.json()}catch(e){}await new Promise(z=>setTimeout(z,1500*(k+1)))}return null}
 function alarmBeep(){if(!alarmCfg.sound)return;try{alarmCtx=alarmCtx||new (window.AudioContext||window.webkitAudioContext)();const t0=alarmCtx.currentTime;
   [0,0.22].forEach((d,j)=>{const o=alarmCtx.createOscillator(),g=alarmCtx.createGain();o.frequency.value=j?1175:880;o.connect(g);g.connect(alarmCtx.destination);g.gain.setValueAtTime(0.0001,t0+d);g.gain.exponentialRampToValueAtTime(0.25,t0+d+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+d+0.18);o.start(t0+d);o.stop(t0+d+0.2)})}catch(e){}}
+const alarmIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const alarmStand=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function alarmPerm(){return new Promise(res=>{try{const r=Notification.requestPermission(res);if(r&&r.then)r.then(res,()=>res(Notification.permission))}catch(e){res(Notification.permission)}})}
+function alarmStat(t,bad){const e=$('alarmStat');if(e){e.textContent=t;e.style.color=bad?'#f6465d':'#0ecb81'}}
+async function alarmTestRun(){
+  try{alarmCtx=alarmCtx||new (window.AudioContext||window.webkitAudioContext)();alarmCtx.resume&&alarmCtx.resume()}catch(e){}
+  if(!('Notification' in window)||!('serviceWorker' in navigator)){
+    alarmNotify('알람 시험','앱 안에서는 이렇게 알려 드려요','test');
+    return alarmStat(alarmIOS()&&!alarmStand()?'아이폰은 사파리 공유 버튼 > 홈 화면에 추가 한 뒤, 홈 화면 아이콘으로 열어야 휴대폰 알림이 와요':'이 브라우저는 휴대폰 알림을 지원하지 않아요. 앱 안 알림만 떠요',true)}
+  let p=Notification.permission;if(p==='default')p=await alarmPerm();
+  if(p!=='granted'){alarmNotify('알람 시험','앱 안에서는 이렇게 알려 드려요','test');
+    return alarmStat(alarmIOS()?'알림이 꺼져 있어요. 아이폰 설정 > 알림 > 이 앱에서 알림 허용을 켜 주세요':'알림이 차단돼 있어요. 주소창 옆 자물쇠(사이트 설정) > 알림 > 허용으로 바꿔 주세요',true)}
+  const err=await alarmNotify('알람 시험','이렇게 알려 드려요','test');
+  alarmStat(err?'알림을 보내지 못했어요: '+err:'알림을 보냈어요. 안 오면 휴대폰 방해금지 모드와 앱 알림 설정을 확인해 주세요',!!err)}
 async function alarmNotify(title,body,tag){
   const t=$('toast');if(t){t.textContent=title+' · '+body;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,8000)}
   alarmBeep();
-  try{if('Notification' in window&&Notification.permission==='granted'){const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
-    const o={body,tag,icon:'icons/icon-192.png',badge:'icons/icon-192.png',renotify:true};if(reg)await reg.showNotification(title,o);else new Notification(title,o)}}catch(e){}}
+  try{if('Notification' in window&&Notification.permission==='granted'){const reg=navigator.serviceWorker&&(await navigator.serviceWorker.getRegistration()||await Promise.race([navigator.serviceWorker.ready,new Promise(z=>setTimeout(z,3000))]));
+    const o={body,tag,icon:'icons/icon-192.png',badge:'icons/icon-192.png',renotify:true};if(reg)await reg.showNotification(title,o);else new Notification(title,o)}}catch(e){return (e&&e.message)||String(e)}}
 function alarmDraw(){const ul=$('alarmLog'),inf=$('alarmInfo');if(!ul)return;
   if(inf)inf.textContent=alarmOn?`켜짐 · ${dayOn?'단타 15분봉':'스윙 4시간봉'} · ${alarmCfg.syms.length}종목 감시${alarmLast?' · 마지막 검사 '+fmtT(alarmLast+KST):''}`:'꺼짐 (차트 아래 알람 버튼)';
   ul.replaceChildren();if(!alarmLog.length){const li=document.createElement('li');li.innerHTML='<span></span><span style="color:var(--mute)">아직 없음</span><span></span>';ul.append(li);return}
@@ -476,7 +490,7 @@ function alarmTick(){if(!alarmOn)return;const P=dayOn?900:14400,now=Date.now()/1
 function alarmSet(on){alarmOn=on;$('alarmBtn').setAttribute('aria-pressed',on);try{localStorage.setItem('btcAlarm',on?'1':'0')}catch(e){}
   clearInterval(alarmTimer);if(on){
     try{alarmCtx=alarmCtx||new (window.AudioContext||window.webkitAudioContext)();alarmCtx.resume&&alarmCtx.resume()}catch(e){}
-    if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});
+    if('Notification' in window&&Notification.permission==='default')alarmPerm();
     alarmLast=null;alarmTick();alarmTimer=setInterval(alarmTick,20e3)}
   alarmDraw()}
 function alarmPanel(){const box=$('alarmSyms');if(!box)return;box.replaceChildren();
@@ -1071,7 +1085,7 @@ function init(){
   tick();setInterval(tick,1000);
   try{maOn=localStorage.getItem('btcMa30')!=='0'}catch(e){}$('ma30Btn').setAttribute('aria-pressed',maOn);
   try{dayOn=localStorage.getItem('btcDay')==='1'}catch(e){}dayUi();
-  try{adxOn=localStorage.getItem('btcAdx')!=='0'}catch(e){}$('adxBtn').setAttribute('aria-pressed',adxOn);adxLayout();try{if(localStorage.getItem('btcSplit')==='1')sideSet(true)}catch(e){}alarmPanel();$('alarmCfg').addEventListener('change',alarmCfgRead);$('alarmAdd').addEventListener('click',()=>{const v=String($('alarmIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;const sym=/USDT$/.test(v)?v:v+'USDT';if(!alarmCfg.syms.includes(sym))alarmCfg.syms.push(sym);$('alarmIn').value='';alarmSave();alarmPanel();alarmDraw()});$('alarmTest').addEventListener('click',()=>{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().then(()=>alarmNotify('알람 시험','이렇게 알려 드려요','test')).catch(()=>{});else alarmNotify('알람 시험','이렇게 알려 드려요','test')});try{if(localStorage.getItem('btcAlarm')==='1')alarmSet(true);else alarmDraw()}catch(e){}
+  try{adxOn=localStorage.getItem('btcAdx')!=='0'}catch(e){}$('adxBtn').setAttribute('aria-pressed',adxOn);adxLayout();try{if(localStorage.getItem('btcSplit')==='1')sideSet(true)}catch(e){}alarmPanel();$('alarmCfg').addEventListener('change',alarmCfgRead);$('alarmAdd').addEventListener('click',()=>{const v=String($('alarmIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;const sym=/USDT$/.test(v)?v:v+'USDT';if(!alarmCfg.syms.includes(sym))alarmCfg.syms.push(sym);$('alarmIn').value='';alarmSave();alarmPanel();alarmDraw()});$('alarmTest').addEventListener('click',alarmTestRun);try{if(localStorage.getItem('btcAlarm')==='1')alarmSet(true);else alarmDraw()}catch(e){}
   cfgBuild();{let c=null;try{c=JSON.parse(localStorage.getItem('btcCfg')||'null');const a=JSON.parse(localStorage.getItem('btcAdxCfg')||'null');if(a&&!c)c={adxN:a.n,adxMin:a.min}}catch(e){}cfgApply(c||{},false)}
   $('setBtn').addEventListener('click',()=>cfgOpen(true));$('setClose').addEventListener('click',()=>cfgOpen(false));
   $('cfgReset').addEventListener('click',()=>cfgApply({},true));
