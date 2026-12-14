@@ -109,7 +109,7 @@ function adxDi(B,n=14,sm=n){
 let adxOn=true,adxS=null,pdiS=null,mdiS=null,adxLine=null;
 // ── 설정 화면: 보조지표·필터 속성값 (기본값 = 백테스트로 검증한 값). 기기에 저장 ──
 // k: 저장 이름, g: 묶음, l: 이름, d: 기본값, lo/hi/st: 입력 범위, u: 단위, set: 값 적용
-let DI_SM=1,ADX_N=14,ADX_S=14,ADX_MIN=20,MA30_N=180,MA_D=30,MA_DEV=0.05,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5,FR_LONG=0.0003,FR_SHORT=0,GOLD_N=20,DAY_N=180,DAY_BUF=0.003;
+let DI_SM=1,ADX_N=14,ADX_S=14,ADX_MIN=20,MA30_N=180,MA_D=30,MA_DEV=0.05,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5,FR_LONG=0.0003,FR_SHORT=0,GOLD_N=20,DAY_N=180,DAY_BUF=0.003,DAY_DEV=0.05;
 const CFG=[
   {k:'adxN',g:'ADX (스윙·단타 공통)',l:'+DI·−DI 기간',d:14,lo:2,hi:100,st:1,u:'봉',set:v=>ADX_N=v},
   {k:'diSm',g:'ADX (스윙·단타 공통)',l:'+DI·−DI 선 부드럽게 (화면 표시만, 1 = 안 함)',d:1,lo:1,hi:50,st:1,u:'봉',disp:1,set:v=>DI_SM=v},
@@ -126,7 +126,8 @@ const CFG=[
   {k:'frS',g:'펀딩·금 필터 (스윙)',l:'숏 건너뜀: 펀딩이 이보다 낮고',d:0,lo:-1,hi:1,st:0.005,u:'%',set:v=>FR_SHORT=v/100},
   {k:'goldN',g:'펀딩·금 필터 (스윙)',l:'금(PAXG) 흐름 판단 기간',d:20,lo:2,hi:200,st:1,u:'일',set:v=>GOLD_N=v},
   {k:'dayN',g:'단타 (15분봉)',l:'기준 이평 기간',d:180,lo:10,hi:2000,st:10,u:'봉',set:v=>DAY_N=v},
-  {k:'dayBuf',g:'단타 (15분봉)',l:'돌파·이탈 여유',d:0.3,lo:0,hi:5,st:0.05,u:'%',set:v=>DAY_BUF=v/100}];
+  {k:'dayBuf',g:'단타 (15분봉)',l:'돌파·이탈 여유',d:0.3,lo:0,hi:5,st:0.05,u:'%',set:v=>DAY_BUF=v/100},
+  {k:'dayDev',g:'단타 (15분봉)',l:'일봉 30일선에서 이만큼 넘게 멀면 건너뜀 (0 = 안 씀)',d:5,lo:0,hi:50,st:0.5,u:'%',set:v=>DAY_DEV=v/100}];
 let cfgV={};
 function cfgFix(c,v){v=+v;if(!isFinite(v))return c.d;v=Math.min(c.hi,Math.max(c.lo,v));if(c.st>=1)v=Math.round(v);return +v.toFixed(4)}
 function cfgApply(vals,save){
@@ -273,7 +274,7 @@ function dayAnalyse(B){
     if(cur&&!cur.res){const ex=cur.d==='up'?m*L:m*U;cur.st=ex;cur.stl[t]=ex;
       if(cur.d==='up'?c[i]<ex:c[i]>ex){cur.res='180선 이탈';cur.exit=c[i];cur.xt=t;cur.xi=i}else continue}
     const sig=c[i]>m*U&&c[i-1]<=ma[i-1]*U?'up':c[i]<m*L&&c[i-1]>=ma[i-1]*L?'down':null;if(!sig)continue;
-    const up=sig==='up',blk=!(ad[i]>=ADX_MIN)?'추세 약함':useMa&&m30[i]==null?`${MA_D}일선 데이터 부족`:useMa&&(up?c[i]<=m30[i]:c[i]>=m30[i])?`${MA_D}일선 반대쪽`:'',ok=!blk;
+    const up=sig==='up',blk=!(ad[i]>=ADX_MIN)?'추세 약함':useMa&&m30[i]==null?`${MA_D}일선 데이터 부족`:useMa&&(up?c[i]<=m30[i]:c[i]>=m30[i])?`${MA_D}일선 반대쪽`:useMa&&DAY_DEV>0&&Math.abs(c[i]-m30[i])/m30[i]>DAY_DEV?`${MA_D}일선에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멂`:'',ok=!blk;
     if(ok){const en=c[i],st=up?m*L:m*U,side=sideOf(sig,en,m200[i],vw[i]);
       cur={t,i,d:sig,en,st,r0:1.5*atr[i],ma:false,stl:{[t]:st},side,al:side==='순방향',res:null,adds:[],used:new Set()};trades.push(cur)}
     marks.push(ok?{time:t,position:up?'belowBar':'aboveBar',color:up?'#00e5ff':'#c13cff',shape:up?'arrowUp':'arrowDown',size:2,text:(up?'롱':'숏')+' 단타'}:{time:t,position:up?'belowBar':'aboveBar',color:'#6b7480',shape:up?'arrowUp':'arrowDown',size:1,text:blk});
@@ -282,7 +283,7 @@ function dayAnalyse(B){
   trades.forEach(x=>{if(x.res)marks.push({time:x.xt,position:x.d==='up'?'aboveBar':'belowBar',color:'#ffd166',shape:'square',size:0.6,text:'청산'})});
   marks.sort((a,b)=>a.time-b.time);
   const n=B.length-1,mn=ma[n],nx=[];
-  if(mn!=null&&!(cur&&!cur.res)){const ok=d=>!useMa||m30[n]==null||(d==='up'?c[n]>m30[n]:c[n]<m30[n]);if(ok('up'))nx.push({d:'up',p:mn*U});if(ok('down'))nx.push({d:'down',p:mn*L})}
+  if(mn!=null&&!(cur&&!cur.res)){const ok=d=>{if(!useMa||m30[n]==null)return true;const p=d==='up'?mn*U:mn*L;return (d==='up'?p>m30[n]:p<m30[n])&&!(DAY_DEV>0&&Math.abs(p-m30[n])/m30[n]>DAY_DEV)};if(ok('up'))nx.push({d:'up',p:mn*U});if(ok('down'))nx.push({d:'down',p:mn*L})}
   return{marks,log,trades,cur,state:mn!=null&&c[n]>mn?'up':'down',adx:ad[n],next:nx,m200,vw,mac:{fr:null,g:null},addNext:null,ma180:ma,m30:m30[n],ex:null};
 }
 
@@ -677,7 +678,7 @@ function sigCard(){const el=$('ppoc');if(!el)return;const T=plan;const p=T&&pocO
   if(!T){el.textContent='—';return}if(p==null){el.textContent='계산 중…';return}
   const d=(p-T.en)/T.en*100;el.textContent=`${fmt(p)} (진입가 대비 ${d>=0?'+':''}${d.toFixed(2)}%)`}
 const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
-const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+')'} ${ADX_MIN} 이상`,ML=`${MA_D}일선`,B=+(DAY_BUF*100).toFixed(2),cs=CFG.some(c=>!c.disp&&cfgV[c.k]!==c.d)?' · 설정 바꿈':'';if(dayOn)return `단타 15분봉 · 종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입 · ${AX}${maOn?` · 일봉 ${ML} 위 롱만·아래 숏만`:''} · 종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산 (고정 손절 없음) · 1R = 15분봉 ATR×1.5${cs}`;const p=symP();return `스윙 돌파(앞뒤 ${PIV}봉) · ${AX}${p.noVol?' · 거래량 조건 없음':''}${p.noMa?' · 손절 ATR×'+p.atr:` · ${ML} 위 롱만·아래 숏만 · ${ML}에서 ${+(MA_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀 · 손절은 종가 ${ML} 이탈`} · 재진입은 ${+(RE_MIN*100).toFixed(1)}% 앞에서 · 추가 진입 최대 ${ADD_MAX}번${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}${cs}`};
+const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+')'} ${ADX_MIN} 이상`,ML=`${MA_D}일선`,B=+(DAY_BUF*100).toFixed(2),cs=CFG.some(c=>!c.disp&&cfgV[c.k]!==c.d)?' · 설정 바꿈':'';if(dayOn)return `단타 15분봉 · 종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입 · ${AX}${maOn?` · 일봉 ${ML} 위 롱만·아래 숏만${DAY_DEV>0?` · ${ML}에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`:''}`:''} · 종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산 (고정 손절 없음) · 1R = 15분봉 ATR×1.5${cs}`;const p=symP();return `스윙 돌파(앞뒤 ${PIV}봉) · ${AX}${p.noVol?' · 거래량 조건 없음':''}${p.noMa?' · 손절 ATR×'+p.atr:` · ${ML} 위 롱만·아래 숏만 · ${ML}에서 ${+(MA_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀 · 손절은 종가 ${ML} 이탈`} · 재진입은 ${+(RE_MIN*100).toFixed(1)}% 앞에서 · 추가 진입 최대 ${ADD_MAX}번${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}${cs}`};
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st);return (x.d==='up'?1:-1)*(x.exit-x.en)/risk-x.en*FEE/risk}
 let lastData=null;
 function riskStats(a){
