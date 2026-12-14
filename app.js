@@ -109,9 +109,10 @@ function adxDi(B,n=14,sm=n){
 let adxOn=true,adxS=null,pdiS=null,mdiS=null,adxLine=null;
 // ── 설정 화면: 보조지표·필터 속성값 (기본값 = 백테스트로 검증한 값). 기기에 저장 ──
 // k: 저장 이름, g: 묶음, l: 이름, d: 기본값, lo/hi/st: 입력 범위, u: 단위, set: 값 적용
-let ADX_N=14,ADX_S=14,ADX_MIN=20,MA30_N=180,MA_D=30,MA_DEV=0.05,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5,FR_LONG=0.0003,FR_SHORT=0,GOLD_N=20,DAY_N=180,DAY_BUF=0.003;
+let DI_SM=1,ADX_N=14,ADX_S=14,ADX_MIN=20,MA30_N=180,MA_D=30,MA_DEV=0.05,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5,FR_LONG=0.0003,FR_SHORT=0,GOLD_N=20,DAY_N=180,DAY_BUF=0.003;
 const CFG=[
   {k:'adxN',g:'ADX (스윙·단타 공통)',l:'+DI·−DI 기간',d:14,lo:2,hi:100,st:1,u:'봉',set:v=>ADX_N=v},
+  {k:'diSm',g:'ADX (스윙·단타 공통)',l:'+DI·−DI 선 부드럽게 (화면 표시만, 1 = 안 함)',d:1,lo:1,hi:50,st:1,u:'봉',disp:1,set:v=>DI_SM=v},
   {k:'adxS',g:'ADX (스윙·단타 공통)',l:'ADX 평활 기간',d:14,lo:1,hi:100,st:1,u:'봉',set:v=>ADX_S=v},
   {k:'adxMin',g:'ADX (스윙·단타 공통)',l:'진입 허용 기준선',d:20,lo:1,hi:80,st:1,u:'이상',set:v=>ADX_MIN=v},
   {k:'maD',g:'30일선 필터 (스윙·단타 공통)',l:'이평 기간',d:30,lo:2,hi:400,st:1,u:'일',set:v=>{MA_D=v;MA30_N=v*6}},
@@ -131,9 +132,9 @@ function cfgFix(c,v){v=+v;if(!isFinite(v))return c.d;v=Math.min(c.hi,Math.max(c.
 function cfgApply(vals,save){
   CFG.forEach(c=>{const v=cfgFix(c,vals&&vals[c.k]!=null?vals[c.k]:c.d);cfgV[c.k]=v;c.set(v)});
   if(save)try{localStorage.setItem('btcCfg',JSON.stringify(cfgV))}catch(e){}
-  if(adxS){if(adxLine)adxS.removePriceLine(adxLine);adxLine=adxS.createPriceLine({price:ADX_MIN,color:'rgba(240,185,11,.7)',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:String(ADX_MIN)});adxS.applyOptions({title:`ADX(${ADX_N},${ADX_S})`});pdiS&&pdiS.applyOptions({title:`+DI(${ADX_N})`});mdiS&&mdiS.applyOptions({title:`−DI(${ADX_N})`})}
+  if(adxS){if(adxLine)adxS.removePriceLine(adxLine);adxLine=adxS.createPriceLine({price:ADX_MIN,color:'rgba(240,185,11,.7)',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:String(ADX_MIN)});adxS.applyOptions({title:`ADX(${ADX_N},${ADX_S})`});pdiS&&pdiS.applyOptions({title:`+DI(${ADX_N}${DI_SM>1?'·'+DI_SM:''})`});mdiS&&mdiS.applyOptions({title:`−DI(${ADX_N}${DI_SM>1?'·'+DI_SM:''})`})}
   if(d180S)d180S.applyOptions({title:`${DAY_N}선`});
-  const diff=CFG.filter(c=>cfgV[c.k]!==c.d);
+  const diff=CFG.filter(c=>!c.disp&&cfgV[c.k]!==c.d);
   $('cfgInfo').textContent=diff.length?`기본값과 다른 항목 ${diff.length}개 · 백테스트 성적은 기본값 기준으로 검증했어요`:'모두 기본값이에요';$('cfgInfo').style.color=diff.length?'var(--warn)':'';
   $('setBtn').textContent=diff.length?'⚙ 설정 •':'⚙ 설정';
   CFG.forEach(c=>{const e=$('cfg_'+c.k);if(e&&document.activeElement!==e)e.value=cfgV[c.k];const r=e&&e.closest('.cfgrow');if(r)r.classList.toggle('chg',cfgV[c.k]!==c.d)});
@@ -151,7 +152,8 @@ function adxLayout(){if(!chart)return;
   [adxS,pdiS,mdiS].forEach(x=>x&&x.applyOptions({visible:adxOn}))}
 function adxDraw(){if(!adxS)return;if(!adxOn||bars.length<30){[adxS,pdiS,mdiS].forEach(x=>x.setData([]));return}
   const D=adxDi(bars,ADX_N,ADX_S),f=a=>bars.map((b,i)=>a[i]==null?{time:b.t}:{time:b.t,value:+a[i].toFixed(1)});
-  adxS.setData(f(D.ad));pdiS.setData(f(D.p));mdiS.setData(f(D.q))}
+  const sm=a=>{if(DI_SM<=1)return a;const k=2/(DI_SM+1),o=a.slice();let pv=null;for(let i=0;i<a.length;i++){if(a[i]==null)continue;pv=pv==null?a[i]:a[i]*k+pv*(1-k);o[i]=pv}return o};
+  adxS.setData(f(D.ad));pdiS.setData(f(sm(D.p)));mdiS.setData(f(sm(D.q)))}
 // 진입 규칙 (4시간봉)
 // 롱: 하락 추세 중 종가가 직전 스윙 고점 돌파 + 20EMA 위 + MACD가 시그널 위 + 거래량이 20봉 평균 이상 (숏은 반대)
 // 진입은 추세가 강할 때만 (ADX 20 이상). 손절은 진입가에서 ATR×1.5, 목표 없이 반대 신호가 날 때까지 보유.
@@ -664,7 +666,7 @@ function sigCard(){const el=$('ppoc');if(!el)return;const T=plan;const p=T&&pocO
   if(!T){el.textContent='—';return}if(p==null){el.textContent='계산 중…';return}
   const d=(p-T.en)/T.en*100;el.textContent=`${fmt(p)} (진입가 대비 ${d>=0?'+':''}${d.toFixed(2)}%)`}
 const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
-const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+')'} ${ADX_MIN} 이상`,ML=`${MA_D}일선`,B=+(DAY_BUF*100).toFixed(2),cs=CFG.some(c=>cfgV[c.k]!==c.d)?' · 설정 바꿈':'';if(dayOn)return `단타 15분봉 · 종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입 · ${AX}${maOn?` · 일봉 ${ML} 위 롱만·아래 숏만`:''} · 종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산 (고정 손절 없음) · 1R = 15분봉 ATR×1.5${cs}`;const p=symP();return `스윙 돌파(앞뒤 ${PIV}봉) · ${AX}${p.noVol?' · 거래량 조건 없음':''}${p.noMa?' · 손절 ATR×'+p.atr:` · ${ML} 위 롱만·아래 숏만 · ${ML}에서 ${+(MA_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀 · 손절은 종가 ${ML} 이탈`} · 재진입은 ${+(RE_MIN*100).toFixed(1)}% 앞에서 · 추가 진입 최대 ${ADD_MAX}번${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}${cs}`};
+const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+')'} ${ADX_MIN} 이상`,ML=`${MA_D}일선`,B=+(DAY_BUF*100).toFixed(2),cs=CFG.some(c=>!c.disp&&cfgV[c.k]!==c.d)?' · 설정 바꿈':'';if(dayOn)return `단타 15분봉 · 종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입 · ${AX}${maOn?` · 일봉 ${ML} 위 롱만·아래 숏만`:''} · 종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산 (고정 손절 없음) · 1R = 15분봉 ATR×1.5${cs}`;const p=symP();return `스윙 돌파(앞뒤 ${PIV}봉) · ${AX}${p.noVol?' · 거래량 조건 없음':''}${p.noMa?' · 손절 ATR×'+p.atr:` · ${ML} 위 롱만·아래 숏만 · ${ML}에서 ${+(MA_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀 · 손절은 종가 ${ML} 이탈`} · 재진입은 ${+(RE_MIN*100).toFixed(1)}% 앞에서 · 추가 진입 최대 ${ADD_MAX}번${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}${cs}`};
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st);return (x.d==='up'?1:-1)*(x.exit-x.en)/risk-x.en*FEE/risk}
 let lastData=null;
 function riskStats(a){
@@ -893,7 +895,7 @@ function init(){
   entS=chart.addLineSeries({title:'진입',color:'rgba(234,236,239,.7)',lineWidth:1,lineStyle:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   maS=chart.addLineSeries({title:'200일',color:'rgba(79,140,255,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   d180S=chart.addLineSeries({title:'180선',color:'#ffd166',lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
-  {const o={priceScaleId:'adx',priceLineVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'price',precision:1,minMove:0.1}};
+  {const o={priceScaleId:'adx',lineType:2,priceLineVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'price',precision:1,minMove:0.1}};
    adxS=chart.addLineSeries({...o,title:'ADX',color:'#ffffff',lineWidth:2,lastValueVisible:true});
    pdiS=chart.addLineSeries({...o,title:'+DI',color:'rgba(22,199,132,.8)',lineWidth:1,lastValueVisible:false});
    mdiS=chart.addLineSeries({...o,title:'−DI',color:'rgba(234,57,67,.8)',lineWidth:1,lastValueVisible:false});
