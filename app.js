@@ -27,7 +27,7 @@ function ma200w(B){
 // 내 이평선: 사용자가 고른 이동평균(4시간/일/주 기준, 단순/지수, 기간, 색, 굵기). 표시용이라 신호와 무관
 // 일·주 기준은 4시간봉이 속한 날·주의 직전까지 마감된 봉으로만 계산 (다시 그려지지 않음)
 const MY_DEF=[{tf:'1d',kind:'S',n:20,color:'#ff6b9d',w:1,on:true},{tf:'1w',kind:'S',n:200,color:'#2ecc71',w:2,on:true}],MY_MAX=10,TF_NM={'4h':'4시간','1d':'일','1w':'주'};
-let myMA=[],myS=[],show200=true,showVw=true;
+let myMA=[],myS=[],show200=true,showVw=true,myOn=true;try{myOn=localStorage.getItem('btcMyOn')!=='0'}catch(e){}
 const maFn=(k,a,n)=>k==='E'?ema(a,n):smaFast(a,n);
 function myCalc(d,B){
   const out=Array(B.length).fill(null);
@@ -47,8 +47,8 @@ function mySave(){try{localStorage.setItem('btcMyMa',JSON.stringify(myMA));local
 function myFix(d){const n=Math.round(+d.n);return{tf:['4h','1d','1w'].includes(d.tf)?d.tf:'1d',kind:d.kind==='E'?'E':'S',n:isFinite(n)&&n>=2?Math.min(n,2000):20,color:/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#ffd166',w:[1,2,3].includes(+d.w)?+d.w:1,on:d.on!==false}}
 function myBuildSeries(){
   if(!chart)return;myS.forEach(x=>chart.removeSeries(x));
-  myS=myMA.map(d=>chart.addLineSeries({title:myName(d),color:d.color,lineWidth:d.w,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,visible:d.on,autoscaleInfoProvider:()=>null}));
-  maS&&maS.applyOptions({visible:show200});vwS&&vwS.applyOptions({visible:showVw});
+  myS=myMA.map(d=>chart.addLineSeries({title:myName(d),color:d.color,lineWidth:d.w,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,visible:d.on&&myOn,autoscaleInfoProvider:()=>null}));
+  maS&&maS.applyOptions({visible:show200&&myOn});vwS&&vwS.applyOptions({visible:showVw&&myOn});
 }
 function myDraw(){
   const rows=$('rMy');if(rows)rows.replaceChildren();if(!bars.length)return;
@@ -64,7 +64,7 @@ function myPanel(){
     const q=f=>r.querySelector(`[data-f="${f}"]`);q('on').checked=d.on;q('tf').value=d.tf;q('kind').value=d.kind;q('n').value=d.n;q('color').value=d.color;q('w').value=d.w;box.append(r)});
   $('myAdd').disabled=myMA.length>=MY_MAX;$('my200').checked=show200;$('myVw').checked=showVw;
 }
-function myApply(rebuild){myMA=myMA.map(myFix);mySave();if(rebuild)myBuildSeries();else{myMA.forEach((d,j)=>myS[j]&&myS[j].applyOptions({title:myName(d),color:d.color,lineWidth:d.w,visible:d.on}));maS.applyOptions({visible:show200});vwS.applyOptions({visible:showVw})}myDraw();myPanel()}
+function myApply(rebuild){myMA=myMA.map(myFix);mySave();if(rebuild)myBuildSeries();else{myMA.forEach((d,j)=>myS[j]&&myS[j].applyOptions({title:myName(d),color:d.color,lineWidth:d.w,visible:d.on&&myOn}));maS.applyOptions({visible:show200&&myOn});vwS.applyOptions({visible:showVw&&myOn})}myDraw();myPanel()}
 async function loadWeekly(){
   for(const mk of ['spot','futures']){const d=await klines('','1w',mk);if(d&&d.length)return d.filter(x=>x[6]<Date.now()).map(toBar)}
   return [];
@@ -543,7 +543,7 @@ function setFs(on){const w=$('chartWrap');if(!w)return;w.classList.toggle('fs',o
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('chartWrap').classList.contains('fs'))setFs(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('chartWrap').classList.contains('fs'))setFs(false)});
 function setMode(day){if(day===dayOn)return;dayOn=day;try{localStorage.setItem('btcDay',dayOn?'1':'0')}catch(e){}dayUi();setSymbol(symbol)}
-function nav(a){if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{localStorage.setItem('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='ma30'){maOn=!maOn;$('ma30Btn').setAttribute('aria-pressed',maOn);try{localStorage.setItem('btcMa30',maOn?'1':'0')}catch(e){}render();head();if(lastData&&!$('btRun').disabled)backtest();return}if(a==='top'){topOn=!topOn;$('topBtn').setAttribute('aria-pressed',topOn);$('topCfg').hidden=!topOn;if(topOn)topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{localStorage.setItem('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){cfgOpen(true);$('maCfg').scrollIntoView({block:'start'});return}if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+function nav(a){if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{localStorage.setItem('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='ma30'){maOn=!maOn;$('ma30Btn').setAttribute('aria-pressed',maOn);try{localStorage.setItem('btcMa30',maOn?'1':'0')}catch(e){}render();head();if(lastData&&!$('btRun').disabled)backtest();return}if(a==='top'){topOn=!topOn;$('topBtn').setAttribute('aria-pressed',topOn);$('topCfg').hidden=!topOn;if(topOn)topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{localStorage.setItem('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){myOn=!myOn;$('maBtn').setAttribute('aria-pressed',myOn);try{localStorage.setItem('btcMyOn',myOn?'1':'0')}catch(e){}myApply(false);return}if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
@@ -983,7 +983,7 @@ function init(){
 }
   vwS=chart.addLineSeries({title:'VWAP',color:'rgba(255,159,67,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   {let a=null,sh=null;try{a=JSON.parse(localStorage.getItem('btcMyMa')||'null');sh=JSON.parse(localStorage.getItem('btcShow')||'null')}catch(e){}
-   myMA=(Array.isArray(a)?a:MY_DEF).slice(0,MY_MAX).map(myFix);if(sh){show200=sh.s200!==false;showVw=sh.vw!==false}myBuildSeries();myPanel()}
+   myMA=(Array.isArray(a)?a:MY_DEF).slice(0,MY_MAX).map(myFix);if(sh){show200=sh.s200!==false;showVw=sh.vw!==false}myBuildSeries();myPanel();$('maBtn').setAttribute('aria-pressed',myOn)}
   $('myList').addEventListener('change',e=>{const r=e.target.closest('.myrow'),f=e.target.dataset.f;if(!r||!f)return;const d=myMA[+r.dataset.j];d[f]=f==='on'?e.target.checked:e.target.value;myApply(false)});
   $('myList').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;myMA.splice(+b.dataset.del,1);myApply(true)});
   $('myAdd').addEventListener('click',()=>{if(myMA.length>=MY_MAX)return;const cs=['#ffd166','#06d6a0','#ef476f','#a78bfa','#f4a261','#4cc9f0'];myMA.push({tf:'1d',kind:'S',n:50,color:cs[myMA.length%cs.length],w:1,on:true});myApply(true)});
