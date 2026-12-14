@@ -175,23 +175,6 @@ aside{display:flex;flex-direction:column;gap:12px}
 .note{font-size:13px;color:var(--mute);margin-top:12px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}#chart{height:58vh;min-height:300px}aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
 /* 실시간 뉴스 띠: 차트 아래 한 줄, 누르면 목록 */
-.news{margin-top:6px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:13px}
-.news .nbar{display:flex;align-items:center;gap:8px;padding:4px 6px;min-height:34px}
-.news .ntag,.news .nmore{flex:none;font:inherit;font-size:12px;color:var(--warn);background:none;border:1px solid var(--line);border-radius:6px;padding:4px 8px;cursor:pointer;white-space:nowrap}
-.news .nmore{color:var(--mute)}
-.news .nline{flex:1 1 auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--mute)}
-.news .nline .nw{display:inline}
-.news .nline .nm{margin-right:6px}
-.news .nlist{max-height:260px;overflow-y:auto;border-top:1px solid var(--line);padding:2px 8px 6px}
-.news .nlist .nw{display:block;padding:6px 0;border-bottom:1px solid var(--line)}
-.news .nlist .nw:last-child{border-bottom:0}
-.news .nlist .nm{display:block;font-size:11px;color:var(--mute)}
-.news .nx{padding:6px 0 2px}
-.news .nw{color:var(--ink);text-decoration:none}
-.news .nw.new .nt::before{content:'● ';color:var(--warn)}
-#chartWrap.fs .news{flex:none;margin-top:3px}
-#chartWrap.fs .news .nlist{max-height:35dvh}
-@media (orientation:landscape) and (max-height:520px){#chartWrap.fs .news{position:absolute;left:8px;right:112px;bottom:34px;z-index:2;background:rgba(21,26,33,.92)}#chartWrap.fs .news .nlist{max-height:55dvh}}
 </style>
 
 <div id="setPage" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
@@ -272,7 +255,6 @@ aside{display:flex;flex-direction:column;gap:12px}
         <button data-a="ma" id="maBtn" aria-pressed="false" title="이평선 보이기·숨기기 (설정은 ⚙ 설정)">이평선</button>
         <button data-a="net" id="netBtn" aria-pressed="false" title="고른 이동평균들을 겹쳐 그린 그물망">그물망</button>
         <button data-a="hm" id="hmBtn" aria-pressed="false" title="캔들 안에서 가격대별 거래량을 색으로">거래량 히트맵</button>
-        <button data-a="news" id="newsBtn" aria-pressed="true" title="차트 아래에 실시간 코인 뉴스 띠 보이기">뉴스</button>
         <span id="vpInfo" class="live"></span>
         <span id="hist" class="live"></span>
       </div>
@@ -281,10 +263,6 @@ aside{display:flex;flex-direction:column;gap:12px}
         <div id="topList"></div>
       </div>
       <div id="vpWhy" class="vpwhy" hidden></div>
-      <div id="news" class="news">
-        <div class="nbar"><button id="newsTag" class="ntag" title="뉴스 목록 펼치기">코인 뉴스</button><div id="newsLine" class="nline">뉴스 불러오는 중…</div><button id="newsMore" class="nmore">더보기</button></div>
-        <div id="newsList" class="nlist" hidden></div>
-      </div>
     </div>
     <aside>
       <div class="card" id="alarmCard">
@@ -355,7 +333,6 @@ aside{display:flex;flex-direction:column;gap:12px}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=79"></script>
-<script src="news.js?v=1"></script>
+<script src="app.js?v=80"></script>
 
 </html>
