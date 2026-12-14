@@ -1,0 +1,48 @@
+name: 자동매매 봇
+# 기본은 꺼져 있어요. 저장소 Settings > Secrets and variables > Actions > Variables에서
+# BOT_ENABLED=1 을 만들면 15분마다 돌아요. 미국 깃허브 서버는 바이낸스 선물이 막혀 있으니
+# 한국·일본 서버를 self-hosted runner로 붙이고 BOT_RUNNER=self-hosted 를 함께 만드세요 (server/BOT.md)
+on:
+  schedule:
+    - cron: '1,16,31,46 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: '주문 없이 할 일만 보기 (DRY)'
+        type: boolean
+        default: true
+concurrency: { group: bot, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  trade:
+    if: github.event_name == 'workflow_dispatch' || vars.BOT_ENABLED == '1'
+    runs-on: ${{ vars.BOT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i --no-save --no-package-lock playwright@1
+        working-directory: server
+      - if: vars.BOT_RUNNER != ''
+        run: npx playwright install chromium
+        working-directory: server
+      - uses: actions/cache/restore@v4
+        with:
+          path: .bot-state.json
+          key: bot-state-${{ github.run_id }}
+          restore-keys: bot-state-
+      - name: 점검·주문
+        env:
+          BINANCE_API_KEY: ${{ secrets.BINANCE_API_KEY }}
+          BINANCE_API_SECRET: ${{ secrets.BINANCE_API_SECRET }}
+          BOT_LIVE: ${{ vars.BOT_LIVE }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          DRY: ${{ inputs.dry && '1' || '0' }}
+          CHROME_CHANNEL: ${{ !vars.BOT_RUNNER && 'chrome' || '' }}
+        run: node server/bot.mjs
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .bot-state.json
+          key: bot-state-${{ github.run_id }}

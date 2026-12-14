@@ -1,0 +1,13 @@
+{
+  "network": "testnet",
+  "mode": "day",
+  "ma30": true,
+  "syms": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+  "riskUsdt": 10,
+  "leverage": 3,
+  "maxPositions": 3,
+  "maxEntryAgeMin": 30,
+  "maxSlipR": 0.5,
+  "emergencyStopR": 1,
+  "cfg": {}
+}
