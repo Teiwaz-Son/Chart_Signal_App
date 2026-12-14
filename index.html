@@ -82,6 +82,16 @@ body.fsOn{overflow:hidden}
 .btn:disabled{opacity:.5}
 .saverow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .saverow p{flex-basis:100%;margin:0}
+#setPage{position:fixed;inset:0;z-index:50;background:rgba(5,7,9,.72);overflow-y:auto;padding:16px}
+.setbox{max-width:560px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px 18px}
+.sethead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:17px}
+#cfgList h3{font-size:14px;color:var(--mute);font-weight:600;margin:16px 0 4px;border-top:1px solid var(--line);padding-top:10px}
+.cfgrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;font-size:14px}
+.cfgrow.chg>span:first-child{color:var(--warn)}
+.cfgin{display:flex;align-items:center;gap:6px;flex:none}
+.cfgin input{width:5.2em;font:inherit;font-size:15px;padding:6px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+.cfgin small{color:var(--mute);font-size:12px;min-width:6.5em}
+body.setOn{overflow:hidden}
 .netcfg{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:6px;font-size:14px}
 .netcfg .np{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:3px 0}
 .netcfg .myrow{gap:4px;flex-wrap:nowrap}
@@ -167,6 +177,15 @@ aside{display:flex;flex-direction:column;gap:12px}
 @media (orientation:landscape) and (max-height:520px){#chartWrap.fs .news{position:absolute;left:8px;right:112px;bottom:34px;z-index:2;background:rgba(21,26,33,.92)}#chartWrap.fs .news .nlist{max-height:55dvh}}
 </style>
 
+<div id="setPage" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <div class="setbox">
+    <div class="sethead"><b id="setTitle">설정 · 보조지표와 필터</b><button class="btn2" id="setClose">닫기</button></div>
+    <p class="live" id="cfgInfo">모두 기본값이에요</p>
+    <p class="live">바꾸면 차트 신호·카드·과거 데이터 분석에 바로 같이 적용되고 이 기기에 저장돼요. 지금까지의 백테스트 성적은 기본값 기준이라, 값을 바꿨다면 '과거 데이터 분석'으로 다시 확인하세요. 켜고 끄기(30일선 필터·ADX 선 등)는 차트 아래 버튼 그대로예요.</p>
+    <div id="cfgList"></div>
+    <div class="np" style="margin-top:12px"><button class="btn2" id="cfgReset">모두 기본값으로</button></div>
+  </div>
+</div>
 <div class="wrap">
   <header>
     <div>
@@ -178,6 +197,7 @@ aside{display:flex;flex-direction:column;gap:12px}
           <option value="custom">직접 입력…</option>
         </select>
         <div class="tabs" id="modeTabs" role="group" aria-label="매매 방식"><button data-m="swing" aria-pressed="true" title="4시간봉 추세 반전 신호, 며칠~몇 주 보유">스윙 (4시간)</button><button data-m="day" aria-pressed="false" title="15분봉 180선 돌파 신호, 보통 반나절 안팎 보유">단타 (15분)</button></div>
+        <button class="btn2" id="setBtn" title="보조지표·필터 속성값 바꾸기">⚙ 설정</button>
         <span id="symCustom" hidden><input id="symIn" placeholder="예: SUI" autocapitalize="characters"><button id="symGo" class="btn2">적용</button></span>
       </div>
       <h1><span id="symName">비트코인</span> <span id="tfName">4시간봉 반전 신호</span></h1>
@@ -199,7 +219,6 @@ aside{display:flex;flex-direction:column;gap:12px}
         <button data-a="early" id="earlyBtn" aria-pressed="true" title="4시간봉 마감 전에 1시간봉으로 돌파를 먼저 잡는 조기 진입 표시">조기 진입</button>
         <button data-a="vp" id="vpBtn" aria-pressed="true" title="캔들마다 거래가 가장 많았던 가격에 흰 선">최대 거래 가격</button>
         <button data-a="adx" id="adxBtn" aria-pressed="true" title="차트 아래에 추세 힘(ADX)과 +DI·−DI 선. 노란 점선 20 이상이면 진입 허용">ADX</button>
-        <button data-a="adxCfg" id="adxCfgBtn" aria-pressed="false" title="ADX 기간과 기준선 바꾸기">ADX 설정</button>
         <button data-a="ma" id="maBtn" aria-pressed="false" title="차트에 띄울 이동평균선 고르기">이평선</button>
         <button data-a="net" id="netBtn" aria-pressed="false" title="고른 이동평균들을 겹쳐 그린 그물망">그물망</button>
         <button data-a="hm" id="hmBtn" aria-pressed="false" title="캔들 안에서 가격대별 거래량을 색으로">거래량 히트맵</button>
@@ -214,11 +233,6 @@ aside{display:flex;flex-direction:column;gap:12px}
         <div class="np"><button class="btn2" id="myAdd">+ 이평선 추가</button><button class="btn2" id="myReset">처음대로</button></div>
         <div class="np live" style="border-top:1px solid var(--line);padding-top:6px;margin-top:4px">신호 기준선 (기간 고정, 숨겨도 신호는 그대로)</div>
         <div class="np"><label><input type="checkbox" id="my200"> 200일선</label><label><input type="checkbox" id="myVw"> VWAP</label></div>
-      </div>
-      <div id="adxCfg" class="netcfg" hidden>
-        <div class="np"><b>ADX 설정</b> <span class="live" id="adxInfo">기본값</span></div>
-        <div class="np"><label>기간 <input id="adxN" type="number" inputmode="numeric" min="2" max="100" step="1" style="width:4em"></label><label>기준선 <input id="adxMin" type="number" inputmode="decimal" min="1" max="80" step="1" style="width:4em"></label><button class="btn2" id="adxReset">기본값 (14 · 20)</button></div>
-        <div class="np live">차트 아래 ADX 선과 신호(기준선 이상일 때만 진입), 과거 데이터 분석에 모두 같이 적용돼요. 기기에 저장돼요.</div>
       </div>
       <div id="topCfg" class="netcfg" hidden>
         <div class="np"><b>추세 강한 종목 TOP 10</b> <span id="topInfo" class="live"></span> <button class="btn2" id="topRe">새로고침</button></div>
@@ -311,7 +325,7 @@ aside{display:flex;flex-direction:column;gap:12px}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=64"></script>
+<script src="app.js?v=65"></script>
 <script src="news.js?v=1"></script>
 
 </html>
