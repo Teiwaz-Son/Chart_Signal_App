@@ -536,14 +536,14 @@ function earlyInfo(S){if(S)earlyS=S;S=earlyS;const el=$('rEarly');if(!el)return;
   else line(earlyBusy?'1시간봉 확인 중…':earlyErr?'1시간봉을 못 불러왔어요':'이번 봉은 아직 조건 안 맞음');
   if(S&&(S.nr||S.nf))line(`불러온 구간: 진짜 ${S.nr}번 (평균 ${(S.lead/Math.max(1,S.nr)).toFixed(1)}시간 빨리, 진입가 ${(S.gain/Math.max(1,S.nr)).toFixed(2)}% 유리) · 가짜 ${S.nf}번 (${S.fr>=0?'+':''}${S.fr.toFixed(1)}R)`,'var(--mute)');
 }
-function dayUi(){interval=dayOn?'15m':'4h';document.querySelectorAll('#modeTabs button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='day')===dayOn));$('tfName').textContent=dayOn?'15분봉 단타 신호':'4시간봉 반전 신호';$('earlyBtn').disabled=dayOn;$('dayNote').hidden=!dayOn}
+function dayUi(){interval=dayOn?'15m':'4h';document.querySelectorAll('#modeTabs button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='day')===dayOn));$('tfName').textContent=dayOn?'15분봉 단타 신호':'4시간봉 반전 신호';$('earlyBtn').disabled=dayOn}
 function setFs(on){const w=$('chartWrap');if(!w)return;w.classList.toggle('fs',on);document.body.classList.toggle('fsOn',on);const b=$('fsBtn');b.setAttribute('aria-pressed',on);b.textContent=on?'전체 화면 끄기':'전체 화면';
   const de=document.documentElement;if(on&&de.requestFullscreen&&!document.fullscreenElement)de.requestFullscreen().catch(()=>{});if(!on&&document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
   if(on)window.scrollTo(0,0)}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('chartWrap').classList.contains('fs'))setFs(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('chartWrap').classList.contains('fs'))setFs(false)});
 function setMode(day){if(day===dayOn)return;dayOn=day;try{localStorage.setItem('btcDay',dayOn?'1':'0')}catch(e){}dayUi();setSymbol(symbol)}
-function nav(a){if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{localStorage.setItem('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='ma30'){maOn=!maOn;$('ma30Btn').setAttribute('aria-pressed',maOn);try{localStorage.setItem('btcMa30',maOn?'1':'0')}catch(e){}render();head();if(lastData&&!$('btRun').disabled)backtest();return}if(a==='top'){topOn=!topOn;$('topBtn').setAttribute('aria-pressed',topOn);$('topCfg').hidden=!topOn;if(topOn)topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{localStorage.setItem('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){const p=$('maCfg');p.hidden=!p.hidden;$('maBtn').setAttribute('aria-pressed',!p.hidden)}if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);$('netCfg').hidden=!netOn;try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+function nav(a){if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{localStorage.setItem('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='ma30'){maOn=!maOn;$('ma30Btn').setAttribute('aria-pressed',maOn);try{localStorage.setItem('btcMa30',maOn?'1':'0')}catch(e){}render();head();if(lastData&&!$('btRun').disabled)backtest();return}if(a==='top'){topOn=!topOn;$('topBtn').setAttribute('aria-pressed',topOn);$('topCfg').hidden=!topOn;if(topOn)topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{localStorage.setItem('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){cfgOpen(true);$('maCfg').scrollIntoView({block:'start'});return}if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
@@ -904,7 +904,7 @@ function setSymbol(v){
   v=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;if(!/USDT$/.test(v))v+='USDT';
   symbol=v;
   const opt=[...$('sym').options].some(o=>o.value===v);$('sym').value=opt?v:'custom';$('symCustom').hidden=opt;if(!opt)$('symIn').value=base();
-  $('symName').textContent=NAMES[base()]||base();$('symWarn').hidden=v==='BTCUSDT';
+  $('symName').textContent=NAMES[base()]||base();
   document.title=(NAMES[base()]||base())+' · Chart Signal';
   btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];daily=[];vpMap=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
@@ -1015,7 +1015,7 @@ function init(){
   $('modeTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m==='day')});
   candle=chart.addCandlestickSeries({upColor:'#9aa3ad',downColor:'#535b67',borderVisible:false,wickUpColor:'#9aa3ad',wickDownColor:'#535b67'});
   candle.attachPrimitive(netPrim);candle.attachPrimitive(hmPrim);candle.attachPrimitive(vpPrim);candle.attachPrimitive(sigPrim);
-  try{hmOn=localStorage.getItem('btcHm')==='1';netOn=localStorage.getItem('btcNet')==='1'}catch(e){}$('netBtn').setAttribute('aria-pressed',netOn);$('netCfg').hidden=!netOn;
+  try{hmOn=localStorage.getItem('btcHm')==='1';netOn=localStorage.getItem('btcNet')==='1'}catch(e){}$('netBtn').setAttribute('aria-pressed',netOn);
   {let c=null;try{c=JSON.parse(localStorage.getItem('btcNetCfg')||'null')}catch(e){}netApply(c||NET_DEF,false)}
   $('netCfg').addEventListener('change',()=>netApply({kind:$('netKind').value,start:$('netStart').value,step:$('netStep').value,count:$('netCount').value},true));
   $('netCfg').addEventListener('click',e=>{const b=e.target.closest('[data-np]');if(!b)return;const m=b.dataset.np.match(/^([ES])(\d+)\/(\d+)\/(\d+)$/);netApply({kind:m[1],start:m[2],step:m[3],count:m[4]},true)});
