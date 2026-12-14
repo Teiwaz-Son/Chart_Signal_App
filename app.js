@@ -982,4 +982,10 @@ init();
   // 데스크톱 Ctrl+휠 확대도 차트 밖에선 막음
   document.addEventListener('wheel',e=>{if(e.ctrlKey&&!inChart(e))e.preventDefault()},{passive:false});
 }
-if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+// 새 버전이 올라오면 자동으로 받아서 새로고침 (앱을 켜 둔 채로 다시 열 때도 확인). 과거 분석이 돌고 있으면 끝난 뒤에
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>{
+  const had=!!navigator.serviceWorker.controller;let want=false;
+  const go=()=>{const b=document.getElementById('btRun');if(b&&b.disabled){setTimeout(go,3000);return}location.reload()};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!want){want=true;go()}});
+  navigator.serviceWorker.register('sw.js').then(reg=>{const up=()=>reg.update().catch(()=>{});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')up()});setInterval(up,30*60e3)}).catch(()=>{})});
