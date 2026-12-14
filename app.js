@@ -432,6 +432,59 @@ function nowCard(a,B){
   note.textContent=tip;note.hidden=!tip;
 }
 
+// ── 신호 알람: 감시 종목을 지금 모드(스윙 4시간·단타 15분)의 같은 규칙으로 봉이 닫힐 때마다 계산해서
+// 마지막 마감 봉에서 새 진입(·청산) 신호가 나오면 알림 + 소리 + 알람 기록. 앱(탭)이 열려 있는 동안만 동작.
+// 다른 종목은 펀딩 필터 데이터가 없어 펀딩·금 필터 없이 계산(지금 보고 있는 종목은 그대로 적용)
+const ALARM_SYMS=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT'];
+let alarmOn=false,alarmCfg={syms:['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT'],exit:true,sound:true},alarmLast=null,alarmBusy=false,alarmSeen=new Set(),alarmLog=[],alarmCtx=null,alarmTimer=null;
+try{const c=JSON.parse(localStorage.getItem('btcAlarmCfg')||'null');if(c)alarmCfg={...alarmCfg,...c,syms:Array.isArray(c.syms)?c.syms.filter(x=>/^[A-Z0-9]+USDT$/.test(x)).slice(0,20):alarmCfg.syms};alarmLog=JSON.parse(localStorage.getItem('btcAlarmLog')||'[]').slice(0,30)}catch(e){}
+const alarmSave=()=>{try{localStorage.setItem('btcAlarmCfg',JSON.stringify(alarmCfg));localStorage.setItem('btcAlarmLog',JSON.stringify(alarmLog.slice(0,30)))}catch(e){}};
+const nm=s=>{const b=s.replace(/USDT$/,'');return (NAMES[b]||b)+' '+b};
+const pfmt=x=>x.toLocaleString('en-US',{maximumSignificantDigits:x>=1000?7:5});
+async function klinesOf(sym,iv,limit){for(let k=0;k<3;k++){try{const r=await fetch(`${KL.futures[0]}?symbol=${sym}&interval=${iv}&limit=${limit}`);if(r.ok)return await r.json()}catch(e){}await new Promise(z=>setTimeout(z,1500*(k+1)))}return null}
+function alarmBeep(){if(!alarmCfg.sound)return;try{alarmCtx=alarmCtx||new (window.AudioContext||window.webkitAudioContext)();const t0=alarmCtx.currentTime;
+  [0,0.22].forEach((d,j)=>{const o=alarmCtx.createOscillator(),g=alarmCtx.createGain();o.frequency.value=j?1175:880;o.connect(g);g.connect(alarmCtx.destination);g.gain.setValueAtTime(0.0001,t0+d);g.gain.exponentialRampToValueAtTime(0.25,t0+d+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+d+0.18);o.start(t0+d);o.stop(t0+d+0.2)})}catch(e){}}
+async function alarmNotify(title,body,tag){
+  const t=$('toast');if(t){t.textContent=title+' · '+body;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,8000)}
+  alarmBeep();
+  try{if('Notification' in window&&Notification.permission==='granted'){const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
+    const o={body,tag,icon:'icons/icon-192.png',badge:'icons/icon-192.png',renotify:true};if(reg)await reg.showNotification(title,o);else new Notification(title,o)}}catch(e){}}
+function alarmDraw(){const ul=$('alarmLog'),inf=$('alarmInfo');if(!ul)return;
+  if(inf)inf.textContent=alarmOn?`켜짐 · ${dayOn?'단타 15분봉':'스윙 4시간봉'} · ${alarmCfg.syms.length}종목 감시${alarmLast?' · 마지막 검사 '+fmtT(alarmLast+KST):''}`:'꺼짐 (차트 아래 알람 버튼)';
+  ul.replaceChildren();if(!alarmLog.length){const li=document.createElement('li');li.innerHTML='<span></span><span style="color:var(--mute)">아직 없음</span><span></span>';ul.append(li);return}
+  alarmLog.slice(0,12).forEach(x=>{const li=document.createElement('li');li.style.cursor='pointer';const a=document.createElement('span'),b=document.createElement('span'),c=document.createElement('span');
+    a.className='tag';a.textContent=x.kind==='exit'?'청산':x.d==='up'?'▲ 롱':'▼ 숏';a.style.background=x.kind==='exit'?'#ffd166':x.d==='up'?'#00e5ff':'#c13cff';a.style.color='#0b0e11';
+    b.textContent=`${fmtT(x.t)} · ${nm(x.sym)} · ${x.mode}`;c.textContent=pfmt(x.p);li.append(a,b,c);li.addEventListener('click',()=>{if(x.day!==dayOn)setMode(x.day);setSymbol(x.sym)});ul.append(li)})}
+async function alarmScan(){
+  if(!alarmOn||alarmBusy)return;alarmBusy=true;const day=dayOn,iv=day?'15m':'4h';
+  try{for(const sym of alarmCfg.syms){
+      if(!alarmOn||day!==dayOn)break;
+      const [k,dd]=await Promise.all([klinesOf(sym,iv,1000),klinesOf(sym,'1d',300)]);if(!k||!dd||k.length<300)continue;
+      const now=Date.now(),B=k.filter(x=>x[6]<now).map(toBar),D=dd.filter(x=>x[6]<now).map(toBar);if(B.length<300)continue;
+      const g={symbol,daily,fundT,fundR};let a;
+      try{symbol=sym;daily=D;if(sym!==g.symbol){fundT=[];fundR=[]}a=day?dayAnalyse(B):analyse(B)}catch(e){a=null}finally{symbol=g.symbol;daily=g.daily;fundT=g.fundT;fundR=g.fundR}
+      if(!a)continue;const lt=B[B.length-1].t,mode=day?'단타':'스윙';
+      const ev=a.trades.filter(x=>x.t===lt).map(x=>({kind:'in',d:x.d,p:x.en}));
+      if(alarmCfg.exit)a.trades.filter(x=>x.res&&x.xt===lt).forEach(x=>ev.push({kind:'exit',d:x.d,p:x.exit,why:x.res}));
+      for(const e of ev){const key=`${sym}|${day}|${lt}|${e.kind}|${e.d}`;if(alarmSeen.has(key))continue;alarmSeen.add(key);
+        alarmLog.unshift({sym,day,mode,t:lt,kind:e.kind,d:e.d,p:e.p});alarmLog=alarmLog.slice(0,30);
+        const title=e.kind==='exit'?`${nm(sym)} ${e.d==='up'?'롱':'숏'} 청산 신호`:`${nm(sym)} ${e.d==='up'?'롱':'숏'} 진입 신호`;
+        alarmNotify(title,`${mode} · ${fmtT(lt)} 봉 · ${pfmt(e.p)}${e.why?' · '+e.why:''}`,key)}
+    }}finally{alarmBusy=false;alarmSave();alarmDraw()}}
+function alarmTick(){if(!alarmOn)return;const P=dayOn?900:14400,now=Date.now()/1000,lc=Math.floor(now/P)*P;
+  if(alarmLast!==lc&&now-lc>=8){alarmLast=lc;alarmScan()}}
+function alarmSet(on){alarmOn=on;$('alarmBtn').setAttribute('aria-pressed',on);try{localStorage.setItem('btcAlarm',on?'1':'0')}catch(e){}
+  clearInterval(alarmTimer);if(on){
+    try{alarmCtx=alarmCtx||new (window.AudioContext||window.webkitAudioContext)();alarmCtx.resume&&alarmCtx.resume()}catch(e){}
+    if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});
+    alarmLast=null;alarmTick();alarmTimer=setInterval(alarmTick,20e3)}
+  alarmDraw()}
+function alarmPanel(){const box=$('alarmSyms');if(!box)return;box.replaceChildren();
+  const list=[...new Set([...ALARM_SYMS,...alarmCfg.syms])];
+  list.forEach(sym=>{const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.value=sym;i.checked=alarmCfg.syms.includes(sym);l.append(i,' '+nm(sym));box.append(l)});
+  $('alarmExit').checked=alarmCfg.exit;$('alarmSound').checked=alarmCfg.sound}
+function alarmCfgRead(){alarmCfg.syms=[...document.querySelectorAll('#alarmSyms input:checked')].map(i=>i.value);alarmCfg.exit=$('alarmExit').checked;alarmCfg.sound=$('alarmSound').checked;alarmSave();alarmDraw()}
+
 function head(){
   const b=bars[bars.length-1];if(!b)return;
   $('px').textContent='$'+fmt(b.c);
@@ -561,8 +614,8 @@ function setFs(on){const w=$('chartWrap');if(!w)return;w.classList.toggle('fs',o
   if(on)window.scrollTo(0,0)}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('chartWrap').classList.contains('fs'))setFs(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('chartWrap').classList.contains('fs'))setFs(false)});
-function setMode(day){if(day===dayOn)return;dayOn=day;try{localStorage.setItem('btcDay',dayOn?'1':'0')}catch(e){}dayUi();setSymbol(symbol)}
-function nav(a){if(a==='split'){sideSet(!splitOn);return}if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{localStorage.setItem('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='ma30'){maOn=!maOn;$('ma30Btn').setAttribute('aria-pressed',maOn);try{localStorage.setItem('btcMa30',maOn?'1':'0')}catch(e){}render();head();if(lastData&&!$('btRun').disabled)backtest();return}if(a==='top'){topOn=!topOn;$('topBtn').setAttribute('aria-pressed',topOn);$('topCfg').hidden=!topOn;if(topOn)topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{localStorage.setItem('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){myOn=!myOn;$('maBtn').setAttribute('aria-pressed',myOn);try{localStorage.setItem('btcMyOn',myOn?'1':'0')}catch(e){}myApply(false);return}if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+function setMode(day){if(day===dayOn)return;dayOn=day;alarmLast=null;setTimeout(()=>{alarmTick();alarmDraw()},0);try{localStorage.setItem('btcDay',dayOn?'1':'0')}catch(e){}dayUi();setSymbol(symbol)}
+function nav(a){if(a==='alarm'){alarmSet(!alarmOn);return}if(a==='split'){sideSet(!splitOn);return}if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{localStorage.setItem('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='ma30'){maOn=!maOn;$('ma30Btn').setAttribute('aria-pressed',maOn);try{localStorage.setItem('btcMa30',maOn?'1':'0')}catch(e){}render();head();if(lastData&&!$('btRun').disabled)backtest();return}if(a==='top'){topOn=!topOn;$('topBtn').setAttribute('aria-pressed',topOn);$('topCfg').hidden=!topOn;if(topOn)topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{localStorage.setItem('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){myOn=!myOn;$('maBtn').setAttribute('aria-pressed',myOn);try{localStorage.setItem('btcMyOn',myOn?'1':'0')}catch(e){}myApply(false);return}if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
@@ -1018,7 +1071,7 @@ function init(){
   tick();setInterval(tick,1000);
   try{maOn=localStorage.getItem('btcMa30')!=='0'}catch(e){}$('ma30Btn').setAttribute('aria-pressed',maOn);
   try{dayOn=localStorage.getItem('btcDay')==='1'}catch(e){}dayUi();
-  try{adxOn=localStorage.getItem('btcAdx')!=='0'}catch(e){}$('adxBtn').setAttribute('aria-pressed',adxOn);adxLayout();try{if(localStorage.getItem('btcSplit')==='1')sideSet(true)}catch(e){}
+  try{adxOn=localStorage.getItem('btcAdx')!=='0'}catch(e){}$('adxBtn').setAttribute('aria-pressed',adxOn);adxLayout();try{if(localStorage.getItem('btcSplit')==='1')sideSet(true)}catch(e){}alarmPanel();$('alarmCfg').addEventListener('change',alarmCfgRead);$('alarmAdd').addEventListener('click',()=>{const v=String($('alarmIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;const sym=/USDT$/.test(v)?v:v+'USDT';if(!alarmCfg.syms.includes(sym))alarmCfg.syms.push(sym);$('alarmIn').value='';alarmSave();alarmPanel();alarmDraw()});$('alarmTest').addEventListener('click',()=>{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().then(()=>alarmNotify('알람 시험','이렇게 알려 드려요','test')).catch(()=>{});else alarmNotify('알람 시험','이렇게 알려 드려요','test')});try{if(localStorage.getItem('btcAlarm')==='1')alarmSet(true);else alarmDraw()}catch(e){}
   cfgBuild();{let c=null;try{c=JSON.parse(localStorage.getItem('btcCfg')||'null');const a=JSON.parse(localStorage.getItem('btcAdxCfg')||'null');if(a&&!c)c={adxN:a.n,adxMin:a.min}}catch(e){}cfgApply(c||{},false)}
   $('setBtn').addEventListener('click',()=>cfgOpen(true));$('setClose').addEventListener('click',()=>cfgOpen(false));
   $('cfgReset').addEventListener('click',()=>cfgApply({},true));

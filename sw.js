@@ -1,6 +1,6 @@
 // 앱 껍데기만 저장해 두고, 시세(바이낸스)는 항상 인터넷에서 새로 받음
-const CACHE = 'chart-v73';
-const SHELL = ['./', 'index.html', 'app.js?v=74', 'news.js?v=1', 'manifest.webmanifest', 'vendor/lightweight-charts-4.1.3.js',
+const CACHE = 'chart-v74';
+const SHELL = ['./', 'index.html', 'app.js?v=75', 'news.js?v=1', 'manifest.webmanifest', 'vendor/lightweight-charts-4.1.3.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 
 self.addEventListener('install', e => {
@@ -19,4 +19,10 @@ self.addEventListener('fetch', e => {
     if (r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(req, cp)); }
     return r;
   }).catch(() => caches.match(req).then(r => r || (req.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
+});
+
+// 알람 알림을 누르면 앱 창으로
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => cs.length ? cs[0].focus() : self.clients.openWindow('./')));
 });
