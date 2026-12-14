@@ -109,7 +109,7 @@ function adxDi(B,n=14,sm=n){
 let adxOn=true,adxS=null,pdiS=null,mdiS=null,adxLine=null;
 // ── 설정 화면: 보조지표·필터 속성값 (기본값 = 백테스트로 검증한 값). 기기에 저장 ──
 // k: 저장 이름, g: 묶음, l: 이름, d: 기본값, lo/hi/st: 입력 범위, u: 단위, set: 값 적용
-let DI_SM=1,ADX_N=14,ADX_S=14,ADX_MIN=20,MA30_N=180,MA_D=30,MA_DEV=0.05,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5,FR_LONG=0.0003,FR_SHORT=0,GOLD_N=20,DAY_N=180,DAY_BUF=0.003;
+let DI_SM=1,ADX_N=14,ADX_S=14,ADX_MIN=20,MA30_N=180,MA_D=30,MA_DEV=0.05,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5,FR_LONG=0.0003,FR_SHORT=0,GOLD_N=20,DAY_N=180,DAY_BUF=0.003,DAY_DEV=0.05;
 const CFG=[
   {k:'adxN',g:'ADX (스윙·단타 공통)',l:'+DI·−DI 기간',d:14,lo:2,hi:100,st:1,u:'봉',set:v=>ADX_N=v},
   {k:'diSm',g:'ADX (스윙·단타 공통)',l:'+DI·−DI 선 부드럽게 (화면 표시만, 1 = 안 함)',d:1,lo:1,hi:50,st:1,u:'봉',disp:1,set:v=>DI_SM=v},
@@ -126,7 +126,8 @@ const CFG=[
   {k:'frS',g:'펀딩·금 필터 (스윙)',l:'숏 건너뜀: 펀딩이 이보다 낮고',d:0,lo:-1,hi:1,st:0.005,u:'%',set:v=>FR_SHORT=v/100},
   {k:'goldN',g:'펀딩·금 필터 (스윙)',l:'금(PAXG) 흐름 판단 기간',d:20,lo:2,hi:200,st:1,u:'일',set:v=>GOLD_N=v},
   {k:'dayN',g:'단타 (15분봉)',l:'기준 이평 기간',d:180,lo:10,hi:2000,st:10,u:'봉',set:v=>DAY_N=v},
-  {k:'dayBuf',g:'단타 (15분봉)',l:'돌파·이탈 여유',d:0.3,lo:0,hi:5,st:0.05,u:'%',set:v=>DAY_BUF=v/100}];
+  {k:'dayBuf',g:'단타 (15분봉)',l:'돌파·이탈 여유',d:0.3,lo:0,hi:5,st:0.05,u:'%',set:v=>DAY_BUF=v/100},
+  {k:'dayDev',g:'단타 (15분봉)',l:'일봉 30일선에서 이만큼 넘게 멀면 건너뜀 (0 = 안 씀)',d:5,lo:0,hi:50,st:0.5,u:'%',set:v=>DAY_DEV=v/100}];
 let cfgV={};
 function cfgFix(c,v){v=+v;if(!isFinite(v))return c.d;v=Math.min(c.hi,Math.max(c.lo,v));if(c.st>=1)v=Math.round(v);return +v.toFixed(4)}
 function cfgApply(vals,save){
@@ -273,7 +274,7 @@ function dayAnalyse(B){
     if(cur&&!cur.res){const ex=cur.d==='up'?m*L:m*U;cur.st=ex;cur.stl[t]=ex;
       if(cur.d==='up'?c[i]<ex:c[i]>ex){cur.res='180선 이탈';cur.exit=c[i];cur.xt=t;cur.xi=i}else continue}
     const sig=c[i]>m*U&&c[i-1]<=ma[i-1]*U?'up':c[i]<m*L&&c[i-1]>=ma[i-1]*L?'down':null;if(!sig)continue;
-    const up=sig==='up',blk=!(ad[i]>=ADX_MIN)?'추세 약함':useMa&&m30[i]==null?`${MA_D}일선 데이터 부족`:useMa&&(up?c[i]<=m30[i]:c[i]>=m30[i])?`${MA_D}일선 반대쪽`:'',ok=!blk;
+    const up=sig==='up',blk=!(ad[i]>=ADX_MIN)?'추세 약함':useMa&&m30[i]==null?`${MA_D}일선 데이터 부족`:useMa&&(up?c[i]<=m30[i]:c[i]>=m30[i])?`${MA_D}일선 반대쪽`:useMa&&DAY_DEV>0&&Math.abs(c[i]-m30[i])/m30[i]>DAY_DEV?`${MA_D}일선에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멂`:'',ok=!blk;
     if(ok){const en=c[i],st=up?m*L:m*U,side=sideOf(sig,en,m200[i],vw[i]);
       cur={t,i,d:sig,en,st,r0:1.5*atr[i],ma:false,stl:{[t]:st},side,al:side==='순방향',res:null,adds:[],used:new Set()};trades.push(cur)}
     marks.push(ok?{time:t,position:up?'belowBar':'aboveBar',color:up?'#00e5ff':'#c13cff',shape:up?'arrowUp':'arrowDown',size:2,text:(up?'롱':'숏')+' 단타'}:{time:t,position:up?'belowBar':'aboveBar',color:'#6b7480',shape:up?'arrowUp':'arrowDown',size:1,text:blk});
@@ -282,7 +283,7 @@ function dayAnalyse(B){
   trades.forEach(x=>{if(x.res)marks.push({time:x.xt,position:x.d==='up'?'aboveBar':'belowBar',color:'#ffd166',shape:'square',size:0.6,text:'청산'})});
   marks.sort((a,b)=>a.time-b.time);
   const n=B.length-1,mn=ma[n],nx=[];
-  if(mn!=null&&!(cur&&!cur.res)){const ok=d=>!useMa||m30[n]==null||(d==='up'?c[n]>m30[n]:c[n]<m30[n]);if(ok('up'))nx.push({d:'up',p:mn*U});if(ok('down'))nx.push({d:'down',p:mn*L})}
+  if(mn!=null&&!(cur&&!cur.res)){const ok=d=>{if(!useMa||m30[n]==null)return true;const p=d==='up'?mn*U:mn*L;return (d==='up'?p>m30[n]:p<m30[n])&&!(DAY_DEV>0&&Math.abs(p-m30[n])/m30[n]>DAY_DEV)};if(ok('up'))nx.push({d:'up',p:mn*U});if(ok('down'))nx.push({d:'down',p:mn*L})}
   return{marks,log,trades,cur,state:mn!=null&&c[n]>mn?'up':'down',adx:ad[n],next:nx,m200,vw,mac:{fr:null,g:null},addNext:null,ma180:ma,m30:m30[n],ex:null};
 }
 
@@ -373,10 +374,21 @@ async function klines(extra,iv=interval,mk=market){
   }
   return null;
 }
+// 실패하면 기다렸다 다시 시도 (바이낸스 요청 한도·모바일 끊김 대비). 끝내 실패하면 null
+async function klinesR(extra,iv,tries=5){
+  for(let k=0;k<tries;k++){
+    for(const u of KL[market]){
+      try{const r=await fetch(`${u}?symbol=${symbol}&interval=${iv}&limit=1000${extra}`);if(r.ok)return await r.json();
+        if(r.status===429||r.status===418){const ra=+r.headers.get('retry-after');await new Promise(z=>setTimeout(z,Math.min(60,ra>0?ra:5*(k+1))*1000));continue}}catch(e){}
+    }
+    await new Promise(z=>setTimeout(z,1000*(k+1)));
+  }
+  return null;
+}
 function showMarket(){const m=$('mkt');m.textContent=market==='futures'?'선물 시세':'현물 시세';m.style.color=market==='futures'?'var(--warn)':'var(--mute)'}
 async function loadDaily(pages=1){
   let all=[],end='';
-  for(let k=0;k<pages;k++){const d=await klines(end,'1d');if(!d||!d.length)break;all=d.filter(x=>x[6]<Date.now()).map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}
+  for(let k=0;k<pages;k++){const d=await klinesR(end,'1d',3);if(!d||!d.length)break;all=d.filter(x=>x[6]<Date.now()).map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}
   return all;
 }
 // 왼쪽(과거)으로 끌면 예전 봉 1000개씩 이어서 불러옴. 바이낸스 상장 시점까지.
@@ -666,7 +678,7 @@ function sigCard(){const el=$('ppoc');if(!el)return;const T=plan;const p=T&&pocO
   if(!T){el.textContent='—';return}if(p==null){el.textContent='계산 중…';return}
   const d=(p-T.en)/T.en*100;el.textContent=`${fmt(p)} (진입가 대비 ${d>=0?'+':''}${d.toFixed(2)}%)`}
 const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
-const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+')'} ${ADX_MIN} 이상`,ML=`${MA_D}일선`,B=+(DAY_BUF*100).toFixed(2),cs=CFG.some(c=>!c.disp&&cfgV[c.k]!==c.d)?' · 설정 바꿈':'';if(dayOn)return `단타 15분봉 · 종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입 · ${AX}${maOn?` · 일봉 ${ML} 위 롱만·아래 숏만`:''} · 종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산 (고정 손절 없음) · 1R = 15분봉 ATR×1.5${cs}`;const p=symP();return `스윙 돌파(앞뒤 ${PIV}봉) · ${AX}${p.noVol?' · 거래량 조건 없음':''}${p.noMa?' · 손절 ATR×'+p.atr:` · ${ML} 위 롱만·아래 숏만 · ${ML}에서 ${+(MA_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀 · 손절은 종가 ${ML} 이탈`} · 재진입은 ${+(RE_MIN*100).toFixed(1)}% 앞에서 · 추가 진입 최대 ${ADD_MAX}번${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}${cs}`};
+const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+')'} ${ADX_MIN} 이상`,ML=`${MA_D}일선`,B=+(DAY_BUF*100).toFixed(2),cs=CFG.some(c=>!c.disp&&cfgV[c.k]!==c.d)?' · 설정 바꿈':'';if(dayOn)return `단타 15분봉 · 종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입 · ${AX}${maOn?` · 일봉 ${ML} 위 롱만·아래 숏만${DAY_DEV>0?` · ${ML}에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`:''}`:''} · 종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산 (고정 손절 없음) · 1R = 15분봉 ATR×1.5${cs}`;const p=symP();return `스윙 돌파(앞뒤 ${PIV}봉) · ${AX}${p.noVol?' · 거래량 조건 없음':''}${p.noMa?' · 손절 ATR×'+p.atr:` · ${ML} 위 롱만·아래 숏만 · ${ML}에서 ${+(MA_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀 · 손절은 종가 ${ML} 이탈`} · 재진입은 ${+(RE_MIN*100).toFixed(1)}% 앞에서 · 추가 진입 최대 ${ADD_MAX}번${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}${cs}`};
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st);return (x.d==='up'?1:-1)*(x.exit-x.en)/risk-x.en*FEE/risk}
 let lastData=null;
 function riskStats(a){
@@ -750,21 +762,32 @@ function riskTable(){
   $('rk').hidden=false;compTable();
 }
 const fmtD=t=>{const d=new Date(t*1000);return `${d.getUTCFullYear()}.${String(d.getUTCMonth()+1).padStart(2,'0')}.${String(d.getUTCDate()).padStart(2,'0')}`};
+// 불러온 과거 봉은 종목·봉 단위별로 보관 → 설정을 바꾸거나 다시 실행할 때 새 봉만 받아서 붙임
+let btCache={},btTok=0;
 async function backtest(){
   const btn=$('btRun'),msg=$('btMsg');btn.disabled=true;
-  // 상장 시점까지 전부 (1000봉씩, 마지막 묶음이 1000개보다 적으면 끝)
-  let all=[],end='';const sym=symbol;
-  const btIv=dayOn?'15m':'4h',btNm=dayOn?'15분봉':'4시간봉',dm=dayOn;
-  for(let k=0;k<(dm?320:100)&&sym===symbol;k++){
-    msg.textContent=`${btNm} 불러오는 중… ${all.length.toLocaleString('en-US')}봉${all.length?' ('+fmtD(all[0].t)+'까지)':''}`;
-    const d=await klines(end,btIv);if(!d||!d.length)break;
-    all=d.map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break;
+  const my=++btTok,sym=symbol,dm=dayOn,btIv=dm?'15m':'4h',btNm=dm?'15분봉':'4시간봉',key=sym+'|'+market+'|'+btIv;
+  const gone=()=>my!==btTok||sym!==symbol||dm!==dayOn;
+  let all=(btCache[key]||[]).slice(),fail=false;
+  if(all.length){ // 마지막 봉부터 지금까지만 새로 받기
+    let st=(all[all.length-1].t-KST)*1000;all.pop();
+    for(let k=0;k<400;k++){msg.textContent=`${btNm} 새 봉 확인 중…`;
+      const d=await klinesR(`&startTime=${st}`,btIv);if(gone())return;if(!d){fail=true;break}
+      if(!d.length)break;all=all.concat(d.map(toBar));st=d[d.length-1][0]+1;if(d.length<1000)break}
+    if(fail){all=btCache[key].slice();fail=false}
+  }else{ // 상장 시점까지 전부 (1000봉씩, 마지막 묶음이 1000개보다 적으면 끝)
+    let end='';
+    for(let k=0;k<(dm?400:100);k++){
+      msg.textContent=`${btNm} 불러오는 중… ${all.length.toLocaleString('en-US')}봉${all.length?' ('+fmtD(all[0].t)+'까지)':''}`;
+      const d=await klinesR(end,btIv);if(gone())return;if(!d){fail=true;break}
+      if(!d.length)break;all=d.map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break;
+    }
+    if(!fail&&all.length)btCache={[key]:all}; // 끝까지 다 받았을 때만 보관 (한 종목·한 봉 단위만, 메모리 절약)
   }
-  if(sym!==symbol||dm!==dayOn){btn.disabled=false;return}
+  if(fail){msg.textContent=all.length?`바이낸스 연결이 중간에 끊겨 ${fmtD(all[0].t)}까지만 불러왔어요. 잠시 뒤 다시 실행해 주세요`:'바이낸스에 연결하지 못했어요. 잠시 뒤 다시 실행해 주세요';btn.disabled=false;btn.textContent='다시 실행';return}
   const data=all.slice(0,-1);
-  msg.textContent='일봉(200일선용) 불러오는 중…';
-  {const d=await loadDaily(10);if(sym===symbol&&d.length>daily.length)daily=d}
-  msg.textContent=`계산 중… (${data.length.toLocaleString('en-US')}봉)`;await new Promise(r=>setTimeout(r,30));
+  {msg.textContent='일봉 불러오는 중…';const d=await loadDaily(10);if(gone())return;if(d.length>daily.length)daily=d}
+  msg.textContent=`계산 중… (${data.length.toLocaleString('en-US')}봉)`;await new Promise(r=>setTimeout(r,30));if(gone())return;
   const ok=data.length>=300;
   if(ok){lastData={'4h':data,a:dm?dayAnalyse(data):analyse(data)};yrOpen=null;compG=new Map();yearTable(lastData.a);riskTable();$('save').hidden=false}
   msg.textContent=ok?`완료 · ${fmtD(data[0].t)}부터 ${data.length.toLocaleString('en-US')}봉`:'바이낸스에 연결하지 못했어요';btn.disabled=false;btn.textContent='다시 실행';
@@ -825,7 +848,7 @@ function setSymbol(v){
   const opt=[...$('sym').options].some(o=>o.value===v);$('sym').value=opt?v:'custom';$('symCustom').hidden=opt;if(!opt)$('symIn').value=base();
   $('symName').textContent=NAMES[base()]||base();$('symWarn').hidden=v==='BTCUSDT';
   document.title=(NAMES[base()]||base())+' · Chart Signal';
-  lastData=null;plan=null;bars=[];daily=[];vpMap=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
+  btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];daily=[];vpMap=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
   $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   if(topList.length)topDraw();
