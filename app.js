@@ -31,14 +31,14 @@ let myMA=[],myS=[],show200=true,showVw=true;
 const maFn=(k,a,n)=>k==='E'?ema(a,n):smaFast(a,n);
 function myCalc(d,B){
   const out=Array(B.length).fill(null);
-  if(d.tf==='4h'){const m=maFn(d.kind,B.map(b=>b.c),d.n);return m.map((v,i)=>i+1<d.n?null:v)}
+  if(d.tf==='4h'){const N=dayOn?d.n*8:d.n,m=maFn(d.kind,B.map(b=>b.c),N);return m.map((v,i)=>i+1<N?null:v)}
   const src=d.tf==='1d'?daily:weekly,key=d.tf==='1d'?dayOf:weekOf;if(src.length<d.n)return out;
   // 계단 없이 부드럽게: 창을 4시간씩 밀어서 계산. 진행 중인 날·주는 지난 비율(f)만큼 지금 종가를 넣고, 가장 오래된 날·주는 그만큼 빼냄
   // f=1(날·주 마감)이면 정확히 그 날·주의 이평값, 다음 봉으로 끊김 없이 이어짐. 그 봉 시점까지의 정보만 씀
   const c=src.map(b=>b.c),N=d.n,P=d.tf==='1d'?86400:604800,st=K=>(d.tf==='1d'?K:K*7-3)*86400+KST;let k=-1;
   const ps=[0];c.forEach(v=>ps.push(ps[ps.length-1]+v));const e=d.kind==='E'?ema(c,N):null,al=2/(N+1);
   B.forEach((b,i)=>{const K=key(b.t);while(k+1<src.length&&key(src[k+1].t)<K)k++;if(k<N-1)return;
-    const f=Math.min(1,Math.max(0,(b.t+14400-st(K))/P));
+    const f=Math.min(1,Math.max(0,(b.t+(dayOn?DAY_IV:14400)-st(K))/P));
     out[i]=e?e[k]+al*f*(b.c-e[k]):((1-f)*c[k-N+1]+ps[k+1]-ps[k-N+2]+f*b.c)/N});
   return out;
 }
@@ -198,6 +198,57 @@ function analyse(B){
   return{marks,log,trades,cur,state,adx:ad[n],next:nx,m200,vw,mac:macroOf(B[n].t,iv),addNext,ex:{pre,ma30,va,e20,e12,e26,sg,ad,atr,iv}};
 }
 
+// ── 단타 모드 (30분봉, 당일 진입·당일 청산) ──
+// 하루 = 오전 9시(한국)부터 다음 날 오전 9시 전까지 (바이낸스 일봉과 같음). 마지막 30분봉(08:30) 종가에 모두 정리
+// 진입: 30분봉 스윙 돌파(앞뒤 3봉) + 20EMA·MACD·거래량 조건 (4시간 규칙과 같음) + ADX 20 이상
+//       + 4시간봉 신호 방향과 같은 쪽만 + 30일선(전날까지 일봉 30개) 위면 롱만·아래면 숏만 (30일선 필터 버튼을 따름)
+// 손절: ATR×2.5. 마감 1시간 전부터는 새로 진입 안 함. 추가 진입·재진입 없음
+// 2021~2026 바이낸스 선물 15분봉 백테스트(수수료 왕복 0.1%): BTC 488회 −21R, ETH 532회 +7R → 사실상 본전
+const DAY_IV=1800,DAY_PIV=3,DAY_ATR=2.5,DAY_CUT=2;let dayOn=false,h4bars=[];
+const dayEnd=t=>(t-KST+DAY_IV)%86400===0; // 이 30분봉이 그날 마지막 봉
+function dayAnalyse(B,H4){
+  const c=B.map(b=>b.c),h=B.map(b=>b.h),lo=B.map(b=>b.l),v=B.map(b=>b.v);
+  const e20=ema(c,20),e50=ema(c,50),e12=ema(c,12),e26=ema(c,26),m=e12.map((x,i)=>x-e26[i]),sg=ema(m,9),va=sma(v,20),ad=adx(B);
+  const atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27);
+  const m200=ma200(B),vw=vwapDaily(B);
+  // 4시간봉 신호 방향: 30분봉이 끝나는 시각까지 마감된 4시간봉 기준
+  const hs=Array(B.length).fill(null);
+  if(H4.length>80){const P=analyse(H4).ex.pre;let j=-1;B.forEach((b,i)=>{while(j+1<H4.length&&H4[j+1].t+14400<=b.t+DAY_IV)j++;if(j>=0&&P[j+1])hs[i]=P[j+1].st})}
+  // 30일선: 그 30분봉이 속한 날의 전날까지 마감된 일봉 30개 종가 평균
+  const dm=sma(daily.map(b=>b.c),30),m30=Array(B.length).fill(null);{let k=-1;B.forEach((b,i)=>{const D=dayOf(b.t);while(k+1<daily.length&&dayOf(daily[k+1].t)<D)k++;if(k>=0)m30[i]=dm[k]})}
+  const useMa=maOn,marks=[],log=[],trades=[];let state=null,lastPH=null,lastPL=null,cur=null,blk='';
+  const close=(i,p,res)=>{cur.res=res;cur.exit=p;cur.xt=B[i].t;cur.xi=i};
+  const nm=d=>d==='up'?'롱':'숏';
+  for(let i=60;i<B.length;i++){
+    if(state===null)state=e20[i]<e50[i]?'down':'up';
+    if(cur&&!cur.res){if(cur.d==='up'?lo[i]<=cur.st:h[i]>=cur.st)close(i,cur.st,'손절');else if(dayEnd(B[i].t))close(i,c[i],'장 마감 청산')}
+    const j=i-DAY_PIV;
+    if(lo.slice(j-DAY_PIV,i+1).every(x=>x>=lo[j]))lastPL={i:j,p:lo[j]};
+    if(h.slice(j-DAY_PIV,i+1).every(x=>x<=h[j]))lastPH={i:j,p:h[j]};
+    const volOk=v[i]>=(va[i]||0);let sig=null;
+    if(state==='down'&&lastPH&&c[i]>lastPH.p&&c[i]>e20[i]&&m[i]>sg[i]&&volOk){state='up';sig='up'}
+    else if(state==='up'&&lastPL&&c[i]<lastPL.p&&c[i]<e20[i]&&m[i]<sg[i]&&volOk){state='down';sig='down'}
+    if(!sig)continue;
+    const t=B[i].t,up=sig==='up';
+    if(cur&&!cur.res){if(cur.d===sig)continue;close(i,c[i],'반대 신호로 종료')}
+    blk=(t-KST)%86400+DAY_CUT*DAY_IV>=86400?'마감 1시간 전':!(ad[i]>=ADX_MIN)?'추세 약함':hs[i]!==sig?'4시간 신호 반대':useMa&&m30[i]!=null&&(up?c[i]<=m30[i]:c[i]>=m30[i])?'30일선 반대쪽':useMa&&m30[i]==null?'30일선 데이터 부족':'';
+    const ok=!blk;
+    if(ok){const en=c[i],r0=DAY_ATR*atr[i],side=sideOf(sig,en,m200[i],vw[i]);
+      cur={t,i,d:sig,en,st:up?en-r0:en+r0,r0,ma:false,stl:null,side,al:side==='순방향',res:null,adds:[],used:new Set()};trades.push(cur)}
+    marks.push(ok?{time:t,position:up?'belowBar':'aboveBar',color:up?'#00e5ff':'#c13cff',shape:up?'arrowUp':'arrowDown',size:2,text:nm(sig)+' 단타'}:{time:t,position:up?'belowBar':'aboveBar',color:'#6b7480',shape:up?'arrowUp':'arrowDown',size:1,text:blk});
+    log.push({t,ok,d:sig,why:(up?'30분 스윙 고점 돌파':'30분 스윙 저점 이탈')+(blk?' · '+(blk==='추세 약함'?'ADX '+Math.round(ad[i]||0)+', ':'')+blk+', 진입 안 함':''),p:c[i]});
+  }
+  trades.forEach(x=>{if(x.res==='장 마감 청산'){marks.push({time:x.xt,position:x.d==='up'?'aboveBar':'belowBar',color:'#ffd166',shape:'square',size:0.6,text:'마감'})}});
+  marks.sort((a,b)=>a.time-b.time);
+  const n=B.length-1,nx=[],fl=state==='down'?(lastPH&&{d:'up',p:lastPH.p}):(lastPL&&{d:'down',p:lastPL.p});if(fl)nx.push(fl);
+  return{marks,log,trades,cur,state,adx:ad[n],next:nx,m200,vw,mac:{fr:null,g:null},addNext:null,h4:hs[n],m30:m30[n],ex:null};
+}
+async function loadH4(pages,before){ // 4시간봉 (단타 방향 확인용). before: 이 시각 이전 봉만
+  let all=[],end=before?`&endTime=${(before-KST)*1000-1}`:'';
+  for(let k=0;k<pages;k++){const d=await klines(end,'4h');if(!d||!d.length)break;all=d.filter(x=>x[6]<Date.now()).map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}
+  return all;
+}
+
 const fmt=x=>x.toLocaleString('en-US',{maximumFractionDigits:PD});
 const NAMES={BTC:'비트코인',ETH:'이더리움',SOL:'솔라나',XRP:'리플',BNB:'바이낸스코인',DOGE:'도지코인',ADA:'에이다',AVAX:'아발란체',LINK:'체인링크'};
 const base=()=>symbol.replace(/USDT$/,'');
@@ -212,19 +263,20 @@ function placeCd(txt){
   if(txt)cd.textContent=txt;cd.style.top=(y+11)+'px';cd.style.width=w+'px';cd.hidden=false;
 }
 function tick(){
-  const H=4*3600e3,now=Date.now(),next=Math.ceil((now+1)/H)*H,left=next-now;
+  const H=(dayOn?DAY_IV:14400)*1e3,now=Date.now(),next=Math.ceil((now+1)/H)*H,left=next-now;
   const d=new Date(next),p=n=>String(n).padStart(2,'0');
   const hh=Math.floor(left/3600e3),mm=Math.floor(left%3600e3/60e3),ss=Math.floor(left%60e3/1e3);
   $('close').innerHTML='';const b=document.createElement('b');
   b.textContent=`${p(d.getHours())}:00`;
-  $('close').append('이번 4시간봉 마감 ',b,` · ${hh?hh+'시간 ':''}${p(mm)}분 ${p(ss)}초 남음`);
+  $('close').append(dayOn?'이번 30분봉 마감 ':'이번 4시간봉 마감 ',b,` · ${hh?hh+'시간 ':''}${p(mm)}분 ${p(ss)}초 남음`);
+  if(dayOn){const D=86400e3,o=KST*1e3,de=Math.ceil((now+o+1)/D)*D-o,l2=de-now;$('close').append(` · 오늘 장 마감(오전 9시)까지 ${Math.floor(l2/3600e3)}시간 ${p(Math.floor(l2%3600e3/60e3))}분`)}
   placeCd(`${p(hh)}:${p(mm)}:${p(ss)}`);
 }
 function render(){
   const closed=bars.slice(0,-1);if(closed.length<80)return;
-  const a=analyse(closed);
+  const a=dayOn?dayAnalyse(closed,h4bars):analyse(closed);
   $('prule').textContent=ruleOf();
-  {const M=a.mac,el=$('rMac');if(el&&symP().noMacro){el.textContent='이 종목은 안 씀';el.style.color=''}else if(el){const L=macroBlock('up',M),S=macroBlock('down',M);
+  {const M=a.mac,el=$('rMac');if(el&&dayOn){el.textContent=`단타 모드에선 안 씀 · 4시간 신호 ${a.h4==='up'?'상승(롱만)':a.h4==='down'?'하락(숏만)':'—'}`;el.style.color=a.h4==='up'?'var(--up)':a.h4==='down'?'var(--dn)':''}else if(el&&symP().noMacro){el.textContent='이 종목은 안 씀';el.style.color=''}else if(el){const L=macroBlock('up',M),S=macroBlock('down',M);
      el.textContent=(M.fr==null?'펀딩 —':'펀딩 '+(M.fr*100).toFixed(3)+'%')+' · 금 '+(M.g==null?'—':M.g==='up'?'오름':'내림')+' · '+(L?'롱 건너뜀':S?'숏 건너뜀':'통과');el.style.color=L||S?'var(--warn)':''}}
   {const ax=$('rAdx'),v=a.adx;ax.textContent=v==null?'—':v.toFixed(1)+(v>=ADX_MIN?' · 충분 (신호 대기)':' · 약함 (진입 안 함)');
    const nt=$('rNext');nt.replaceChildren();if(!a.next.length)nt.textContent='—';a.next.forEach(N=>{const d=document.createElement('div');d.style.color=N.d==='up'?'#00e5ff':'#c13cff';const nm=(N.d==='up'?'롱':'숏')+(N.re?' 재진입':'');d.textContent=N.p==null?`${nm} · 새 ${N.d==='up'?'고점':'저점'}이 생긴 뒤`:`${nm} · 종가 ${fmt(N.p)} ${N.d==='up'?'위':'아래'}`;nt.append(d)});ax.style.color=v>=ADX_MIN?'var(--up)':'var(--warn)'}
@@ -267,8 +319,8 @@ function render(){
 function head(){
   const b=bars[bars.length-1];if(!b)return;
   $('px').textContent='$'+fmt(b.c);
-  const o=bars[Math.max(0,bars.length-25)].c,d=(b.c-o)/o*100;
-  const ch=$('chg');ch.textContent=(d>=0?'+':'')+d.toFixed(2)+'% (4일)';ch.style.color=d>=0?'var(--up)':'var(--dn)';
+  const o=bars[Math.max(0,bars.length-(dayOn?49:25))].c,d=(b.c-o)/o*100;
+  const ch=$('chg');ch.textContent=(d>=0?'+':'')+d.toFixed(2)+(dayOn?'% (24시간)':'% (4일)');ch.style.color=d>=0?'var(--up)':'var(--dn)';
 }
 
 const toBar=k=>({t:Math.floor(k[0]/1000)+KST,o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]});
@@ -306,6 +358,7 @@ async function loadOlder(){
         if(my!==token)return;
         if(dd&&dd.length)daily=dd.map(toBar).filter(b=>b.t<daily[0].t).concat(daily);
       }
+      if(dayOn&&h4bars.length&&older[0].t<h4bars[0].t+80*14400){const hh=await loadH4(1,h4bars[0].t);if(my!==token)return;h4bars=hh.concat(h4bars)}
       const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();
       bars=older.concat(bars);render();
       if(r)ts.setVisibleLogicalRange({from:r.from+older.length,to:r.to+older.length});
@@ -320,7 +373,7 @@ async function loadOlder(){
 let earlyOn=true,lastA=null,earlyMap=new Map(),earlyBusy=false,earlyLiveAt=0,earlyErr=false;
 const EH=4*3600;
 function earlyCands(){
-  if(!lastA||!lastA.ex)return[];const X=lastA.ex,SP=symP(),out=[],n=bars.length-1;
+  if(dayOn||!lastA||!lastA.ex)return[];const X=lastA.ex,SP=symP(),out=[],n=bars.length-1;
   for(let i=61;i<=n;i++){const P=X.pre[i];if(!P||!bars[i])continue;const d=P.st==='up'?-1:1,lv=d>0?P.ph:P.pl;if(lv==null)continue;
     if(!(X.ad[i-1]>=ADX_MIN)||X.va[i-1]==null)continue;const b=bars[i];
     if(!(d>0?b.h>lv:b.l<lv)||!(b.v>=X.va[i-1]))continue; // 봉 전체로 봐도 레벨을 못 넘었거나 거래량이 모자라면 1시간봉 볼 필요 없음
@@ -369,18 +422,20 @@ function earlyApply(){
 }
 let earlyS=null;
 function earlyInfo(S){if(S)earlyS=S;S=earlyS;const el=$('rEarly');if(!el)return;el.replaceChildren();el.style.color='';
+  if(dayOn){el.textContent='단타 모드에선 안 씀';return}
   if(!earlyOn){el.textContent='꺼짐 (차트 위 조기 진입 버튼)';return}
   const line=(t,col)=>{const d=document.createElement('div');d.textContent=t;if(col)d.style.color=col;el.append(d)};
   if(S&&S.live)line(`지금 조기 ${S.live.d>0?'롱':'숏'} 조건 충족 · ${fmt(S.live.p)} (${fmtT(S.live.t)}) · 마감 때 신호가 안 나오면 가짜 돌파`,'#ffd166');
   else line(earlyBusy?'1시간봉 확인 중…':earlyErr?'1시간봉을 못 불러왔어요':'이번 봉은 아직 조건 안 맞음');
   if(S&&(S.nr||S.nf))line(`불러온 구간: 진짜 ${S.nr}번 (평균 ${(S.lead/Math.max(1,S.nr)).toFixed(1)}시간 빨리, 진입가 ${(S.gain/Math.max(1,S.nr)).toFixed(2)}% 유리) · 가짜 ${S.nf}번 (${S.fr>=0?'+':''}${S.fr.toFixed(1)}R)`,'var(--mute)');
 }
+function dayUi(){interval=dayOn?'30m':'4h';$('dayBtn').setAttribute('aria-pressed',dayOn);$('tfName').textContent=dayOn?'30분봉 단타 신호 (당일 청산)':'4시간봉 반전 신호';$('earlyBtn').disabled=dayOn;$('dayNote').hidden=!dayOn}
 function setFs(on){const w=$('chartWrap');if(!w)return;w.classList.toggle('fs',on);document.body.classList.toggle('fsOn',on);const b=$('fsBtn');b.setAttribute('aria-pressed',on);b.textContent=on?'전체 화면 끄기':'전체 화면';
   const de=document.documentElement;if(on&&de.requestFullscreen&&!document.fullscreenElement)de.requestFullscreen().catch(()=>{});if(!on&&document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
   if(on)window.scrollTo(0,0)}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('chartWrap').classList.contains('fs'))setFs(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('chartWrap').classList.contains('fs'))setFs(false)});
-function nav(a){if(a==='ma30'){maOn=!maOn;$('ma30Btn').setAttribute('aria-pressed',maOn);try{localStorage.setItem('btcMa30',maOn?'1':'0')}catch(e){}render();head();if(lastData&&!$('btRun').disabled)backtest();return}if(a==='top'){topOn=!topOn;$('topBtn').setAttribute('aria-pressed',topOn);$('topCfg').hidden=!topOn;if(topOn)topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{localStorage.setItem('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){const p=$('maCfg');p.hidden=!p.hidden;$('maBtn').setAttribute('aria-pressed',!p.hidden)}if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);$('netCfg').hidden=!netOn;try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+function nav(a){if(a==='day'){dayOn=!dayOn;try{localStorage.setItem('btcDay',dayOn?'1':'0')}catch(e){}dayUi();setSymbol(symbol);return}if(a==='ma30'){maOn=!maOn;$('ma30Btn').setAttribute('aria-pressed',maOn);try{localStorage.setItem('btcMa30',maOn?'1':'0')}catch(e){}render();head();if(lastData&&!$('btRun').disabled)backtest();return}if(a==='top'){topOn=!topOn;$('topBtn').setAttribute('aria-pressed',topOn);$('topCfg').hidden=!topOn;if(topOn)topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{localStorage.setItem('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){const p=$('maCfg');p.hidden=!p.hidden;$('maBtn').setAttribute('aria-pressed',!p.hidden)}if(a==='now'&&chart)chart.timeScale().scrollToRealTime();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);$('netCfg').hidden=!netOn;try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
@@ -396,7 +451,7 @@ function vpCompute(B,sub){
   return{lo,step,v,max:Math.max(...v)};
 }
 async function vpFetch(list){ // list: 4시간봉들(시간순), 최대 20개씩 5분봉 한 번에
-  const my=token,H=4*3600;
+  const my=token,H=dayOn?DAY_IV:4*3600;
   const groups=[];list.forEach(B=>{const g=groups[groups.length-1];if(g&&B.t-g[0].t<20*H)g.push(B);else groups.push([B])});
   for(const grp of groups){
     const st=(grp[0].t-KST)*1000,en=(grp[grp.length-1].t+H-KST)*1000-1;
@@ -559,7 +614,7 @@ async function sigLoad(){
 }
 // 진입 위치 카드: 추가 진입 내역과 다음 추가 가격·권장 물량 (시드·손실 %를 넣으면 코인 수량도)
 let lastAddA=null;
-function addCard(a){if(a)lastAddA=a;a=lastAddA;const el=$('padd');if(!el||!a)return;el.replaceChildren();const T=a.cur;
+function addCard(a){if(a)lastAddA=a;a=lastAddA;const el=$('padd');if(!el||!a)return;el.replaceChildren();if(dayOn){el.textContent='단타 모드엔 없음';return}const T=a.cur;
   const unit=0;
   const qty=(sz,rk)=>unit&&rk?` · ${(sz*unit/rk).toLocaleString('en-US',{maximumFractionDigits:4})} ${base()}`:'';
   const line=(t,col)=>{const d=document.createElement('div');d.textContent=t;if(col)d.style.color=col;el.append(d)};
@@ -573,7 +628,7 @@ function sigCard(){const el=$('ppoc');if(!el)return;const T=plan;const p=T&&pocO
   if(!T){el.textContent='—';return}if(p==null){el.textContent='계산 중…';return}
   const d=(p-T.en)/T.en*100;el.textContent=`${fmt(p)} (진입가 대비 ${d>=0?'+':''}${d.toFixed(2)}%)`}
 const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
-const ruleOf=()=>{const p=symP();return `스윙 돌파 · ADX 20 이상${p.noVol?' · 거래량 조건 없음':''}${p.noMa?' · 손절 ATR×'+p.atr:' · 30일선 위 롱만·아래 숏만 · 30일선에서 5% 넘게 멀면 건너뜀 · 손절은 종가 30일선 이탈'} · 재진입은 2% 앞에서${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}`};
+const ruleOf=()=>{if(dayOn)return `단타 30분봉 · 스윙 돌파(앞뒤 3봉) · ADX 20 이상 · 4시간 신호와 같은 방향만${maOn?' · 30일선 위 롱만·아래 숏만':''} · 손절 ATR×${DAY_ATR} · 오전 9시 마감 직전(08:30봉 종가) 모두 정리 · 마감 1시간 전부터 진입 안 함`;const p=symP();return `스윙 돌파 · ADX 20 이상${p.noVol?' · 거래량 조건 없음':''}${p.noMa?' · 손절 ATR×'+p.atr:' · 30일선 위 롱만·아래 숏만 · 30일선에서 5% 넘게 멀면 건너뜀 · 손절은 종가 30일선 이탈'} · 재진입은 2% 앞에서${p.noMacro?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}`};
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st);return (x.d==='up'?1:-1)*(x.exit-x.en)/risk-x.en*FEE/risk}
 let lastData=null;
 function riskStats(a){
@@ -612,12 +667,12 @@ function yearTable(a){
 function tableText(id,raw){return [...document.querySelectorAll(raw?'#'+id:'#'+id+' tr')].map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join(' | ')).join('\n')}
 function summaryText(){
   const d=lastData&&lastData['4h'],from=d&&d.length?fmtD(d[0].t):'—';
-  return `[${base()} 4시간봉 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 복리 계산 (시작 시드 ${$('compSeed').value} USDT · ${$('compMode').value==='size'?'진입 비율 '+$('compSize').value+'%':'1회 위험 '+$('compPct').value+'%'} · 레버리지 ${$('compLev').value}배)\n${$('compInfo').textContent}\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab tr:not(.mo)',1).replace(/[▸▾] /g,'')}\n\n## 월별 (진입한 달 기준, 거래 | 승률 | 누적 | 수익률)${monthText}`;
+  return `[${base()} ${dayOn?'30분봉 단타':'4시간봉'} 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 복리 계산 (시작 시드 ${$('compSeed').value} USDT · ${$('compMode').value==='size'?'진입 비율 '+$('compSize').value+'%':'1회 위험 '+$('compPct').value+'%'} · 레버리지 ${$('compLev').value}배)\n${$('compInfo').textContent}\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab tr:not(.mo)',1).replace(/[▸▾] /g,'')}\n\n## 월별 (진입한 달 기준, 거래 | 승률 | 누적 | 수익률)${monthText}`;
 }
 function saveData(){
   if(!lastData)return;
   const out={source:'Binance '+(market==='futures'?'USDⓈ-M futures ':'spot ')+symbol+' klines',symbol,market,saved:new Date().toISOString(),columns:['openTimeUTCms','open','high','low','close','volume'],fee:FEE,rule:ruleOf(),summary:summaryText(),klines:{}};
-  out.klines['4h']=(lastData['4h']||[]).map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v]);out.klines['1d']=daily.map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v]);
+  out.klines[dayOn?'30m':'4h']=(lastData['4h']||[]).map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v]);out.klines['1d']=daily.map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v]);
   const d=new Date(),p=n=>String(n).padStart(2,'0');
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${base().toLowerCase()}-data-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`;
@@ -661,18 +716,20 @@ async function backtest(){
   const btn=$('btRun'),msg=$('btMsg');btn.disabled=true;
   // 상장 시점까지 전부 (1000봉씩, 마지막 묶음이 1000개보다 적으면 끝)
   let all=[],end='';const sym=symbol;
-  for(let k=0;k<100&&sym===symbol;k++){
-    msg.textContent=`4시간봉 불러오는 중… ${all.length.toLocaleString('en-US')}봉${all.length?' ('+fmtD(all[0].t)+'까지)':''}`;
-    const d=await klines(end,'4h');if(!d||!d.length)break;
+  const btIv=dayOn?'30m':'4h',btNm=dayOn?'30분봉':'4시간봉',dm=dayOn;
+  for(let k=0;k<(dm?200:100)&&sym===symbol;k++){
+    msg.textContent=`${btNm} 불러오는 중… ${all.length.toLocaleString('en-US')}봉${all.length?' ('+fmtD(all[0].t)+'까지)':''}`;
+    const d=await klines(end,btIv);if(!d||!d.length)break;
     all=d.map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break;
   }
-  if(sym!==symbol){btn.disabled=false;return}
-  const data=all.slice(0,-1);
+  if(sym!==symbol||dm!==dayOn){btn.disabled=false;return}
+  const data=all.slice(0,-1);let H4=[];
+  if(dm){msg.textContent='4시간봉(방향 확인용) 불러오는 중…';H4=await loadH4(30);if(sym!==symbol||dm!==dayOn){btn.disabled=false;return}}
   msg.textContent='일봉(200일선용) 불러오는 중…';
   {const d=await loadDaily(10);if(sym===symbol&&d.length>daily.length)daily=d}
   msg.textContent=`계산 중… (${data.length.toLocaleString('en-US')}봉)`;await new Promise(r=>setTimeout(r,30));
   const ok=data.length>=300;
-  if(ok){lastData={'4h':data,a:analyse(data)};yrOpen=null;compG=new Map();yearTable(lastData.a);riskTable();$('save').hidden=false}
+  if(ok){lastData={'4h':data,a:dm?dayAnalyse(data,H4):analyse(data)};yrOpen=null;compG=new Map();yearTable(lastData.a);riskTable();$('save').hidden=false}
   msg.textContent=ok?`완료 · ${fmtD(data[0].t)}부터 ${data.length.toLocaleString('en-US')}봉`:'바이낸스에 연결하지 못했어요';btn.disabled=false;btn.textContent='다시 실행';
 }
 
@@ -731,7 +788,7 @@ function setSymbol(v){
   const opt=[...$('sym').options].some(o=>o.value===v);$('sym').value=opt?v:'custom';$('symCustom').hidden=opt;if(!opt)$('symIn').value=base();
   $('symName').textContent=NAMES[base()]||base();$('symWarn').hidden=v==='BTCUSDT';
   document.title=(NAMES[base()]||base())+' · Chart Signal';
-  lastData=null;plan=null;bars=[];daily=[];vpMap=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
+  lastData=null;plan=null;bars=[];daily=[];h4bars=[];vpMap=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
   $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);stopS.setData([]);entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   if(topList.length)topDraw();
@@ -748,9 +805,9 @@ async function load(){
   if(my!==token)return;
   if(!data){const f=await klines('',interval,'spot');if(my!==token)return;if(f&&f.length){market='spot';data=f}}
   showMarket();
-  const [dd,wk]=await Promise.all([loadDaily(1),loadWeekly()]);
+  const [dd,wk,h4]=await Promise.all([loadDaily(1),loadWeekly(),dayOn?loadH4(1):[]]);
   if(my!==token)return;
-  daily=dd;weekly=wk;
+  daily=dd;weekly=wk;h4bars=h4;
   if(!data){$('msg').textContent=`${symbol} 시세를 불러오지 못했어요. 종목 이름이 맞는지, 인터넷이 연결됐는지 확인해 주세요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.`;setLive('off','연결 안 됨');return}
   bars=data.map(toBar);$('msg').hidden=true;try{localStorage.setItem('btcSym',symbol)}catch(e){}
   const lp=bars[bars.length-1].c;PD=lp>=1000?2:lp>=10?3:lp>=1?4:lp>=0.01?5:7;
@@ -770,7 +827,7 @@ function applyBar(my,b){
   if(my!==token)return;
   const last=bars[bars.length-1];if(last&&b.t<last.t)return;
   if(last&&last.t===b.t){bars[bars.length-1]=b;candle.update({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})}
-  else{const nd=last&&dayOf(b.t)!==dayOf(last.t);bars.push(b);render();if(nd)loadDaily(1).then(d=>{if(my===token&&d.length){daily=d;render()}})}
+  else{const nd=last&&dayOf(b.t)!==dayOf(last.t);bars.push(b);render();if(dayOn&&(b.t-KST)%14400===0)loadH4(1).then(d=>{if(my===token&&d.length){h4bars=d;render()}});if(nd)loadDaily(1).then(d=>{if(my===token&&d.length){daily=d;render()}})}
   head();
 }
 function connect(my){
@@ -812,6 +869,7 @@ function init(){
 
   tick();setInterval(tick,1000);
   try{maOn=localStorage.getItem('btcMa30')!=='0'}catch(e){}$('ma30Btn').setAttribute('aria-pressed',maOn);
+  try{dayOn=localStorage.getItem('btcDay')==='1'}catch(e){}dayUi();
   try{earlyOn=localStorage.getItem('btcEarly')!=='0'}catch(e){}$('earlyBtn').setAttribute('aria-pressed',earlyOn);setInterval(earlyReq,20e3);
   chart.timeScale().subscribeVisibleLogicalRangeChange(()=>placeCd());
   $('sym').addEventListener('change',e=>{if(e.target.value==='custom'){$('symCustom').hidden=false;$('symIn').focus()}else setSymbol(e.target.value)});
