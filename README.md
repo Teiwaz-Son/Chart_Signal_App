@@ -16,12 +16,14 @@
 - `manifest.webmanifest` 앱 이름·아이콘 정보
 - `news.js` 차트 아래 실시간 코인 뉴스 띠 ([cryptocurrency.cv](https://cryptocurrency.cv) 무료 뉴스, 1분마다 갱신, 고른 종목 기사 먼저)
 - `sw.js` 인터넷이 끊겨도 앱 화면이 열리게 해 주는 파일 (시세는 항상 새로 받음)
+- `server/bot.mjs` 신호를 따라 바이낸스 선물에 주문하는 자동매매 봇 (기본은 테스트넷, 설명은 [server/BOT.md](server/BOT.md))
 - `icons/` 앱 아이콘
 - `vendor/` 차트 라이브러리 [lightweight-charts](https://github.com/tradingview/lightweight-charts) 4.1.3 (Apache-2.0)
 
 ## 보안
 
-- 로그인, 비밀번호, API 키가 없어요. 바이낸스 공개 시세와 공개 뉴스 목록만 읽어요.
+- 앱 화면에는 로그인, 비밀번호, API 키가 없어요. 바이낸스 공개 시세와 공개 뉴스 목록만 읽어요.
+- 자동매매 봇의 바이낸스 API 키는 코드가 아니라 깃허브 시크릿에만 저장해요. 출금 권한 없이 거래 권한만 주세요.
 - 시드·손절 비율 같은 입력값은 이 기기 브라우저 안에만 저장돼요.
 - 차트 라이브러리를 저장소에 직접 넣어 외부 서버가 바뀌어도 영향이 없어요.
 - 보안 규칙(CSP)으로 이 사이트 파일과 바이낸스 시세, 뉴스(cryptocurrency.cv), 구글 글꼴 외의 연결과 스크립트 실행을 막아요.
