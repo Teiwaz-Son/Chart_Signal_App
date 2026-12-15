@@ -542,7 +542,7 @@ async function alarmNotify(title,body,tag){
   try{if('Notification' in window&&Notification.permission==='granted'){const reg=navigator.serviceWorker&&(await navigator.serviceWorker.getRegistration()||await Promise.race([navigator.serviceWorker.ready,new Promise(z=>setTimeout(z,3000))]));
     const o={body,tag,icon:'icons/icon-192.png',badge:'icons/icon-192.png',renotify:true};if(reg)await reg.showNotification(title,o);else new Notification(title,o)}}catch(e){return (e&&e.message)||String(e)}}
 function alarmDraw(){const ul=$('alarmLog'),inf=$('alarmInfo');if(!ul)return;
-  if(inf)inf.textContent=alarmOn?`켜짐 · ${dayOn?'단타 15분봉':'스윙 4시간봉'} · ${alarmCfg.syms.length}종목 감시${alarmLast?' · 마지막 검사 '+fmtT(alarmLast+KST):''}`:'꺼짐 (차트 아래 알람 버튼)';
+  if(inf)inf.textContent=alarmOn?`켜짐 · ${dayOn?'단타 15분봉':'스윙 4시간봉'} · ${alarmCfg.syms.length}종목 감시${alarmLast?' · 마지막 검사 '+fmtT(alarmLast+KST):''}`:'꺼짐 (위 알람 켜기 버튼)';
   ul.replaceChildren();if(!alarmLog.length){const li=document.createElement('li');li.innerHTML='<span></span><span style="color:var(--mute)">아직 없음</span><span></span>';ul.append(li);return}
   alarmLog.slice(0,12).forEach(x=>{const li=document.createElement('li');li.style.cursor='pointer';const a=document.createElement('span'),b=document.createElement('span'),c=document.createElement('span');
     a.className='tag';a.textContent=x.kind==='exit'?'청산':x.d==='up'?'▲ 롱':'▼ 숏';a.style.background=x.kind==='exit'?'#ffd166':x.d==='up'?'#00e5ff':'#c13cff';a.style.color='#0b0e11';
@@ -568,7 +568,7 @@ async function alarmScan(){
     }}finally{alarmBusy=false;alarmSave();alarmDraw()}}
 function alarmTick(){if(!alarmOn)return;const P=dayOn?900:14400,now=Date.now()/1000,lc=Math.floor(now/P)*P;
   if(alarmLast!==lc&&now-lc>=8){alarmLast=lc;alarmScan()}}
-function alarmSet(on){alarmOn=on;$('alarmBtn').setAttribute('aria-pressed',on);try{lsSet('btcAlarm',on?'1':'0')}catch(e){}
+function alarmSet(on){alarmOn=on;$('alarmBtn').setAttribute('aria-pressed',on);$('alarmBtn').textContent=on?'🔔 알람 끄기':'🔔 알람 켜기';try{lsSet('btcAlarm',on?'1':'0')}catch(e){}
   clearInterval(alarmTimer);if(on){
     try{alarmCtx=alarmCtx||new (window.AudioContext||window.webkitAudioContext)();alarmCtx.resume&&alarmCtx.resume()}catch(e){}
     if('Notification' in window&&Notification.permission==='default')alarmPerm();
@@ -703,7 +703,7 @@ function earlyApply(){const bars=SB();
 let earlyS=null;
 function earlyInfo(S){if(S)earlyS=S;S=earlyS;const el=$('rEarly');if(!el)return;el.replaceChildren();el.style.color='';
   if(dayOn){el.textContent='단타 모드에선 안 씀';return}
-  if(!earlyOn){el.textContent='꺼짐 (차트 위 조기 진입 버튼)';return}
+  if(!earlyOn){el.textContent='꺼짐 (설정 > 보조지표 > 조기 진입)';return}
   const line=(t,col)=>{const d=document.createElement('div');d.textContent=t;if(col)d.style.color=col;el.append(d)};
   if(S&&S.live)line(`지금 조기 ${S.live.d>0?'롱':'숏'} 조건 충족 · ${fmt(S.live.p)} (${fmtT(S.live.t)}) · 마감 때 신호가 안 나오면 가짜 돌파`,'#ffd166');
   else line(earlyBusy?'1시간봉 확인 중…':earlyErr?'1시간봉을 못 불러왔어요':'이번 봉은 아직 조건 안 맞음');
@@ -1416,7 +1416,7 @@ function init(){
   $('compPct').addEventListener('input',compTable);$('compSeed').addEventListener('input',compTable);$('compLev').addEventListener('input',compTable);$('compSize').addEventListener('input',compTable);$('compMode').addEventListener('change',compTable);
   $('btSave').addEventListener('click',saveData);
   $('btCopy').addEventListener('click',copySummary);
-  $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});
+  $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});['indTog','alarmTog'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)}));
   $('modeTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m==='day')});
   candle=chart.addCandlestickSeries({upColor:'#9aa3ad',downColor:'#535b67',borderVisible:false,wickUpColor:'#9aa3ad',wickDownColor:'#535b67'});
   candle.attachPrimitive(netPrim);candle.attachPrimitive(hmPrim);candle.attachPrimitive(vpPrim);candle.attachPrimitive(sigPrim);
