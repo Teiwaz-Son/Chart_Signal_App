@@ -3,6 +3,15 @@ const KST=9*3600, WINDOW=40;let PIV=5;
 const $=id=>document.getElementById(id);
 let symbol='BTCUSDT',PD=2,plan=null,interval='1h', bars=[], daily=[], ws=null, chart, candle, stopS, entS, maS, weekly=[], vwS, token=0, plines=[];
 interval='4h';
+// 차트 시간대: 화면 봉(interval)은 자유롭게 고르고, 신호는 모드의 봉(스윙 4시간 · 단타 15분)으로 계산해서 지금 차트 봉 자리에 표시
+const IVS=[['1m','1분',60],['3m','3분',180],['5m','5분',300],['15m','15분',900],['30m','30분',1800],['1h','1시간',3600],['2h','2시간',7200],['4h','4시간',14400],['6h','6시간',21600],['12h','12시간',43200],['1d','1일',86400],['3d','3일',259200],['1w','1주',604800],['1M','1달',2592000]];
+const ivSec=iv=>(IVS.find(x=>x[0]===iv)||[0,0,14400])[2],ivNm=iv=>(IVS.find(x=>x[0]===iv)||[0,iv])[1];
+const bEnd=(t,iv=interval)=>{if(iv!=='1M')return t+ivSec(iv);const d=new Date((t-KST)*1000);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)/1000+KST}; // 봉이 끝나는 시각
+const modeIv=()=>dayOn?'15m':'4h',sameIv=()=>interval===modeIv();
+let sbars=[],sigVp=new Map(); // 신호 봉 (차트 봉과 같으면 bars를 그대로 씀)
+const SB=()=>sameIv()?bars:sbars;
+const leT=(arr,t)=>{let lo=0,hi=arr.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(arr[m].t<=t){r=m;lo=m+1}else hi=m-1}return r};
+const dispOf=t=>{const j=leT(bars,bEnd(t,modeIv())-1);return j>=0?bars[j].t:null}; // 신호 봉 → 그 봉이 마감된 순간이 들어 있는 차트 봉
 
 const ema=(a,n)=>{const k=2/(n+1),o=[];let p;a.forEach((v,i)=>{p=i?v*k+p*(1-k):v;o.push(p)});return o};
 const sma=(a,n)=>a.map((_,i)=>i<n-1?null:a.slice(i-n+1,i+1).reduce((s,v)=>s+v,0)/n);
@@ -31,14 +40,14 @@ let myMA=[],myS=[],show200=true,showVw=true,myOn=true;try{myOn=localStorage.getI
 const maFn=(k,a,n)=>k==='E'?ema(a,n):smaFast(a,n);
 function myCalc(d,B){
   const out=Array(B.length).fill(null);
-  if(d.tf==='4h'){const N=dayOn?d.n*16:d.n,m=maFn(d.kind,B.map(b=>b.c),N);return m.map((v,i)=>i+1<N?null:v)}
+  if(d.tf==='4h'){const rt=14400/ivSec(interval);if(rt<1)return out;const N=Math.round(d.n*rt),m=maFn(d.kind,B.map(b=>b.c),N);return m.map((v,i)=>i+1<N?null:v)}
   const src=d.tf==='1d'?daily:weekly,key=d.tf==='1d'?dayOf:weekOf;if(src.length<d.n)return out;
   // 계단 없이 부드럽게: 창을 4시간씩 밀어서 계산. 진행 중인 날·주는 지난 비율(f)만큼 지금 종가를 넣고, 가장 오래된 날·주는 그만큼 빼냄
   // f=1(날·주 마감)이면 정확히 그 날·주의 이평값, 다음 봉으로 끊김 없이 이어짐. 그 봉 시점까지의 정보만 씀
   const c=src.map(b=>b.c),N=d.n,P=d.tf==='1d'?86400:604800,st=K=>(d.tf==='1d'?K:K*7-3)*86400+KST;let k=-1;
   const ps=[0];c.forEach(v=>ps.push(ps[ps.length-1]+v));const e=d.kind==='E'?ema(c,N):null,al=2/(N+1);
   B.forEach((b,i)=>{const K=key(b.t);while(k+1<src.length&&key(src[k+1].t)<K)k++;if(k<N-1)return;
-    const f=Math.min(1,Math.max(0,(b.t+(dayOn?DAY_IV:14400)-st(K))/P));
+    const f=Math.min(1,Math.max(0,(bEnd(b.t)-st(K))/P));
     out[i]=e?e[k]+al*f*(b.c-e[k]):((1-f)*c[k-N+1]+ps[k+1]-ps[k-N+2]+f*b.c)/N});
   return out;
 }
@@ -369,16 +378,19 @@ function placeCd(txt){
   if(txt)cd.textContent=txt;cd.style.top=(y+11)+'px';cd.style.width=w+'px';cd.hidden=false;
 }
 function tick(){
-  const H=(dayOn?DAY_IV:14400)*1e3,now=Date.now(),next=Math.ceil((now+1)/H)*H,left=next-now;
-  const d=new Date(next),p=n=>String(n).padStart(2,'0');
-  const hh=Math.floor(left/3600e3),mm=Math.floor(left%3600e3/60e3),ss=Math.floor(left%60e3/1e3);
+  const H=ivSec(interval)*1e3,now=Date.now(),last=bars[bars.length-1];let next=last?(bEnd(last.t)-KST)*1000:0;
+  if(!(next>now))next=Math.ceil((now+1)/H)*H;const left=next-now;
+  const d=new Date(next),p=n=>String(n).padStart(2,'0'),hm=x=>`${p(x.getHours())}:${p(x.getMinutes())}`;
+  const dd=Math.floor(left/86400e3),hh=Math.floor(left%86400e3/3600e3),mm=Math.floor(left%3600e3/60e3),ss=Math.floor(left%60e3/1e3);
   $('close').innerHTML='';const b=document.createElement('b');
-  b.textContent=`${p(d.getHours())}:00`;
-  $('close').append(dayOn?'이번 15분봉 마감 ':'이번 4시간봉 마감 ',b,` · ${hh?hh+'시간 ':''}${p(mm)}분 ${p(ss)}초 남음`);
-  placeCd(`${p(hh)}:${p(mm)}:${p(ss)}`);
+  b.textContent=(left>=86400e3?`${d.getMonth()+1}/${d.getDate()} `:'')+hm(d);
+  $('close').append(`이번 ${ivNm(interval)}봉 마감 `,b,` · ${dd?dd+'일 ':''}${dd||hh?hh+'시간 ':''}${p(mm)}분 ${p(ss)}초 남음`);
+  if(!sameIv()){const S=ivSec(modeIv())*1e3,sn=new Date(Math.ceil((now+1)/S)*S),e=document.createElement('b');e.textContent=hm(sn);$('close').append(` · ${dayOn?'단타 15분':'스윙 4시간'} 신호 봉 마감 `,e)}
+  placeCd(`${dd?dd+'일 ':''}${p(hh)}:${p(mm)}:${p(ss)}`);
 }
 function render(){
-  const closed=bars.slice(0,-1);if(closed.length<80)return;
+  const sb=SB(),closed=sb.slice(0,-1);
+  if(closed.length<80){candle.setData(bars.map(b=>({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})));ohlcMain();return}
   const a=dayOn?dayAnalyse(closed):analyse(closed);
   $('prule').textContent=ruleOf();
   {const M=a.mac,el=$('rMac');if(el&&dayOn){el.textContent='단타 모드에선 안 씀';el.style.color=''}else if(el&&symP().noMacro){el.textContent='이 종목은 안 씀';el.style.color=''}else if(el){const L=macroBlock('up',M),S=macroBlock('down',M);
@@ -386,14 +398,16 @@ function render(){
   {const ax=$('rAdx'),v=a.adx;ax.textContent=v==null?'—':v.toFixed(1)+(v>=adxMinNow()?' · 충분 (신호 대기)':' · 약함 (진입 안 함)');
    const nt=$('rNext');nt.replaceChildren();if(!a.next.length)nt.textContent='—';a.next.forEach(N=>{const d=document.createElement('div');d.style.color=N.d==='up'?'#00e5ff':'#c13cff';const nm=(N.d==='up'?'롱':'숏')+(N.re?' 재진입':'');d.textContent=N.p==null?`${nm} · 새 ${N.d==='up'?'고점':'저점'}이 생긴 뒤`:`${nm} · 종가 ${fmt(N.p)} ${N.d==='up'?'위':'아래'}`;nt.append(d)});ax.style.color=v>=ADX_MIN?'var(--up)':'var(--warn)'}
   // 진입이 실제로 일어난 봉만 색칠(상승 진입 하늘색, 하락 진입 보라색), 나머지는 회색
-  const paint={};a.trades.forEach(x=>{paint[x.t]=x.d==='up'?'#00e5ff':'#c13cff'});
+  const paint={};a.trades.forEach(x=>{const k=dispOf(x.t);if(k!=null)paint[k]=x.d==='up'?'#00e5ff':'#c13cff'});
+  // 차트 봉마다 그 봉이 끝날 때까지 마감된 마지막 신호 봉 (차트 시간대 = 모드 봉이면 자기 자신)
+  const SS=ivSec(modeIv()),ki=bars.map(b=>leT(sb,bEnd(b.t)-SS)),kt=ki.map(j=>j>=0?sb[j].t:null);
   candle.setData(bars.map(b=>{const o={time:b.t,open:b.o,high:b.h,low:b.l,close:b.c};const p=paint[b.t];if(p){o.color=p;o.wickColor=p;o.borderColor=p}return o}));
   ohlcMain();
-  {const M=dayOn&&a.ma180;d180S.setData(M?bars.map((b,i)=>M[i]==null?{time:b.t}:{time:b.t,value:M[i]}):[])}
+  {const M=dayOn&&a.ma180;d180S.setData(M?bars.map((b,i)=>M[ki[i]]==null?{time:b.t}:{time:b.t,value:M[ki[i]]}):[])}
   adxDraw();
   lastA=a;earlyApply();earlyReq();nowCard(a,closed);
-  const sv=new Map(),ev=new Map(),first=new Set(),lastT=bars[bars.length-1].t;
-  a.trades.forEach(x=>{const end=x.xt||lastT;first.add(x.t);bars.forEach(b=>{if(b.t>=x.t&&b.t<=end&&(b.t<end||!x.xt||!a.trades.some(y=>y.t===end))){sv.set(b.t,x.stl&&x.stl[b.t]!=null?x.stl[b.t]:x.st);ev.set(b.t,x.en)}})});
+  const sv=new Map(),ev=new Map(),first=new Set();
+  a.trades.forEach(x=>{const end=x.xt||Infinity,ft=dispOf(x.t);if(ft!=null)first.add(ft);bars.forEach((b,i)=>{const k=kt[i];if(k!=null&&k>=x.t&&k<=end&&(k<end||!x.xt||!a.trades.some(y=>y.t===end))){sv.set(b.t,x.stl&&x.stl[k]!=null?x.stl[k]:x.st);ev.set(b.t,x.en)}})});
   // 선 시리즈는 빈 칸을 건너뛰고 다음 점과 이어 그리므로, 다음 거래 시작 점으로 이어지는 구간은 투명하게 (대각선 방지)
   const seg=m=>{const out=bars.map(b=>m.has(b.t)?{time:b.t,value:m.get(b.t)}:{time:b.t});let nextFirst=false;
     for(let i=out.length-1;i>=0;i--){const o=out[i];if(o.value===undefined)continue;if(nextFirst)o.color='rgba(0,0,0,0)';nextFirst=first.has(o.time)}return out};
@@ -555,8 +569,8 @@ function alarmCfgRead(){alarmCfg.syms=[...document.querySelectorAll('#alarmSyms 
 function head(){
   const b=bars[bars.length-1];if(!b)return;
   $('px').textContent='$'+fmt(b.c);
-  const o=bars[Math.max(0,bars.length-(dayOn?97:25))].c,d=(b.c-o)/o*100;
-  const ch=$('chg');ch.textContent=(d>=0?'+':'')+d.toFixed(2)+(dayOn?'% (24시간)':'% (4일)');ch.style.color=d>=0?'var(--up)':'var(--dn)';
+  const dy=ivSec(interval)<86400,o=bars[Math.max(0,dy?leT(bars,b.t-86400):bars.length-2)].c,d=(b.c-o)/o*100;
+  const ch=$('chg');ch.textContent=(d>=0?'+':'')+d.toFixed(2)+(dy?'% (24시간)':'% (전 봉 대비)');ch.style.color=d>=0?'var(--up)':'var(--dn)';
 }
 
 const toBar=k=>({t:Math.floor(k[0]/1000)+KST,o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]});
@@ -605,6 +619,10 @@ async function loadOlder(){
         if(my!==token)return;
         if(dd&&dd.length)daily=dd.map(toBar).filter(b=>b.t<daily[0].t).concat(daily);
       }
+      // 신호 봉을 따로 쓰면(차트 시간대 ≠ 모드 봉) 신호 봉도 차트 시작점까지 한 묶음씩 더
+      if(!sameIv()&&sbars.length&&older[0].t<sbars[0].t&&sbars.length<20000){
+        const sd=await klines(`&endTime=${(sbars[0].t-KST)*1000-1}`,modeIv());if(my!==token)return;
+        if(sd&&sd.length)sbars=sd.map(toBar).filter(b=>b.t<sbars[0].t).concat(sbars)}
       const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();
       bars=older.concat(bars);render();
       if(r)ts.setVisibleLogicalRange({from:r.from+older.length,to:r.to+older.length});
@@ -618,7 +636,7 @@ async function loadOlder(){
 // 이 봉 거래량이 벌써 평소 4시간치(20봉 평균)를 넘으면 진입. 종가에 진짜 신호가 안 나오면 가짜 돌파로 보고 종가에 정리.
 let earlyOn=true,lastA=null,earlyMap=new Map(),earlyBusy=false,earlyLiveAt=0,earlyErr=false;
 const EH=4*3600;
-function earlyCands(){
+function earlyCands(){const bars=SB();
   if(dayOn||!lastA||!lastA.ex)return[];const X=lastA.ex,SP=symP(),out=[],n=bars.length-1;
   for(let i=61;i<=n;i++){const P=X.pre[i];if(!P||!bars[i])continue;const d=P.st==='up'?-1:1,lv=d>0?P.ph:P.pl;if(lv==null)continue;
     if(!(X.ad[i-1]>=ADX_MIN)||X.va[i-1]==null)continue;const b=bars[i];
@@ -637,7 +655,7 @@ function earlyScan(c,sub){
     return{t:m.t+3600,p,rk,stop}}
   return null}
 let earlyH1=new Map(); // 1시간봉 모음 (종목|시각)
-async function earlyLoad(){
+async function earlyLoad(){const bars=SB();
   if(!earlyOn||earlyBusy||!lastA)return;const my=token,n=bars.length-1,key=i=>symbol+'|'+bars[i].t,hk=t=>symbol+'|'+t;
   const need=earlyCands().filter(c=>c.i===n?Date.now()-earlyLiveAt>60e3:!earlyMap.has(key(c.i))||earlyMap.get(key(c.i)).live);
   if(!need.length)return;earlyBusy=true;earlyInfo();
@@ -655,7 +673,7 @@ async function earlyLoad(){
   earlyApply();
 }
 function earlyReq(){if(earlyOn)earlyLoad()}
-function earlyApply(){
+function earlyApply(){const bars=SB();
   if(!lastA||!candle)return;const mk=lastA.marks.slice(),n=bars.length-1,S={nr:0,nf:0,fr:0,lead:0,gain:0,live:null};
   if(earlyOn)for(const c of earlyCands()){const e=earlyMap.get(symbol+'|'+bars[c.i].t);if(!e||!e.hit)continue;
     const b=bars[c.i],h=e.hit,up=c.d>0,nm=up?'롱':'숏',pos=up?'belowBar':'aboveBar';
@@ -664,7 +682,9 @@ function earlyApply(){
     if(real){S.nr++;S.lead+=(b.t+EH-h.t)/3600;S.gain+=(up?1:-1)*(real.en-h.p)/real.en*100;
       mk.push({time:b.t,position:pos,color:'#ffd166',shape:'circle',size:1.4,text:`조기 ${nm} ${fmtT(h.t)} · ${fmt(h.p)}`})}
     else{const R=(h.stop?-1:(up?1:-1)*(b.c-h.p)/h.rk)-h.p*FEE/h.rk;S.nf++;S.fr+=R}} // 가짜 돌파는 차트에 표시 안 하고 카드 합계에만
-  mk.sort((a,b)=>a.time-b.time);candle.setMarkers(mk);earlyInfo(S);
+  const big=ivSec(interval)>ivSec(modeIv()),mm=[];mk.forEach(m=>{if(big&&m.color==='#6b7480')return; // 더 큰 시간대에선 회색 '패스' 표시는 빼서 덜 복잡하게
+    const t=dispOf(m.time);if(t!=null)mm.push({...m,time:t})}); // 신호 봉 시각 → 지금 차트 봉 시각
+  mm.sort((a,b)=>a.time-b.time);candle.setMarkers(mm);earlyInfo(S);
 }
 let earlyS=null;
 function earlyInfo(S){if(S)earlyS=S;S=earlyS;const el=$('rEarly');if(!el)return;el.replaceChildren();el.style.color='';
@@ -675,7 +695,7 @@ function earlyInfo(S){if(S)earlyS=S;S=earlyS;const el=$('rEarly');if(!el)return;
   else line(earlyBusy?'1시간봉 확인 중…':earlyErr?'1시간봉을 못 불러왔어요':'이번 봉은 아직 조건 안 맞음');
   if(S&&(S.nr||S.nf))line(`불러온 구간: 진짜 ${S.nr}번 (평균 ${(S.lead/Math.max(1,S.nr)).toFixed(1)}시간 빨리, 진입가 ${(S.gain/Math.max(1,S.nr)).toFixed(2)}% 유리) · 가짜 ${S.nf}번 (${S.fr>=0?'+':''}${S.fr.toFixed(1)}R)`,'var(--mute)');
 }
-function dayUi(){interval=dayOn?'15m':'4h';document.querySelectorAll('#modeTabs button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='day')===dayOn));$('tfName').textContent=dayOn?'15분봉 단타 신호':'4시간봉 반전 신호';$('earlyBtn').disabled=dayOn;maUi()}
+function dayUi(){document.querySelectorAll('#modeTabs button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='day')===dayOn));$('tfName').textContent=`${ivNm(interval)} 차트 · ${dayOn?'단타 신호 (15분봉)':'스윙 신호 (4시간봉)'}`;ivUi();$('earlyBtn').disabled=dayOn;maUi()}
 function setFs(on){const w=$('chartWrap');if(!w)return;w.classList.toggle('fs',on);document.body.classList.toggle('fsOn',on);const b=$('fsBtn');b.setAttribute('aria-pressed',on);b.textContent=on?'전체 화면 끄기':'전체 화면';
   const de=document.documentElement;if(on&&de.requestFullscreen&&!document.fullscreenElement)de.requestFullscreen().catch(()=>{});if(!on&&document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
   if(on)window.scrollTo(0,0)}
@@ -697,20 +717,23 @@ function vpCompute(B,sub){
     for(let k=0;k<VP_BINS;k++){const a=lo+k*step,ov=Math.min(a+step,b.h)-Math.max(a,b.l);if(ov>0)v[k]+=b.v*ov/r}});
   return{lo,step,v,max:Math.max(...v)};
 }
-async function vpFetch(list){ // list: 4시간봉들(시간순), 최대 20개씩 5분봉 한 번에
-  const my=token,H=dayOn?DAY_IV:4*3600;
-  const groups=[];list.forEach(B=>{const g=groups[groups.length-1];if(g&&B.t-g[0].t<20*H)g.push(B);else groups.push([B])});
+// 캔들 하나를 40칸 안팎의 작은 봉으로 쪼갬 (4시간 → 5분봉, 1시간 → 1분봉, 1일 → 30분봉)
+const SUBS=['1m','3m','5m','15m','30m','1h','2h','4h','6h','12h'];
+const subIv=iv=>{let r='1m';for(const x of SUBS)if(ivSec(x)<=ivSec(iv)/40)r=x;return r};
+async function vpFetch(list,iv=interval){ // list: 캔들들(시간순), 작은 봉 1000개 안쪽씩 한 번에
+  const my=token,H=ivSec(iv),sub=subIv(iv),M=iv===interval?vpMap:sigVp,G=Math.max(1,Math.floor(960*ivSec(sub)/H));
+  const groups=[];list.forEach(B=>{const g=groups[groups.length-1];if(g&&B.t-g[0].t<G*H&&g.length<G)g.push(B);else groups.push([B])});
   for(const grp of groups){
-    const st=(grp[0].t-KST)*1000,en=(grp[grp.length-1].t+H-KST)*1000-1;
-    const d=await klines(`&startTime=${st}&endTime=${en}`,'5m');if(my!==token)return;vpErr=!d;if(!d){vpReq&&vpReq();return}
-    const sub=d.map(toBar);
-    grp.forEach(B=>{const p=vpCompute(B,sub.filter(x=>x.t>=B.t&&x.t<B.t+H));if(p)vpMap.set(B.t,p)});
+    const st=(grp[0].t-KST)*1000,en=(bEnd(grp[grp.length-1].t,iv)-KST)*1000-1;
+    const d=await klines(`&startTime=${st}&endTime=${en}`,sub);if(my!==token)return;vpErr=!d;if(!d){vpReq&&vpReq();return}
+    const sb=d.map(toBar);
+    grp.forEach(B=>{const e=bEnd(B.t,iv),p=vpCompute(B,sb.filter(x=>x.t>=B.t&&x.t<e));if(p)M.set(B.t,p)});
     vpReq&&vpReq();hmReq&&hmReq();
   }
 }
 // 그릴 선 목록: 거래량 급증 캔들의 선 + 돌파되면 돌파 봉까지 최근 30봉 중 거래량이 가장 큰 캔들의 선을 이어서(그것도 돌파되면 또 이어서)
 // 계산 시작점을 시간 기준 고정 칸(약 33일 단위)에 맞춰서, 새 봉이 생기거나 화면을 조금 옮겨도 시작점이 흔들리지 않게
-const vpFrom=i0=>{const k=Math.max(0,i0-VP_BACK);if(!bars.length)return 0;const S=200*4*3600,t0=Math.floor(bars[k].t/S)*S;let i=k;while(i>0&&bars[i-1].t>=t0)i--;return i};
+const vpFrom=i0=>{const k=Math.max(0,i0-VP_BACK);if(!bars.length)return 0;const S=200*ivSec(interval),t0=Math.floor(bars[k].t/S)*S;let i=k;while(i>0&&bars[i-1].t>=t0)i--;return i};
 function vpLines(from){
   // 마감된 봉만 보고 정하므로 한 번 그려진 선은 나중에 바뀌지 않음
   const n=bars.length,nc=n-1,res=[],missing=new Set(),seen=new Set();
@@ -723,7 +746,7 @@ function vpLines(from){
   return{res,missing};
 }
 async function vpLoad(){
-  if((!vpOn&&!hmOn)||vpBusy||!chart||bars.length<2)return;
+  if((!vpOn&&!hmOn)||vpBusy||!chart||bars.length<2||ivSec(interval)<300)return; // 1분·3분봉은 쪼갤 봉이 없어 안 그림
   const r=chart.timeScale().getVisibleLogicalRange();if(!r)return;
   const sp=chart.timeScale().timeToCoordinate(bars[1].t)-chart.timeScale().timeToCoordinate(bars[0].t);if(!(sp>=VP_MIN_SPACING))return;
   const i0=Math.max(0,Math.floor(r.from)),i1=Math.min(bars.length-1,Math.ceil(r.to));
@@ -737,7 +760,7 @@ async function vpLoad(){
 }
 // 화면에 선이 몇 개인지 버튼 옆에 알려줌 (안 보일 때 원인 확인용)
 let vpLast='',vpErr=false;
-function vpStatus(n){const t=!vpOn?'':vpErr?'5분봉을 못 불러와 선을 그릴 수 없어요':vpBusy?'최대 거래 가격 계산 중…':n?`흰 선 ${n}개`:'지금 화면엔 거래량이 터진 캔들 선이 없어요 · 축소해서 넓게 보세요';if(t!==vpLast){vpLast=t;const e=$('vpInfo');if(e)e.textContent=t}}
+function vpStatus(n){const t=!vpOn?'':vpErr?'작은 봉을 못 불러와 선을 그릴 수 없어요':vpBusy?'최대 거래 가격 계산 중…':n?`흰 선 ${n}개`:'지금 화면엔 거래량이 터진 캔들 선이 없어요 · 축소해서 넓게 보세요';if(t!==vpLast){vpLast=t;const e=$('vpInfo');if(e)e.textContent=t}}
 // 흰 선을 누르면 어느 캔들의 선인지, 왜 생겼는지 보여줌
 let vpDrawn=[];
 function vpExplain(p){
@@ -839,7 +862,7 @@ const vpPrim={
 // 진입 신호봉 POC: 진입이 일어난 4시간봉 안에서 거래가 가장 많았던 가격(5분봉, 24칸)에 노란 선 + 가격 글씨
 // '최대 거래 가격'(흰 선, 거래량 급증 캔들)과는 따로, 진입 봉에만 항상 표시
 let sigReq=null,sigBusy=false;
-const pocOf=t=>{const p=vpMap.get(t);return p&&p.max?p.lo+(p.v.indexOf(p.max)+0.5)*p.step:null};
+const pocOf=t=>{const p=(sameIv()?vpMap:sigVp).get(t);return p&&p.max?p.lo+(p.v.indexOf(p.max)+0.5)*p.step:null};
 const barIdx=t=>{let lo=0,hi=bars.length-1;while(lo<=hi){const m=(lo+hi)>>1;if(bars[m].t===t)return m;if(bars[m].t<t)lo=m+1;else hi=m-1}return -1};
 const sigPrim={
   attached(p){sigReq=p.requestUpdate},detached(){sigReq=null},updateAllViews(){},
@@ -848,15 +871,15 @@ const sigPrim={
     const sp=Math.abs(ts.timeToCoordinate(bars[1].t)-ts.timeToCoordinate(bars[0].t))||6;
     target.useBitmapCoordinateSpace(({context:ctx,horizontalPixelRatio:hr,verticalPixelRatio:vr})=>{
       const lw=Math.max(2,Math.round(2*vr)),w=Math.max(sp*2.2,12);ctx.font=`600 ${Math.round(11*vr)}px Noto Sans KR, system-ui`;ctx.textBaseline='middle';
-      for(const x of lastA.trades){const i=barIdx(x.t);if(i<0||i<r.from-3||i>r.to+3)continue;const p=pocOf(x.t);if(p==null)continue;
+      for(const x of lastA.trades){const i=barIdx(dispOf(x.t));if(i<0||i<r.from-3||i>r.to+3)continue;const p=pocOf(x.t);if(p==null)continue;
         const y=candle.priceToCoordinate(p),xc=ts.logicalToCoordinate(i);if(y==null||xc==null)continue;
         ctx.fillStyle='#ffe066';ctx.fillRect(Math.round((xc-w/2)*hr),Math.round(y*vr)-(lw>>1),Math.round(w*hr),lw);
         if(sp>=4){const s='POC '+fmt(p),tx=Math.round((xc+w/2+3)*hr),ty=Math.round(y*vr);ctx.lineWidth=Math.round(3*vr);ctx.strokeStyle='rgba(11,14,17,.85)';ctx.strokeText(s,tx,ty);ctx.fillText(s,tx,ty)}}
     })}})}]}
 };
 async function sigLoad(){
-  if(sigBusy||!lastA)return;const need=lastA.trades.map(x=>bars[barIdx(x.t)]).filter(b=>b&&!vpMap.has(b.t));
-  if(need.length){sigBusy=true;try{await vpFetch(need.slice(-80))}finally{sigBusy=false}}
+  if(sigBusy||!lastA)return;const sb=SB(),M=sameIv()?vpMap:sigVp,need=lastA.trades.map(x=>sb[leT(sb,x.t)]).filter(b=>b&&!M.has(b.t));
+  if(need.length){sigBusy=true;try{await vpFetch(need.slice(-80),modeIv())}finally{sigBusy=false}}
   sigReq&&sigReq();sigCard();
 }
 // 진입 위치 카드: 추가 진입 내역과 다음 추가 가격·권장 물량 (시드·손실 %를 넣으면 코인 수량도)
@@ -1039,13 +1062,27 @@ async function topLoad(force){
   topBusy=false;$('topRe').disabled=false;
 }
 
+// 신호 봉 불러오기 (차트 시간대가 모드 봉과 다를 때만). 마감 안 된 마지막 봉도 포함 (분석은 마감 봉만 씀)
+async function loadSig(pages){let all=[],end='';
+  for(let k=0;k<pages;k++){const d=await klinesR(end,modeIv(),3);if(!d||!d.length)break;all=d.map(toBar).filter(b=>!all.length||b.t<all[0].t).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}
+  return all}
+// 신호 봉 새로 받기: 따로 쓸 때 15초마다. 새 봉이 생기면(= 신호 봉 하나가 마감) 다시 계산
+let sigPollBusy=false;
+async function sigPoll(){if(sameIv()||!sbars.length||sigPollBusy)return;sigPollBusy=true;const my=token;
+  try{const d=await klines(`&startTime=${(sbars[sbars.length-1].t-KST)*1000}`,modeIv());if(my!==token||!d||!d.length)return;
+    const nb=d.map(toBar),n0=sbars.length;sbars=sbars.filter(b=>b.t<nb[0].t).concat(nb);if(sbars.length!==n0)render();else{earlyApply()}}finally{sigPollBusy=false}}
+function ivUi(){const box=$('ivBar');if(!box)return;
+  if(!box.children.length)IVS.forEach(([v,n])=>{const b=document.createElement('button');b.dataset.iv=v;b.textContent=n;box.append(b)});
+  [...box.children].forEach(b=>{b.setAttribute('aria-pressed',b.dataset.iv===interval);b.classList.toggle('sig',b.dataset.iv===modeIv());b.title=b.dataset.iv===modeIv()?`${dayOn?'단타':'스윙'} 신호를 계산하는 봉`:''})}
+function setIv(iv){if(iv===interval||!IVS.some(x=>x[0]===iv))return;interval=iv;try{localStorage.setItem('btcIv',iv)}catch(e){}dayUi();setSymbol(symbol);
+  const b=document.querySelector(`#ivBar [data-iv="${iv}"]`);b&&b.scrollIntoView({block:'nearest',inline:'nearest'})}
 function setSymbol(v){
   v=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;if(!/USDT$/.test(v))v+='USDT';
   symbol=v;
   const opt=[...$('sym').options].some(o=>o.value===v);$('sym').value=opt?v:'custom';$('symCustom').hidden=opt;if(!opt)$('symIn').value=base();
   $('symName').textContent=NAMES[base()]||base();
   document.title=(NAMES[base()]||base())+' · Chart Signal';
-  btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];daily=[];vpMap=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
+  btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];sbars=[];daily=[];vpMap=new Map();sigVp=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
   $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);$('ohlc').innerHTML='';stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   if(topList.length)topDraw();
@@ -1054,7 +1091,7 @@ function setSymbol(v){
 }
 async function load(){
   const my=++token;
-  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.i===interval));
+  ivUi();
   $('msg').hidden=false;$('msg').textContent='바이낸스에서 시세를 불러오는 중…';
   if(ws){ws.onclose=null;ws.close();ws=null}
   oldDone=false;loadingOld=false;$('hist').textContent='';
@@ -1063,9 +1100,9 @@ async function load(){
   if(my!==token)return;
   if(!data){const f=await klines('',interval,'spot');if(my!==token)return;if(f&&f.length){market='spot';data=f}}
   showMarket();
-  const [dd,wk]=await Promise.all([loadDaily(1),loadWeekly()]);
+  const [dd,wk,sg]=await Promise.all([loadDaily(1),loadWeekly(),sameIv()?null:loadSig(ivSec(interval)>ivSec(modeIv())?3:1)]);
   if(my!==token)return;
-  daily=dd;weekly=wk;
+  daily=dd;weekly=wk;sbars=sg||[];
   if(!data){$('msg').textContent=`${symbol} 시세를 불러오지 못했어요. 종목 이름이 맞는지, 인터넷이 연결됐는지 확인해 주세요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.`;setLive('off','연결 안 됨');return}
   bars=data.map(toBar);$('msg').hidden=true;try{localStorage.setItem('btcSym',symbol)}catch(e){}
   const lp=bars[bars.length-1].c;PD=lp>=1000?2:lp>=10?3:lp>=1?4:lp>=0.01?5:7;
@@ -1138,7 +1175,9 @@ function init(){
 
   tick();setInterval(tick,1000);
   try{maOn=localStorage.getItem('btcMa30')!=='0';const d=localStorage.getItem('btcMa30d');maOnD=d==null?maOn:d!=='0'}catch(e){} // 예전엔 하나였던 켜기를 단타에도 그대로 이어받음
-  try{dayOn=localStorage.getItem('btcDay')==='1'}catch(e){}dayUi();
+  try{dayOn=localStorage.getItem('btcDay')==='1'}catch(e){}
+  {let v=null;try{v=localStorage.getItem('btcIv')}catch(e){}interval=IVS.some(x=>x[0]===v)?v:modeIv()} // 처음엔 모드 봉 그대로
+  dayUi();$('ivBar').addEventListener('click',e=>{const b=e.target.closest('[data-iv]');if(b)setIv(b.dataset.iv)});setInterval(sigPoll,15e3);
   try{adxOn=localStorage.getItem('btcAdx')!=='0'}catch(e){}$('adxBtn').setAttribute('aria-pressed',adxOn);adxLayout();try{if(localStorage.getItem('btcSplit')==='1')sideSet(true)}catch(e){}alarmPanel();$('alarmCfg').addEventListener('change',alarmCfgRead);$('alarmAdd').addEventListener('click',()=>{const v=String($('alarmIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;const sym=/USDT$/.test(v)?v:v+'USDT';if(!alarmCfg.syms.includes(sym))alarmCfg.syms.push(sym);$('alarmIn').value='';alarmSave();alarmPanel();alarmDraw()});$('alarmTest').addEventListener('click',alarmTestRun);try{if(localStorage.getItem('btcAlarm')==='1')alarmSet(true);else alarmDraw()}catch(e){}
   cfgBuild();{let c=null;try{c=JSON.parse(localStorage.getItem('btcCfg')||'null');const a=JSON.parse(localStorage.getItem('btcAdxCfg')||'null');if(a&&!c)c={adxN:a.n,adxMin:a.min};if(c){if(c.dayMaD==null&&c.maD!=null)c.dayMaD=c.maD;if(c.dayAdxMin==null&&c.adxMin!=null)c.dayAdxMin=c.adxMin}}catch(e){}cfgApply(c||{},false);maUi()} // 예전 공통값은 15분 필터에도 그대로 이어받음
   $('setBtn').addEventListener('click',()=>cfgOpen(true));$('setClose').addEventListener('click',()=>cfgOpen(false));
