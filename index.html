@@ -239,6 +239,25 @@ body.setOn{overflow:hidden}
 .anhead{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);margin-bottom:6px}
 .anch{height:240px;margin-top:10px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .trbox{max-width:900px}
+.wlbar{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-top:6px}
+#wlSort{font:inherit;font-size:14px;padding:6px 8px;color:var(--ink);background:var(--in);border:1px solid var(--line);border-radius:6px}
+.wllist{margin-top:6px}
+#wlTab td,#wlTab th{white-space:normal}#wlTab td:first-child,#wlTab th:first-child{min-width:0;width:40%}
+.wlrow{display:block;width:100%;text-align:left;font:inherit;font-size:13px;line-height:1.5;color:var(--ink);background:none;border:0;border-bottom:1px solid var(--line);padding:9px 2px;cursor:pointer;font-variant-numeric:tabular-nums}
+.wlrow:active{background:rgba(255,255,255,.06)}
+.wlrow .r{float:right}
+.wlrow small{color:var(--mute);font-size:12px}
+.wlnote{font-size:13px;line-height:1.6;color:var(--ink);background:rgba(255,255,255,.04);border-radius:8px;padding:10px 12px;margin-top:10px}
+.wlnote li{margin:2px 0}
+.wlnote ul{margin:4px 0 0;padding-left:18px}
+.tran h3{font-size:15px;margin:16px 0 4px}
+.tran .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;font-variant-numeric:tabular-nums}
+.tran .kv span:nth-child(odd){color:var(--mute)}
+.tran .kv span:nth-child(even){text-align:right}
+.tran ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.6}
+.tran .bar{height:8px;border-radius:4px;background:var(--in);position:relative;margin:8px 0 2px;overflow:hidden}
+.tran .bar i{position:absolute;top:0;bottom:0}
+
 #btTab tr.td{cursor:pointer}#btTab tr.td:active td{background:rgba(255,255,255,.09)}
 
 .netcfg{background:var(--panel);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:14px}
@@ -428,7 +447,9 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
     <div id="save" class="saverow" hidden>
       <button id="btSave" class="btn2">데이터 파일로 저장</button>
       <button id="btCopy" class="btn2">결과 글로 복사</button>
+      <button id="anSave" class="btn2" type="button">분석 내용 저장 (Claude용)</button>
       <span id="saveMsg" class="live"></span>
+      <span id="anSaveMsg" class="live"></span>
     </div>
     <div id="rk" hidden>
       <h2 style="margin-top:18px">전체 성적</h2>
@@ -446,6 +467,16 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
       <p class="btd">위 복리 설정 그대로 거래했을 때 거래가 끝날 때마다의 계좌예요. 아래 빨간 칸은 그때까지 가장 높았던 계좌에서 얼마나 줄어 있었는지(낙폭 %)예요.</p>
       <h2 style="margin-top:18px">월별 수익</h2>
       <div id="anMo" class="anch"></div>
+      <h2 style="margin-top:18px">이익·손실 거래 비교</h2>
+      <p class="btd" id="wlSum" style="color:var(--ink)"></p>
+      <div class="scroll"><table id="wlTab" class="tab"></table></div>
+      <div id="wlNote" class="wlnote"></div>
+      <h2 style="margin-top:18px">거래 목록</h2>
+      <div class="wlbar"><div class="tabs" id="wlTabs" role="group" aria-label="거래 나눠 보기"><button data-f="all" aria-pressed="true">전체</button><button data-f="win" aria-pressed="false">이익</button><button data-f="loss" aria-pressed="false">손실</button></div>
+        <select id="wlSort" aria-label="정렬"><option value="new">최근 순</option><option value="old">오래된 순</option><option value="best">수익 큰 순</option><option value="worst">손실 큰 순</option><option value="long">보유 긴 순</option></select></div>
+      <div id="wlList" class="wllist"></div>
+      <button class="btn2" id="wlMore" type="button" hidden style="margin-top:8px;width:100%">더 보기</button>
+      <p class="btd" style="margin-top:8px">거래를 누르면 그 구간 차트와 자세한 분석이 열려요. 이익·손실은 수수료를 뺀 R 기준이에요.</p>
       <h2 style="margin-top:18px">연도별·월별 성적</h2>
       <button class="btn2" id="btAll" type="button" hidden style="margin-top:6px">월별 모두 펼치기</button>
       <div class="scroll"><table id="btTab" class="tab" hidden></table></div>
@@ -459,6 +490,7 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
     <div id="trInfo" class="btd" style="color:var(--ink);margin-top:8px"></div>
     <div id="trChart" class="anch" style="height:360px"></div>
     <div class="np" style="display:flex;gap:8px;margin-top:10px"><button class="btn2" id="trPrev" type="button">‹ 이전 거래</button><button class="btn2" id="trNext" type="button">다음 거래 ›</button></div>
+    <div id="trAn" class="tran"></div>
     <p class="btd" style="margin-top:10px">노란 점선은 진입가, 빨간 선은 손절선(움직였으면 그대로 따라가요), 흰 점선은 종료가, 주황 점선은 청산가(대략)예요. 화살표가 진입, 동그라미가 종료 봉이에요.</p>
   </div>
 </div>
@@ -660,6 +692,6 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=1"></script>
-<script src="app.js?v=97"></script>
+<script src="app.js?v=98"></script>
 
 </html>

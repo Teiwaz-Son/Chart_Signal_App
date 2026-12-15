@@ -1092,12 +1092,12 @@ function anCharts(){
     const d=new Date((x.t+iv)*1000),k=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1000,o=M.get(k)||{u:0,g:1};o.u+=c.pnl;o.g*=1+(compG.get(x)||0);M.set(k,o)});
   anEqS.setData(eq);anDdS.setData(dd);
   anMoS.setData([...M.keys()].sort((a,b)=>a-b).map(k=>{const o=M.get(k),v=money?o.u:(o.g-1)*100;return{time:k,value:v,color:v>=0?'#0ecb81':'#f6465d'}}));
-  anEqC.timeScale().fitContent();anMoC.timeScale().fitContent();
+  anEqC.timeScale().fitContent();anMoC.timeScale().fitContent();wlDraw();
 }
 function trOpen(n,keep){const pg=$('trPage'),was=!pg.hidden;
   if(n<0||!anList[n]){if(was){pg.hidden=true;ovPop('tr')}trCur=-1;return}
   trCur=n;const x=anList[n];pg.hidden=false;if(!was){ovPush('tr',()=>{pg.hidden=true;trCur=-1});pg.scrollTop=0}
-  $('trTitle').textContent=`${n+1}번째 거래 / ${anList.length}`;$('trInfo').innerHTML=anHtml[n]||'';$('trPrev').disabled=n<=0;$('trNext').disabled=n>=anList.length-1;
+  $('trTitle').textContent=`${n+1}번째 거래 / ${anList.length}`;$('trInfo').innerHTML=anHtml[n]||'';$('trPrev').disabled=n<=0;$('trNext').disabled=n>=anList.length-1;trAnalysis(n);
   requestAnimationFrame(()=>trDraw(x));
 }
 function trDraw(x){
@@ -1118,8 +1118,154 @@ function trDraw(x){
     if(c.liqP>lo-(hi-lo)*.5&&c.liqP<hi+(hi-lo)*.5)cs.createPriceLine({price:c.liqP,color:'#ff9f43',lineWidth:1,lineStyle:1,axisLabelVisible:true,title:'청산가'})}
   const mk=[{time:B[i].t,position:up?'belowBar':'aboveBar',color:'#fcd535',shape:up?'arrowUp':'arrowDown',text:(up?'롱 ':'숏 ')+'진입'}];
   if(x.xt!=null)mk.push({time:B[xi].t,position:up?'aboveBar':'belowBar',color:'#eaecef',shape:'circle',text:'종료'});
+  {const m=anM[trCur];if(m&&m.x===x){if(m.fi!==i&&m.mfe>0)mk.push({time:B[m.fi].t,position:up?'aboveBar':'belowBar',color:'#0ecb81',shape:'square',text:'최대 수익 '+fS(m.mfe,1,'R')});if(m.ai!==i&&m.mae>0)mk.push({time:B[m.ai].t,position:up?'belowBar':'aboveBar',color:'#f6465d',shape:'square',text:'최대 손실 '+fS(-m.mae,1,'R')})}}
   cs.setMarkers(mk.sort((a,b)=>a.time-b.time));
   trC.timeScale().fitContent();
+}
+// 이익·손실 거래 나눠 보기 + 거래별 자세한 분석
+// 거래마다: 보유 시간, 진행 중 최대 수익(MFE)·최대 손실(MAE), 진입 때 시장 상태(ADX·변동성·거래량·추세), 결과와 돈 계산
+let anMkey=null,anM=[],wlF='all',wlN=40,wlNotes=[];
+function anMetrics(){
+  const B=lastData&&lastData['4h'];if(!B||!B.length)return[];if(anMkey===lastData&&anM.length===anList.length)return anM;
+  const c=B.map(b=>b.c),v=B.map(b=>b.v),ad=adx(B,ADX_N,ADX_S),va=smaFast(v,20),e20=ema(c,20),m200=ma200(B),vw=vwapDaily(B);
+  const atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27);
+  const find=t=>{let lo=0,hi=B.length-1;while(lo<hi){const m=(lo+hi)>>1;if(B[m].t<t)lo=m+1;else hi=m}return lo};
+  const iv=ivSec(dayOn?'15m':'4h');
+  anM=anList.map(x=>{const i=find(x.t),xi=x.xt!=null?find(x.xt):i,up=x.d==='up',s=up?1:-1,r0=x.r0||Math.abs(x.en-x.st);
+    let fav=x.en,adv=x.en,fi=i,ai=i;
+    const stopIn=x.xt!=null&&x.exit===x.st; // 봉 안에서 손절가에 닿아 정리: 그 봉은 시가~손절가까지만 겪음
+    for(let k=i+1;k<=xi;k++){const b0=B[k],b=stopIn&&k===xi?{h:up?b0.o:Math.max(b0.o,x.exit),l:up?Math.min(b0.o,x.exit):b0.o}:b0;if(up){if(b.h>fav){fav=b.h;fi=k}if(b.l<adv){adv=b.l;ai=k}}else{if(b.l<fav){fav=b.l;fi=k}if(b.h>adv){adv=b.h;ai=k}}}
+    const mfe=s*(fav-x.en)/r0,mae=s*(x.en-adv)/r0,r=rOf(x),st0=x.stl?Object.values(x.stl)[0]:x.st;
+    const d=new Date((x.t+iv)*1000);
+    return{x,i,xi,r,win:r>0,up,bars:xi-i,hrs:(xi-i)*iv/3600,mfe:Math.max(0,mfe),mae:Math.max(0,mae),fav,adv,fi,ai,fBar:fi-i,aBar:ai-i,
+      mfeP:s*(fav-x.en)/x.en*100,maeP:s*(x.en-adv)/x.en*100,move:s*(x.exit-x.en)/x.en*100,spP:r0/x.en*100,st0,
+      adx:ad[i],atrP:atr[i]/c[i]*100,vol:va[i]?v[i]/va[i]:null,ch20:i>=20?(c[i]/c[i-20]-1)*100*s:null,dE20:e20[i]?(c[i]-e20[i])/e20[i]*100*s:null,
+      d200:m200[i]?(c[i]-m200[i])/m200[i]*100:null,dVw:vw[i]?(c[i]-vw[i])/vw[i]*100:null,hr:d.getUTCHours(),wd:d.getUTCDay(),side:x.side||'중립'}});
+  anMkey=lastData;return anM;
+}
+const avg=a=>{a=a.filter(v=>v!=null&&isFinite(v));return a.length?a.reduce((s,v)=>s+v,0)/a.length:null};
+const med=a=>{a=a.filter(v=>v!=null&&isFinite(v)).sort((p,q)=>p-q);return a.length?a[a.length>>1]:null};
+const fH=h=>h==null?'—':h>=48?(h/24).toFixed(1)+'일':h>=1?h.toFixed(h<10?1:0)+'시간':Math.round(h*60)+'분';
+const fN=(v,d=1,u='')=>v==null?'—':(+v).toFixed(d)+u;
+const fS=(v,d=1,u='')=>v==null?'—':(v>=0?'+':'')+(+v).toFixed(d)+u;
+const money=()=>{const c=anList.length&&compA.get(anList[0]);return c&&c.seed>0};
+function wlDraw(){
+  if(!lastData||!lastData.a||!$('wlTab'))return;const M=anMetrics(),W=M.filter(m=>m.win),L=M.filter(m=>!m.win),$$=money();
+  const pnl=m=>(compA.get(m.x)||{}).pnl||0,sumR=a=>a.reduce((s,m)=>s+m.r,0),sumU=a=>a.reduce((s,m)=>s+pnl(m),0);
+  const aw=avg(W.map(m=>m.r)),al=avg(L.map(m=>m.r)),gw=sumR(W),gl=-sumR(L);
+  let run=0,rw=0,rl=0,lr=0;M.forEach(m=>{if(m.win){run=run>0?run+1:1;rw=Math.max(rw,run)}else{run=run<0?run-1:-1;rl=Math.max(rl,-run)}});
+  const best=M.reduce((b,m)=>!b||m.r>b.r?m:b,null),worst=M.reduce((b,m)=>!b||m.r<b.r?m:b,null);
+  $('wlSum').textContent=M.length?`이익 ${W.length}회 · 손실 ${L.length}회 (승률 ${Math.round(W.length/M.length*100)}%) · 평균 이익 ${fS(aw,2,'R')} · 평균 손실 ${fS(al,2,'R')} · 손익비 ${aw&&al?(aw/-al).toFixed(2):'—'} · 프로핏 팩터 ${gl?(gw/gl).toFixed(2):'—'} · 거래당 기대값 ${fS(sumR(M)/M.length,2,'R')} · 최대 연속 이익 ${rw}회 · 최대 연속 손실 ${rl}회`:'거래 없음';
+  const rows=[['거래 수',a=>`${a.length}회`],['평균 R',a=>fS(avg(a.map(m=>m.r)),2,'R')],['합계 R',a=>fS(sumR(a),1,'R')]];
+  if($$)rows.push(['합계 수익금',a=>fU(sumU(a))+' USDT'],['평균 수익금',a=>a.length?fU(sumU(a)/a.length)+' USDT':'—']);
+  rows.push(['보유 시간 (중간값)',a=>fH(med(a.map(m=>m.hrs)))],['평균 보유 시간',a=>fH(avg(a.map(m=>m.hrs)))],
+    ['진행 중 최대 수익 (평균)',a=>fS(avg(a.map(m=>m.mfe)),2,'R')],['진행 중 최대 손실 (평균)',a=>fS(-avg(a.map(m=>m.mae)),2,'R')],
+    ['최대 수익이 1R 넘었던 비율',a=>a.length?Math.round(a.filter(m=>m.mfe>=1).length/a.length*100)+'%':'—'],
+    ['롱 비율',a=>a.length?Math.round(a.filter(m=>m.up).length/a.length*100)+'%':'—'],
+    ['순방향 비율',a=>a.length?Math.round(a.filter(m=>m.side==='순방향').length/a.length*100)+'%':'—'],
+    ['진입 때 ADX (평균)',a=>fN(avg(a.map(m=>m.adx)),1)],['진입 때 변동성 ATR (평균)',a=>fN(avg(a.map(m=>m.atrP)),2,'%')],
+    ['손절 폭 (평균)',a=>fN(avg(a.map(m=>m.spP)),2,'%')],['진입 봉 거래량 ÷ 20봉 평균',a=>fN(avg(a.map(m=>m.vol)),2,'배')],
+    ['진입 전 20봉 흐름 (진입 방향)',a=>fS(avg(a.map(m=>m.ch20)),2,'%')],['진입가와 20 EMA 거리',a=>fS(avg(a.map(m=>m.dE20)),2,'%')],
+    ['많이 나온 종료 사유',a=>{const k={};a.forEach(m=>{const w=(compA.get(m.x)||{}).liq?'청산':m.x.res;k[w]=(k[w]||0)+1});return Object.entries(k).sort((p,q)=>q[1]-p[1]).slice(0,2).map(([w,n])=>`${w} ${Math.round(n/a.length*100)}%`).join(', ')||'—'}],
+    ['많이 나온 진입 시각',a=>{const k=Array(6).fill(0);a.forEach(m=>k[Math.floor(m.hr/4)]++);const j=k.indexOf(Math.max(...k));return a.length?`${String(j*4).padStart(2,'0')}~${String(j*4+4).padStart(2,'0')}시 (${Math.round(k[j]/a.length*100)}%)`:'—'}]);
+  $('wlTab').innerHTML='<thead><tr><th>항목</th><th style="color:var(--up)">이익 거래</th><th style="color:var(--dn)">손실 거래</th></tr></thead><tbody>'+rows.map(([k,f])=>`<tr><td>${k}</td><td>${f(W)}</td><td>${f(L)}</td></tr>`).join('')+'</tbody>';
+  // 비교해서 눈에 띄는 차이를 글로
+  const N=[],dif=(a,b,th)=>a!=null&&b!=null&&Math.abs(a-b)>=th;
+  const wA=avg(W.map(m=>m.adx)),lA=avg(L.map(m=>m.adx));if(dif(wA,lA,2))N.push(`이익 거래는 진입 때 ADX가 평균 ${wA.toFixed(1)}, 손실 거래는 ${lA.toFixed(1)}이에요. ${wA>lA?'추세가 강할 때 들어간 거래가 더 잘 됐어요.':'오히려 추세가 덜 강할 때 들어간 거래가 더 잘 됐어요.'}`);
+  const wV=avg(W.map(m=>m.vol)),lV=avg(L.map(m=>m.vol));if(dif(wV,lV,0.2))N.push(`진입 봉 거래량이 이익 거래는 평균의 ${wV.toFixed(2)}배, 손실 거래는 ${lV.toFixed(2)}배예요.`);
+  const wE=avg(W.map(m=>m.dE20)),lE=avg(L.map(m=>m.dE20));if(dif(wE,lE,0.3))N.push(`진입가가 20 EMA에서 진입 방향으로 떨어진 거리가 이익 ${wE.toFixed(2)}%, 손실 ${lE.toFixed(2)}%예요. ${lE>wE?'이미 많이 달린 뒤 따라 들어간 거래가 손실이 많았어요.':''}`);
+  const lM=L.filter(m=>m.mfe>=1);if(L.length&&lM.length)N.push(`손실 거래 ${L.length}회 중 ${lM.length}회(${Math.round(lM.length/L.length*100)}%)는 한때 +1R 넘게 수익이었어요. 이 거래들의 최대 수익은 평균 +${avg(lM.map(m=>m.mfe)).toFixed(2)}R이었어요. 부분 익절이나 본전 손절을 두면 줄일 수 있는 손실이에요.`);
+  const lF=L.filter(m=>m.mfe<0.3);if(L.length&&lF.length)N.push(`손실 거래 중 ${lF.length}회(${Math.round(lF.length/L.length*100)}%)는 진입 뒤 0.3R도 못 가고 바로 밀렸어요.`);
+  const wG=W.filter(m=>m.mfe>0&&m.r/m.mfe<0.5);if(W.length&&wG.length)N.push(`이익 거래 중 ${wG.length}회는 최대 수익의 절반도 못 지키고 끝났어요 (평균 최대 +${avg(wG.map(m=>m.mfe)).toFixed(2)}R → 실현 +${avg(wG.map(m=>m.r)).toFixed(2)}R).`);
+  const lo=a=>a.length?a.filter(m=>m.up).length/a.length:0,wL=lo(W),lL=lo(L);if(Math.abs(wL-lL)>=0.1)N.push(`롱 비율이 이익 ${Math.round(wL*100)}%, 손실 ${Math.round(lL*100)}%예요. ${wL>lL?'롱':'숏'} 쪽이 상대적으로 더 잘 됐어요.`);
+  const wH=med(W.map(m=>m.hrs)),lH=med(L.map(m=>m.hrs));if(wH!=null&&lH!=null)N.push(`보유 시간 중간값은 이익 ${fH(wH)}, 손실 ${fH(lH)}예요. 손실은 짧게, 이익은 길게 가는 게 추세 전략의 정상적인 모습이에요.`);
+  if(best&&worst)N.push(`가장 큰 이익은 ${fmtDT(best.x.t+ivSec(dayOn?'15m':'4h'))} ${best.up?'롱':'숏'} ${fS(best.r,2,'R')}, 가장 큰 손실은 ${fmtDT(worst.x.t+ivSec(dayOn?'15m':'4h'))} ${worst.up?'롱':'숏'} ${fS(worst.r,2,'R')}이에요.`);
+  wlNotes=N;
+  $('wlNote').innerHTML=N.length?'<b>눈에 띄는 점</b><ul>'+N.map(s=>`<li>${s}</li>`).join('')+'</ul>':'';
+  wlList();
+}
+function wlList(){
+  const el=$('wlList');if(!el)return;const M=anMetrics(),$$=money(),iv=ivSec(dayOn?'15m':'4h');
+  let a=M.filter(m=>wlF==='all'||(wlF==='win'?m.win:!m.win));const so=$('wlSort').value;
+  a=a.slice().sort((p,q)=>so==='old'?p.x.t-q.x.t:so==='best'?q.r-p.r:so==='worst'?p.r-q.r:so==='long'?q.hrs-p.hrs:q.x.t-p.x.t);
+  el.innerHTML=a.slice(0,wlN).map(m=>{const c=compA.get(m.x)||{},n=anList.indexOf(m.x);
+    return `<button class="wlrow" type="button" data-n="${n}"><b style="color:${m.up?'var(--up)':'var(--dn)'}">${m.up?'롱':'숏'}</b> ${fmtDT(m.x.t+iv)} <span class="r">${fR(m.r)}${$$&&c.pnl!=null?` · <span style="color:${c.pnl>=0?'var(--up)':'var(--dn)'}">${fU(c.pnl)}</span>`:''}</span><br><small>보유 ${fH(m.hrs)} · 최대 수익 ${fS(m.mfe,1,'R')} · 최대 손실 ${fS(-m.mae,1,'R')} · ${c.liq?'청산':m.x.res} · ${m.side}</small></button>`}).join('')||'<p class="btd">거래 없음</p>';
+  $('wlMore').hidden=a.length<=wlN;$('wlMore').textContent=`더 보기 (${a.length-wlN}개 남음)`;
+}
+function trNotes(m,M,c,L0){const x=m.x,W=M.filter(q=>q.win),L=M.filter(q=>!q.win),G=m.win?W:L;
+  const N=[],aw=avg(W.map(q=>q.adx)),al=avg(L.map(q=>q.adx)),hg=med(G.map(q=>q.hrs));
+  if(c.liq)N.push(`청산된 거래예요. ${L0}배에서는 진입가에서 약 ${fN(Math.abs(c.liqP-x.en)/x.en*100,1,'%')} 불리하게 가면 청산되는데, 이 거래는 ${fN(m.maeP,2,'%')}까지 밀렸어요. 레버리지를 낮추면 피할 수 있었어요.`);
+  if(m.win){if(m.mfe>0&&m.r/m.mfe<0.5)N.push(`최대 ${fS(m.mfe,2,'R')}까지 갔는데 ${fS(m.r,2,'R')}로 끝나 수익의 절반 넘게 돌려줬어요. 추적 손절을 더 바짝 붙였다면 더 지킬 수 있었던 거래예요.`);
+    else if(m.mfe>0)N.push(`최대 수익의 ${Math.round(m.r/m.mfe*100)}%를 지키고 끝났어요.`);
+    if(m.mae>=0.7)N.push(`한때 ${fS(-m.mae,2,'R')}까지 밀려 손절선 가까이 갔다가 살아난 거래예요.`);
+    if(m.r>=3)N.push(`${fS(m.r,1,'R')}짜리 큰 수익 거래예요. 추세 전략 수익의 대부분은 이런 거래 몇 개에서 나와요.`)}
+  else{if(m.mfe>=1)N.push(`한때 ${fS(m.mfe,2,'R')}(${fS(m.mfeP,2,'%')})까지 수익이었는데 손실로 끝났어요. ${m.fBar}봉째에 최고였어요. 1R에서 손절을 본전으로 올리는 규칙이 있었다면 손실을 피했을 거래예요.`);
+    else if(m.mfe<0.3)N.push(`진입 뒤 ${fS(m.mfe,2,'R')}밖에 못 가고 바로 밀렸어요. 돌파가 실패한 거래(가짜 돌파)일 가능성이 커요.`);
+    if(m.fBar>m.aBar&&m.mfe>=0.5)N.push('먼저 크게 밀렸다가 반등했지만 결국 손실로 끝났어요.')}
+  if(m.adx!=null&&aw!=null&&al!=null&&Math.abs(aw-al)>=2){const nearW=Math.abs(m.adx-aw)<Math.abs(m.adx-al);N.push(`진입 때 ADX ${m.adx.toFixed(1)}은 ${nearW?'이익':'손실'} 거래들의 평균(${(nearW?aw:al).toFixed(1)})에 더 가까워요.`)}
+  if(m.vol!=null&&m.vol<0.8)N.push(`진입 봉 거래량이 평균의 ${m.vol.toFixed(2)}배로 적었어요. 거래량 없는 돌파는 실패하기 쉬워요.`);else if(m.vol!=null&&m.vol>=2)N.push(`진입 봉 거래량이 평균의 ${m.vol.toFixed(2)}배로 많았어요.`);
+  if(m.dE20!=null&&m.dE20>2)N.push(`진입가가 20 EMA보다 진입 방향으로 ${m.dE20.toFixed(2)}% 앞서 있었어요. 이미 꽤 달린 뒤 따라 들어간 셈이에요.`);
+  if(m.side==='역방향')N.push('200일선·VWAP 기준으로 큰 흐름과 반대 방향 진입이었어요.');
+  if(hg!=null)N.push(`보유 시간(${fH(m.hrs)})은 ${m.win?'이익':'손실'} 거래 중간값(${fH(hg)})보다 ${m.hrs>hg?'길어요':m.hrs<hg?'짧아요':'같아요'}.`);
+  const rk=M.slice().sort((p,q)=>q.r-p.r).indexOf(m)+1;N.push(`전체 ${M.length}개 거래 중 수익 순위 ${rk}위예요.`);
+  return N}
+function trAnalysis(n){
+  const el=$('trAn');if(!el)return;const M=anMetrics(),m=M[n];if(!m){el.innerHTML='';return}
+  const x=m.x,c=compA.get(x)||{},$$=c.seed>0,iv=ivSec(dayOn?'15m':'4h'),W=M.filter(q=>q.win),L=M.filter(q=>!q.win),G=m.win?W:L;
+  const kv=r=>'<div class="kv">'+r.filter(Boolean).map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join('')+'</div>';
+  const acc0=$$&&c.after!=null?c.seed*c.after-c.pnl:null,L0=parseFloat(String($('compLev').value).replace(/,/g,''))||1;
+  const fee=c.pos?c.pos*FEE:null,riskU=c.pos?c.pos*m.spP/100:null;
+  let h='<h3>결과</h3>'+kv([['결과',`${m.win?'<b style="color:var(--up)">이익</b>':'<b style="color:var(--dn)">손실</b>'} · ${c.liq?'청산':x.res}${x.why?' ('+x.why+')':''}`],['R',fR(m.r)],['가격 변화 (진입 방향)',fS(m.move,2,'%')],
+    $$&&['수익금',`<span style="color:${c.pnl>=0?'var(--up)':'var(--dn)'}">${fU(c.pnl)} USDT</span>`],$$&&acc0!=null&&['계좌',`${Math.round(acc0).toLocaleString('en-US')} → ${Math.round(c.seed*c.after).toLocaleString('en-US')} USDT (${fS((c.after/(c.after-c.pnl/c.seed)-1)*100,2,'%')})`],
+    ['보유 시간',`${fH(m.hrs)} (${m.bars}봉)`],['신호 시각',fmtDT(x.t+iv)],['종료 시각',x.xt!=null?fmtDT(x.xt+iv):'—']]);
+  h+='<h3>진입과 위험</h3>'+kv([['방향',`${m.up?'롱':'숏'} · ${m.side}`],['진입가',fmt(x.en)],['최초 손절가',`${fmt(m.st0)} (${fN(m.spP,2,'%')})`],Math.abs(x.st-m.st0)>1e-12&&['종료 때 손절가',fmt(x.st)],['종료가',fmt(x.exit)],
+    $$&&c.pos&&['진입 금액',`${Math.round(c.pos).toLocaleString('en-US')} USDT`],$$&&c.pos&&['증거금',`${Math.round(c.pos/L0).toLocaleString('en-US')} USDT (${L0}배)`],
+    $$&&riskU&&['손절 때 잃는 돈 (1R)',`${Math.round(riskU).toLocaleString('en-US')} USDT`],c.liqP&&['청산가',`${fmt(c.liqP)} (진입가에서 ${fN(Math.abs(c.liqP-x.en)/x.en*100,1,'%')})`],
+    $$&&fee&&['수수료 (왕복 0.1%)',`${fee.toLocaleString('en-US',{maximumFractionDigits:fee<10?2:0})} USDT`],x.adds&&x.adds.length&&['추가 진입',`${x.adds.length}번 (성적 계산에는 안 넣음)`]]);
+  // 진행 중 움직임 막대: 최대 손실 ~ 최대 수익 사이 어디서 끝났는지
+  const lo=-Math.max(m.mae,1)*1.15,hi=Math.max(m.mfe,0.5,m.r)*1.08,sp=hi-lo,pos=v=>((v-lo)/sp*100).toFixed(1)+'%';
+  h+='<h3>진행 중 움직임</h3>'+kv([['최대 수익 (MFE)',`${fS(m.mfe,2,'R')} · ${fS(m.mfeP,2,'%')} · ${fmt(m.fav)} · ${m.fBar}봉째`],['최대 손실 (MAE)',`${fS(-m.mae,2,'R')} · ${fS(-m.maeP,2,'%')} · ${fmt(m.adv)} · ${m.aBar}봉째`],
+    ['먼저 온 쪽',m.fBar===m.aBar?'같은 봉':m.fBar<m.aBar?'최대 수익이 먼저':'최대 손실이 먼저'],['최대 수익 중 지킨 비율',m.mfe>0&&m.r>0?fN(m.r/m.mfe*100,0,'%'):m.mfe>0?'못 지킴 (손실로 끝남)':'—']])
+    +`<div class="bar"><i style="left:${pos(lo)};width:${pos(0)};background:rgba(246,70,93,.35)"></i><i style="left:${pos(0)};right:0;background:rgba(14,203,129,.25)"></i><i style="left:${pos(m.r)};width:3px;background:#fcd535"></i></div><small class="live">빨강 = 최대 손실 쪽 · 초록 = 최대 수익 쪽 · 노란 선 = 실제로 끝난 곳</small>`;
+  const ga=f=>avg(G.map(f));
+  h+='<h3>진입 때 시장 상태</h3>'+kv([['ADX',`${fN(m.adx,1)} <small>(${m.win?'이익':'손실'} 거래 평균 ${fN(ga(q=>q.adx),1)})</small>`],['변동성 ATR',`${fN(m.atrP,2,'%')} <small>(평균 ${fN(ga(q=>q.atrP),2,'%')})</small>`],
+    ['거래량 ÷ 20봉 평균',`${fN(m.vol,2,'배')} <small>(평균 ${fN(ga(q=>q.vol),2,'배')})</small>`],['진입 전 20봉 흐름',`${fS(m.ch20,2,'%')} <small>(진입 방향 기준)</small>`],
+    ['20 EMA와 거리',`${fS(m.dE20,2,'%')} <small>(진입 방향 기준)</small>`],['200일선과 거리',fS(m.d200,2,'%')],['VWAP와 거리',fS(m.dVw,2,'%')],['요일·시각',`${'일월화수목금토'[m.wd]}요일 ${String(m.hr).padStart(2,'0')}시`]]);
+  const N=trNotes(m,M,c,L0);
+  h+='<h3>분석</h3><ul>'+N.map(s=>`<li>${s}</li>`).join('')+'</ul>';
+  el.innerHTML=h;
+}
+// 분석 내용 저장: Claude에게 올려 신호 개선 자료로 쓰도록 구조가 분명한 JSON (+ 사람이 읽을 요약)
+function anExport(){
+  if(!lastData||!lastData.a||!anList.length){$('anSaveMsg').textContent='먼저 과거 데이터 분석을 돌려 주세요.';return}
+  wlDraw();const M=anMetrics(),iv=ivSec(dayOn?'15m':'4h'),L0=parseFloat(String($('compLev').value).replace(/,/g,''))||1,num=v=>v==null||!isFinite(v)?null:+(+v).toFixed(4);
+  const W=M.filter(m=>m.win),Ls=M.filter(m=>!m.win),D=lastData['4h'],grp=a=>({count:a.length,avgR:num(avg(a.map(m=>m.r))),sumR:num(a.reduce((s,m)=>s+m.r,0)),sumUSDT:num(a.reduce((s,m)=>s+((compA.get(m.x)||{}).pnl||0),0)),
+    medianHoldHours:num(med(a.map(m=>m.hrs))),avgMFE_R:num(avg(a.map(m=>m.mfe))),avgMAE_R:num(avg(a.map(m=>m.mae))),longRatio:num(a.length?a.filter(m=>m.up).length/a.length:null),
+    alignedRatio:num(a.length?a.filter(m=>m.side==='순방향').length/a.length:null),avgADX:num(avg(a.map(m=>m.adx))),avgATRpct:num(avg(a.map(m=>m.atrP))),avgStopPct:num(avg(a.map(m=>m.spP))),
+    avgVolRatio:num(avg(a.map(m=>m.vol))),avgChange20pct:num(avg(a.map(m=>m.ch20))),avgDistEMA20pct:num(avg(a.map(m=>m.dE20)))});
+  const out={
+    format:'chart-signal-analysis',version:1,saved:new Date().toISOString(),
+    guide:'백테스트 거래별 분석. 각 trade의 R은 수수료(왕복 0.1%) 반영, 1R=최초 손절 폭. mfeR/maeR은 진입~종료 사이 고가·저가 기준 최대 유리/불리 움직임(R). entry.* 지표는 신호 봉 마감 기준. pct 값은 진입 방향 기준(+면 유리)이 표시된 항목만 방향 기준. 시각은 한국 시각(KST).',
+    symbol,market,mode:dayOn?'day-15m':'swing-4h',barInterval:dayOn?'15m':'4h',rule:ruleOf(),
+    settings:{cfg:typeof cfgV==='object'?cfgV:null,adx:{n:ADX_N,smooth:ADX_S,min:adxMinNow()},maDays:maDNow(),maFilter:maOnNow(),fee:FEE},
+    period:{from:D&&D.length?fmtDT(D[0].t):null,to:D&&D.length?fmtDT(D[D.length-1].t):null,bars:D?D.length:0},
+    compounding:{seedUSDT:parseFloat(String($('compSeed').value).replace(/,/g,''))||0,mode:$('compMode').value,entryPct:+$('compSize').value||null,riskPct:+$('compPct').value||null,leverage:L0,result:$('compInfo').textContent+' | '+tableText('compTab').replace(/\n/g,' / ')},
+    summary:{trades:M.length,wins:W.length,losses:Ls.length,winRate:num(M.length?W.length/M.length:null),text:$('wlSum').textContent},
+    winVsLoss:{win:grp(W),loss:grp(Ls)},observations:wlNotes,
+    monthly:monthText.trim().split('\n').filter(l=>!/^\s/.test(l)),
+    trades:M.map((m,k)=>{const x=m.x,c=compA.get(x)||{};return{
+      n:k+1,dir:m.up?'long':'short',side:m.side,result:m.win?'win':'loss',exitReason:c.liq?'청산':x.res+(x.why?' ('+x.why+')':''),
+      signalTime:fmtDT(x.t+iv),exitTime:x.xt!=null?fmtDT(x.xt+iv):null,holdBars:m.bars,holdHours:num(m.hrs),
+      entry:num(x.en),stopInitial:num(m.st0),stopAtExit:num(x.st),exit:num(x.exit),liqPrice:num(c.liqP),stopPct:num(m.spP),
+      R:num(m.r),movePct:num(m.move),pnlUSDT:num(c.pnl),positionUSDT:num(c.pos),accountAfterX:num(c.after),
+      mfeR:num(m.mfe),maeR:num(m.mae),mfePct:num(m.mfeP),maePct:num(m.maeP),mfeBar:m.fBar,maeBar:m.aBar,keptOfMFE:m.mfe>0?num(m.r/m.mfe):null,
+      entryState:{adx:num(m.adx),atrPct:num(m.atrP),volRatio20:num(m.vol),change20pctDir:num(m.ch20),distEMA20pctDir:num(m.dE20),dist200dPct:num(m.d200),distVWAPpct:num(m.dVw),weekday:'일월화수목금토'[m.wd],hour:m.hr},
+      adds:x.adds?x.adds.length:0,notes:trNotes(m,M,c,L0).map(s=>s.replace(/<[^>]+>/g,''))}})};
+  out.readme=`[${base()} ${dayOn?'15분봉 단타':'4시간봉 스윙'} 백테스트 분석 · ${fmtDT(Math.floor(Date.now()/1000)+KST)}]\n규칙: ${out.rule}\n기간: ${out.period.from} ~ ${out.period.to}\n${out.summary.text}\n\n이익 vs 손실\n${tableText('wlTab')}\n\n눈에 띄는 점\n${wlNotes.map(s=>'- '+s.replace(/<[^>]+>/g,'')).join('\n')}`;
+  const d=new Date(),p=n=>String(n).padStart(2,'0'),blob=new Blob([JSON.stringify(out,null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${base().toLowerCase()}-analysis-${dayOn?'day':'swing'}-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  $('anSaveMsg').textContent=`저장했어요 (${(blob.size/1024).toFixed(0)}KB, 거래 ${M.length}개). 이 파일을 Claude 채팅에 올리면 신호 개선에 쓸 수 있어요.`;
 }
 // 불러온 과거 봉은 종목·봉 단위별로 보관 → 설정을 바꾸거나 다시 실행할 때 새 봉만 받아서 붙임
 let btCache={},btTok=0;
@@ -1562,6 +1708,9 @@ function init(){
   $('btRun').addEventListener('click',backtest);$('anClose').addEventListener('click',()=>anOpen(false));
   $('trClose').addEventListener('click',()=>trOpen(-1));$('trPrev').addEventListener('click',()=>trOpen(trCur-1,true));$('trNext').addEventListener('click',()=>trOpen(trCur+1,true));
   $('trPage').addEventListener('click',e=>{if(e.target===e.currentTarget)trOpen(-1)});
+  $('wlTabs').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;wlF=b.dataset.f;wlN=40;document.querySelectorAll('#wlTabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));wlList()});
+  $('wlSort').addEventListener('change',()=>{wlN=40;wlList()});$('wlMore').addEventListener('click',()=>{wlN+=40;wlList()});$('anSave').addEventListener('click',anExport);
+  $('wlList').addEventListener('click',e=>{const b=e.target.closest('.wlrow');if(b)trOpen(+b.dataset.n)});
   document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('trPage').hidden)trOpen(-1);else if(!$('anPage').hidden&&$('setPage').hidden&&$('symPage').hidden)anOpen(false)});
   $('topRe').addEventListener('click',()=>topLoad(true));
   $('topList').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b&&b.dataset.s){setSymbol(b.dataset.s);$('chart').scrollIntoView({block:'nearest',behavior:'smooth'})}});
