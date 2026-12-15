@@ -102,10 +102,11 @@ body.fsOn{overflow:hidden}
 #setPage{position:fixed;inset:0;z-index:50;background:rgba(5,7,9,.72);overflow-y:auto;padding:16px}
 .setbox{max-width:560px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px 18px}
 .sethead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:17px}
-#cfgList h3,.setbox>h3{font-size:14px;color:var(--mute);font-weight:600;margin:16px 0 4px;border-top:1px solid var(--line);padding-top:10px}
+#cfgF h3,#cfgI h3,.setbox h3{font-size:14px;color:var(--mute);font-weight:600;margin:16px 0 4px;border-top:1px solid var(--line);padding-top:10px}
 .cfgrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;font-size:14px}
 .cfgrow.chg>span:first-child{color:var(--warn)}
 .cfgin{display:flex;align-items:center;gap:6px;flex:none}
+.cfgrow input[type=checkbox]{width:20px;height:20px;accent-color:#f0b90b;flex:none}
 .cfgin input{width:5.2em;font:inherit;font-size:15px;padding:6px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px}
 .cfgin small{color:var(--mute);font-size:12px;min-width:6.5em}
 body.setOn{overflow:hidden}
@@ -179,9 +180,12 @@ aside{display:flex;flex-direction:column;gap:12px}
 
 <div id="setPage" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
   <div class="setbox">
-    <div class="sethead"><b id="setTitle">설정 · 보조지표와 필터</b><button class="btn2" id="setClose">닫기</button></div>
+    <div class="sethead"><b id="setTitle">설정</b><button class="btn2" id="setClose">닫기</button></div>
     <p class="live" id="cfgInfo">모두 기본값이에요</p>
-    <div id="cfgList"></div>
+    <div class="tabs" id="setTabs" role="group" aria-label="설정 묶음" style="margin-top:8px"><button data-t="f" aria-pressed="true">필터</button><button data-t="i" aria-pressed="false">보조지표</button><button data-t="a" aria-pressed="false">알람</button></div>
+    <div data-tab="f"><div id="cfgF"></div></div>
+    <div data-tab="i" hidden>
+    <div id="cfgI"></div>
     <h3>이평선</h3>
     <div id="maCfg" class="netcfg">
       <div class="np"><b>이평선 설정</b> <span class="live">켜기 · 기준 · 종류 · 기간 · 색 · 굵기</span></div>
@@ -189,14 +193,6 @@ aside{display:flex;flex-direction:column;gap:12px}
       <div class="np"><button class="btn2" id="myAdd">+ 이평선 추가</button><button class="btn2" id="myReset">처음대로</button></div>
       <div class="np live" style="border-top:1px solid var(--line);padding-top:6px;margin-top:4px">신호 기준선</div>
       <div class="np"><label><input type="checkbox" id="my200"> 200일선</label><label><input type="checkbox" id="myVw"> VWAP</label></div>
-    </div>
-    <h3>알람</h3>
-    <div id="alarmCfg" class="netcfg">
-      <div class="np"><b>감시 종목</b></div>
-      <div class="np" id="alarmSyms"></div>
-      <div class="np"><input id="alarmIn" placeholder="예: SUI" autocapitalize="characters" style="width:7em;text-align:left"><button class="btn2" id="alarmAdd" type="button">종목 추가</button></div>
-      <div class="np"><label><input type="checkbox" id="alarmExit"> 청산 신호도 알림</label><label><input type="checkbox" id="alarmSound"> 소리</label><button class="btn2" id="alarmTest" type="button">알림 시험</button></div>
-      <div class="np" id="alarmStat" style="font-size:13px"></div>
     </div>
     <h3>그물망</h3>
     <div id="netCfg" class="netcfg">
@@ -207,6 +203,17 @@ aside{display:flex;flex-direction:column;gap:12px}
         <label>간격 <input id="netStep" inputmode="numeric"></label>
         <label>개수 <input id="netCount" inputmode="numeric"></label>
       </div>
+    </div>
+    </div>
+    <div data-tab="a" hidden>
+    <h3>알람</h3>
+    <div id="alarmCfg" class="netcfg">
+      <div class="np"><b>감시 종목</b></div>
+      <div class="np" id="alarmSyms"></div>
+      <div class="np"><input id="alarmIn" placeholder="예: SUI" autocapitalize="characters" style="width:7em;text-align:left"><button class="btn2" id="alarmAdd" type="button">종목 추가</button></div>
+      <div class="np"><label><input type="checkbox" id="alarmExit"> 청산 신호도 알림</label><label><input type="checkbox" id="alarmSound"> 소리</label><button class="btn2" id="alarmTest" type="button">알림 시험</button></div>
+      <div class="np" id="alarmStat" style="font-size:13px"></div>
+    </div>
     </div>
     <div class="np" style="margin-top:12px"><button class="btn2" id="cfgReset">모두 기본값으로</button></div>
   </div>
@@ -223,7 +230,7 @@ aside{display:flex;flex-direction:column;gap:12px}
           <option value="custom">직접 입력…</option>
         </select>
         <div class="tabs" id="modeTabs" role="group" aria-label="매매 방식"><button data-m="swing" aria-pressed="true" title="4시간봉 추세 반전 신호, 며칠~몇 주 보유">스윙 (4시간)</button><button data-m="day" aria-pressed="false" title="15분봉 180선 돌파 신호, 보통 반나절 안팎 보유">단타 (15분)</button></div>
-        <button class="btn2" id="setBtn" title="보조지표·필터 속성값 바꾸기">⚙ 설정</button>
+        <button class="btn2" id="setBtn" title="필터·보조지표 속성값 바꾸기">⚙ 설정</button>
         <span id="symCustom" hidden><input id="symIn" placeholder="예: SUI" autocapitalize="characters"><button id="symGo" class="btn2">적용</button></span>
       </div>
       <h1><span id="symName">비트코인</span> <span id="tfName">4시간봉 반전 신호</span></h1>
@@ -247,7 +254,7 @@ aside{display:flex;flex-direction:column;gap:12px}
         <button data-a="bt" id="btNav" title="과거 데이터로 지금 규칙의 성적 계산 (결과는 아래로 이동)">과거 데이터 분석</button>
         <button data-a="alarm" id="alarmBtn" aria-pressed="false" title="감시 종목에 신호가 나면 알림">알람</button>
         <button data-a="split" id="splitBtn" aria-pressed="false" title="15분봉과 4시간봉을 같이 보기">화면 분할</button>
-        <button data-a="ma30" id="ma30Btn" aria-pressed="true" title="켜면 30일선 위 롱만·아래 숏만(5% 넘게 멀면 건너뜀), 손절은 종가 30일선 이탈. 끄면 예전 규칙(ATR 손절)">30일선 필터</button>
+        <button data-a="ma30" id="ma30Btn" aria-pressed="true" title="지금 보는 쪽(4시간 또는 15분)의 이평 필터 켜기·끄기. 켜면 이평선 위 롱만·아래 숏만(너무 멀면 건너뜀). 4시간은 손절도 종가 이평 이탈. 값은 ⚙ 설정 > 필터">이평 필터</button>
         <button data-a="top" id="topBtn" aria-pressed="false" title="바이낸스 선물에서 지금 추세가 가장 강한 10종목">추세 TOP10</button>
         <button data-a="early" id="earlyBtn" aria-pressed="true" title="4시간봉 마감 전에 1시간봉으로 돌파를 먼저 잡는 조기 진입 표시">조기 진입</button>
         <button data-a="vp" id="vpBtn" aria-pressed="true" title="캔들마다 거래가 가장 많았던 가격에 흰 선">최대 거래 가격</button>
@@ -333,6 +340,6 @@ aside{display:flex;flex-direction:column;gap:12px}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=81"></script>
+<script src="app.js?v=82"></script>
 
 </html>
