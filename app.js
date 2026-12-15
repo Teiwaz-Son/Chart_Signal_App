@@ -5,7 +5,7 @@ let symbol='BTCUSDT',PD=2,plan=null,interval='1h', bars=[], daily=[], ws=null, c
 interval='4h';
 // 종목별 설정: '따로 저장'을 켠 종목은 아래 키(필터·보조지표·이평선·그물망·표시 켜기)를 'btcP.<종목>.<키>'에 따로 저장
 // 켜지 않은 종목은 지금처럼 모두 같은 공통 설정을 씀
-const PK=new Set(['btcCfg','btcAdxCfg','btcMyMa','btcMyOn','btcShow','btcNetCfg','btcNet','btcAdx','btcEarly','btcVp','btcHm','btcMa30','btcMa30d']);
+const PK=new Set(['btcCfg','btcAdxCfg','btcMyMa','btcMyOn','btcShow','btcNetCfg','btcNet','btcAdx','btcEarly','btcVp','btcHm','btcMa30','btcMa30d','btcTa']);
 let profSyms=[];try{const a=JSON.parse(localStorage.getItem('btcProf')||'[]');if(Array.isArray(a))profSyms=a.filter(x=>typeof x==='string')}catch(e){}
 const profHas=s=>profSyms.includes(s);
 const lsKey=k=>PK.has(k)&&profHas(symbol)?'btcP.'+symbol+'.'+k:k;
@@ -403,6 +403,7 @@ function tick(){
   placeCd(`${dd?dd+'일 ':''}${p(hh)}:${p(mm)}:${p(ss)}`);
 }
 function render(){
+  taSoon();
   const sb=SB(),closed=sb.slice(0,-1);
   if(closed.length<80){candle.setData(bars.map(b=>({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})));ohlcMain();return}
   const a=dayOn?dayAnalyse(closed):analyse(closed);
@@ -1171,7 +1172,7 @@ function profLoad(){
   try{hmOn=lsGet('btcHm')==='1';netOn=lsGet('btcNet')==='1';vpOn=lsGet('btcVp')!=='0';earlyOn=lsGet('btcEarly')!=='0';adxOn=lsGet('btcAdx')!=='0'}catch(e){}
   let n=null;try{n=JSON.parse(lsGet('btcNetCfg')||'null')}catch(e){}netApply(n||NET_DEF,false);
   [['maBtn',myOn],['netBtn',netOn],['hmBtn',hmOn],['vpBtn',vpOn],['earlyBtn',earlyOn],['adxBtn',adxOn]].forEach(([id,v])=>$(id).setAttribute('aria-pressed',v));
-  adxLayout();if(!vpOn)vpStatus(0);
+  adxLayout();if(!vpOn)vpStatus(0);if(window.TA&&chart)taReload();
 }
 function profUi(){const nm=base();$('profNm').textContent=nm;const on=profHas(symbol);$('profOn').checked=on;
   $('profSub').textContent=on?`${nm}을(를) 보는 동안 바꾸는 설정은 ${nm}에만 저장돼요`:'꺼져 있으면 이 종목도 공통 설정을 써요';
@@ -1217,7 +1218,7 @@ function setSymbol(v){
   document.title=(NAMES[base()]||base())+' · Chart Signal';
   btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];sbars=[];daily=[];vpMap=new Map();sigVp=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);anClear();$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
-  $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);$('ohlc').innerHTML='';stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
+  $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);$('ohlc').innerHTML='';stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);taDraw();['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   if(topList.length)topDraw();
   if(splitOn)sideLoad(true);
   load();
@@ -1254,7 +1255,7 @@ function setLive(kind,text){liveKind=kind;const e=$('live'),d=document.createEle
 function applyBar(my,b){
   if(my!==token)return;
   const last=bars[bars.length-1];if(last&&b.t<last.t)return;
-  if(last&&last.t===b.t){bars[bars.length-1]=b;candle.update({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c});if(ohlcT==null||ohlcT===b.t)ohlcMain()}
+  if(last&&last.t===b.t){bars[bars.length-1]=b;candle.update({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c});taSoon();if(ohlcT==null||ohlcT===b.t)ohlcMain()}
   else{const nd=last&&dayOf(b.t)!==dayOf(last.t);bars.push(b);render();if(nd)loadDaily(1).then(d=>{if(my===token&&d.length){daily=d;render()}})}
   head();
 }
@@ -1306,7 +1307,7 @@ function fabUpd(){if(!chart)return;const ts=chart.timeScale(),r=ts.getVisibleLog
   const f=$('fab'),pw=chart.priceScale('right').width(),th=ts.height();if(pw&&f._pw!==pw){f._pw=pw;f.style.right=(pw+8)+'px'}if(th&&f._th!==th){f._th=th;f.style.bottom=(th+8)+'px'}}
 // 최신 봉으로: 위아래 칸(ADX)이 서로 범위를 맞추느라 움직이는 애니메이션이 멈춰 버려서, 한 번에 이동
 function goLatest(){if(chart)chart.timeScale().scrollToPosition(6,false);fabUpd()}
-function autoFit(){[chart,ichart,sideChart].forEach(c=>{if(c)c.priceScale('right').applyOptions({autoScale:true})});fabUpd()}
+function autoFit(){[chart,ichart,sideChart,...[...taObj.values()].map(o=>o.pc)].forEach(c=>{if(c)c.priceScale('right').applyOptions({autoScale:true})});fabUpd()}
 
 // 종목 고르기 시트: 검색 · 즐겨찾기(★) · 최근 본 종목 · 바이낸스 선물 전체(거래량 순)와 현재가·24시간 등락
 const FAV_DEF=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT'];
@@ -1362,6 +1363,97 @@ function uxInit(){
 }
 
 // 오른쪽 가격축을 위아래로 밀면 봉 높이(세로 배율) 조정, 나머지 차트 영역은 화면 스크롤
+// ── 트레이딩뷰 보조지표: 설정 > 보조지표 목록에서 체크하면 차트에 올라가고, ⚙ 로 설정값 바꾸기 (계산은 ta.js) ──
+// 가격 위에 겹치는 지표는 메인 차트에, 나머지는 차트 아래 칸을 하나씩 만들어 그림. 켠 지표·설정값은 'btcTa'에 저장 (종목별 설정 대상)
+let taSt=[],taObj=new Map(),taTimer=null,taAt=0,taBusy=false,taG='all',taEdit=null,taCross=null;
+const TAL=window.TA?TA.LIST:[];
+function taLoad(){let a=null;try{a=JSON.parse(lsGet('btcTa')||'null')}catch(e){}taSt=(Array.isArray(a)?a:[]).filter(s=>s&&TA.byId(s.id)).map(s=>({id:s.id,on:!!s.on,p:TA.fix(TA.byId(s.id),s.p)}))}
+function taSave(){try{lsSet('btcTa',JSON.stringify(taSt))}catch(e){}}
+const taOf=id=>taSt.find(s=>s.id===id);
+const taFmt=v=>{const a=Math.abs(v);return a>=1e5?(v<0?'-':'')+fmtV(a):a>=100?v.toFixed(1):a>=1?v.toFixed(2):a===0?'0':v.toPrecision(3)};
+function taDrop(id){const o=taObj.get(id);if(!o)return;if(o.pc){o.pc.remove();o.el.remove()}else o.ser.forEach(s=>{try{chart.removeSeries(s)}catch(e){}});taObj.delete(id)}
+function taPane(x){const box=$('taPanes'),el=document.createElement('div');el.className='tapane';
+  const lab=document.createElement('div');lab.className='talab';const nm=document.createElement('button');nm.type='button';nm.dataset.cfg=x.id;nm.title='설정값 바꾸기';
+  const val=document.createElement('span');val.className='taval';const off=document.createElement('button');off.type='button';off.dataset.off=x.id;off.textContent='✕';off.title='차트에서 빼기';
+  lab.append(nm,off,val);el.append(lab);box.append(el);
+  const pc=LightweightCharts.createChart(el,{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:90,scaleMargins:{top:0.12,bottom:0.06}},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:8,visible:false},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:false},axisDoubleClickReset:true}});
+  // 이 칸을 손으로 움직일 때만 메인 차트를 따라오게 (데이터를 새로 넣을 때 생기는 범위 변화는 무시)
+  let act=0;['pointerdown','touchstart','wheel'].forEach(t=>el.addEventListener(t,()=>act=Date.now(),{passive:true,capture:true}));
+  pc.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(taBusy||!r||Date.now()-act>4000)return;taBusy=true;try{chart.timeScale().setVisibleLogicalRange(r)}catch(e){}taBusy=false});
+  pc.subscribeCrosshairMove(p=>taXs(pc,p));
+  return{el,pc,nm,val}}
+// 보이는 구간·십자선을 메인 차트와 모든 지표 칸이 같이 움직이게
+function taXs(src,p){if(taBusy)return;taBusy=true;try{const t=p&&p.time!=null?p.time:null;taCross=t;
+  [{pc:chart,s:candle},...[...taObj.values()].filter(o=>o.pc&&o.ser.length).map(o=>({pc:o.pc,s:o.ser[o.ser.length-1]}))].forEach(({pc,s})=>{if(pc===src)return;
+   if(t==null){pc.clearCrosshairPosition();return}const i=ohlcFind(bars,t),d=i>=0?(s===candle?{value:bars[i].c}:s.data()[i]):null,v=d&&d.value!=null?d.value:null;if(v!=null)pc.setCrosshairPosition(v,t,s);else pc.clearCrosshairPosition()});
+  if(src!==chart){ohlcT=t;ohlcMain()}}catch(e){}taBusy=false;taLegend()}
+function taSeries(o,x,pl,k){const host=o.pc||chart,ov=!o.pc,common={priceLineVisible:false,lastValueVisible:!ov,crosshairMarkerVisible:false,title:''};
+  if(x.vol)common.priceScaleId='taVol';else if(ov)common.autoscaleInfoProvider=()=>null;
+  const fmt=x.vol?{type:'custom',formatter:v=>fmtV(Math.abs(v))}:ov?{type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)}:{type:'custom',minMove:1e-9,formatter:taFmt};
+  let s;if(pl.t==='hist')s=host.addHistogramSeries({...common,priceFormat:fmt,lastValueVisible:false});
+  else if(pl.t==='pts')s=host.addLineSeries({...common,priceFormat:fmt,lineVisible:false,pointMarkersVisible:true,pointMarkersRadius:2,color:pl.c||'#2962FF',lastValueVisible:false});
+  else s=host.addLineSeries({...common,priceFormat:fmt,color:pl.c,lineWidth:pl.w||1,lastValueVisible:!ov&&k<3});
+  if(x.vol)chart.priceScale('taVol').applyOptions({scaleMargins:{top:0.8,bottom:0},visible:false});
+  return s}
+function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||!window.TA)return;
+  const on=taSt.filter(s=>s.on);[...taObj.keys()].forEach(id=>{if(!on.some(s=>s.id===id))taDrop(id)});
+  on.forEach(st=>{const x=TA.byId(st.id);let o=taObj.get(st.id);
+    if(!o){o={ser:[],hl:null,res:null};if(!x.ov)Object.assign(o,taPane(x));taObj.set(st.id,o)}
+    const r=bars.length?TA.calc(x,bars,st.p,{tz:KST}):{plots:[]};o.res=r;
+    if(o.ser.length!==r.plots.length&&bars.length){if(o.pc)o.ser.forEach(s=>o.pc.removeSeries(s));else o.ser.forEach(s=>chart.removeSeries(s));o.ser=r.plots.map((pl,k)=>taSeries(o,x,pl,k));o.hl=null}
+    r.plots.forEach((pl,k)=>{const s=o.ser[k];if(!s)return;s.setData(bars.map((b,i)=>{const v=pl.d[i];return v==null||(typeof v==='object'?!isFinite(v.v):!isFinite(v))?{time:b.t}:typeof v==='object'?{time:b.t,value:v.v,color:v.c}:{time:b.t,value:v}}))});
+    if(!bars.length)o.ser.forEach(s=>s.setData([]));
+    if(o.ser.length&&!o.hl&&r.hl){o.hl=r.hl.map(h=>o.ser[0].createPriceLine({price:h,color:'rgba(132,142,156,.45)',lineWidth:1,lineStyle:2,axisLabelVisible:false}))}
+    if(!o.pc&&!x.vol&&o.pd!==PD&&o.ser.length){o.pd=PD;o.ser.forEach(z=>z.applyOptions({priceFormat:{type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)}}))}
+    if(o.pc){o.nm.textContent=TA.label(x,st.p);const rg=chart.timeScale().getVisibleLogicalRange();if(rg){taBusy=true;try{o.pc.timeScale().setVisibleLogicalRange(rg)}catch(e){}taBusy=false}}});
+  // 지표 칸 순서 = 켠 순서
+  const box=$('taPanes');on.forEach(st=>{const o=taObj.get(st.id);if(o&&o.el)box.append(o.el)});box.hidden=!on.some(s=>!TA.byId(s.id).ov);
+  taLegend()}
+// 실시간 시세는 1초에 한 번만 다시 계산
+function taSoon(){if(!taSt.some(s=>s.on)&&!taObj.size)return;if(taTimer)return;const w=Math.max(0,1000-(Date.now()-taAt));taTimer=setTimeout(taDraw,w)}
+// 지표 이름 옆에 십자선 자리(없으면 마지막 봉) 값
+function taLegend(){const leg=$('taLeg');if(!leg)return;const i0=taCross==null?bars.length-1:ohlcFind(bars,taCross),i=i0<0?bars.length-1:i0;leg.replaceChildren();
+  const fv=(v,ov)=>v==null?'—':ov?fmt(v):taFmt(v);
+  taSt.filter(s=>s.on).forEach(st=>{const x=TA.byId(st.id),o=taObj.get(st.id);if(!o||!o.res)return;
+    const vals=o.res.plots.map(pl=>{const v=pl.d[i];const n=v&&typeof v==='object'?v.v:v;return{c:pl.c||(v&&v.c)||'#848e9c',n:N0(n)?null:n,lb:pl.n}}).filter(v=>v.n!=null).slice(0,7);
+    const spans=vals.map(v=>{const s=document.createElement('span');s.style.color=v.c;s.textContent=fv(v.n,x.ov&&!x.vol);return s});
+    if(o.pc){o.val.replaceChildren(...spans)}
+    else{const row=document.createElement('div');const b=document.createElement('button');b.type='button';b.dataset.cfg=x.id;b.textContent=TA.label(x,st.p);b.title='설정값 바꾸기';const off=document.createElement('button');off.type='button';off.dataset.off=x.id;off.textContent='✕';off.title='차트에서 빼기';row.append(b,off,...spans);leg.append(row)}});
+  const oh=$('ohlc');leg.style.top=(oh?oh.offsetTop+oh.offsetHeight+2:22)+'px';leg.hidden=!leg.childElementCount}
+const N0=v=>v==null||!isFinite(v);
+function taSet(id,on){let s=taOf(id);if(!s){s={id,on,p:TA.fix(TA.byId(id),{})};taSt.push(s)}else{s.on=on;if(on){taSt=taSt.filter(z=>z!==s);taSt.push(s)}}taSave();taDraw();taListDraw()}
+// 설정 > 보조지표: 검색 · 묶음 · 목록 (체크 = 차트에 적용, ⚙ = 설정값)
+function taListDraw(){const el=$('taList');if(!el||!window.TA)return;const q=$('taQ').value.trim().toLowerCase();el.replaceChildren();
+  const cnt=taSt.filter(s=>s.on).length;$('taCnt').textContent=cnt?`켠 지표 ${cnt}개`:'켠 지표 없음';
+  document.querySelectorAll('#taTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===taG));
+  const L=TAL.filter(x=>(taG==='all'||(taG==='on'?(taOf(x.id)||{}).on:x.g===taG))&&(!q||(x.n+' '+x.e+' '+x.id).toLowerCase().includes(q)));
+  if(!L.length){const p=document.createElement('p');p.className='live';p.textContent=taG==='on'&&!q?'아직 켠 지표가 없어요. 전체에서 체크해 보세요':'찾는 지표가 없어요';el.append(p);return}
+  L.forEach(x=>{const st=taOf(x.id),on=!!(st&&st.on),row=document.createElement('div');row.className='tarow';
+    const lb=document.createElement('label');const cb=document.createElement('input');cb.type='checkbox';cb.checked=on;cb.dataset.on=x.id;
+    const nm=document.createElement('span');nm.className='nm';const b=document.createElement('b');b.textContent=x.n;const sm=document.createElement('small');sm.textContent=x.e+' · '+(x.ov?'가격 위':'아래 칸')+' · '+TA.GROUPS[x.g];nm.append(b,sm);lb.append(cb,nm);
+    const g=document.createElement('button');g.type='button';g.className='btn2 tagear';g.dataset.gear=x.id;g.textContent='⚙';g.title='설정값';g.setAttribute('aria-expanded',taEdit===x.id);g.disabled=!x.p.length;if(!x.p.length)g.title='바꿀 설정값이 없어요';
+    row.append(lb,g);el.append(row);
+    if(taEdit===x.id&&x.p.length){const p=st?st.p:TA.fix(x,{}),box=document.createElement('div');box.className='taedit';
+      x.p.forEach(q=>{const l=document.createElement('label');l.textContent=q.l+' ';const i=document.createElement('input');i.inputMode='decimal';i.value=p[q.k];i.dataset.pk=q.k;i.dataset.id=x.id;l.append(i);box.append(l)});
+      const r=document.createElement('button');r.type='button';r.className='btn2';r.dataset.def=x.id;r.textContent='기본값';box.append(r);el.append(box)}})}
+function taCfg(id){taEdit=id;taG='all';$('taQ').value='';cfgOpen(true);cfgTab('i');taListDraw();setTimeout(()=>{const b=document.querySelector(`#taList [data-gear="${id}"]`);if(b)b.closest('.tarow').scrollIntoView({block:'center'})},50)}
+function taInit(){if(!window.TA)return;taLoad();
+  chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(taBusy||!r)return;taBusy=true;taObj.forEach(o=>{if(o.pc)try{o.pc.timeScale().setVisibleLogicalRange(r)}catch(e){}});taBusy=false});
+  chart.subscribeCrosshairMove(p=>taXs(chart,p));
+  const tabs=$('taTabs');tabs.replaceChildren();[['all','전체'],['on','켠 것'],...Object.entries(TA.GROUPS)].forEach(([g,t])=>{const b=document.createElement('button');b.type='button';b.dataset.g=g;b.textContent=t;tabs.append(b)});
+  $('taHd').textContent=`트레이딩뷰 보조지표 ${TAL.length}개`;
+  tabs.addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;taG=b.dataset.g;taListDraw();$('taList').scrollTop=0});
+  $('taQ').addEventListener('input',()=>{$('taList').scrollTop=0;taListDraw()});
+  const L=$('taList');
+  L.addEventListener('change',e=>{const t=e.target;if(t.dataset.on){taSet(t.dataset.on,t.checked);return}
+    if(t.dataset.pk){const x=TA.byId(t.dataset.id);let s=taOf(x.id);if(!s){s={id:x.id,on:false,p:TA.fix(x,{})};taSt.push(s)}s.p=TA.fix(x,{...s.p,[t.dataset.pk]:t.value});t.value=s.p[t.dataset.pk];taSave();if(s.on)taDraw()}});
+  L.addEventListener('click',e=>{const g=e.target.closest('[data-gear]'),d=e.target.closest('[data-def]');
+    if(g){taEdit=taEdit===g.dataset.gear?null:g.dataset.gear;taListDraw();return}
+    if(d){const x=TA.byId(d.dataset.def),s=taOf(x.id);if(s){s.p=TA.fix(x,{});taSave();if(s.on)taDraw()}taListDraw()}});
+  const pick=e=>{const c=e.target.closest('[data-cfg]'),o=e.target.closest('[data-off]');if(c)taCfg(c.dataset.cfg);else if(o)taSet(o.dataset.off,false)};
+  $('taLeg').addEventListener('click',pick);$('taPanes').addEventListener('click',pick);
+  taListDraw();taDraw()}
+function taReload(){taLoad();taDraw();taListDraw()}
 function axisTouch(el,get){el.addEventListener('touchstart',e=>{const c=get();if(!c||$('chartWrap').classList.contains('fs'))return;
   const t=e.touches[0],r=el.getBoundingClientRect();c.applyOptions({handleScroll:{vertTouchDrag:t.clientX>r.right-c.priceScale('right').width()}})},{capture:true,passive:true})}
 axisTouch($('chart'),()=>chart);axisTouch($('chart2'),()=>sideChart);
@@ -1419,7 +1511,7 @@ function init(){
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});['indTog','alarmTog'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)}));
   $('modeTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m==='day')});
   candle=chart.addCandlestickSeries({upColor:'#9aa3ad',downColor:'#535b67',borderVisible:false,wickUpColor:'#9aa3ad',wickDownColor:'#535b67'});
-  candle.attachPrimitive(netPrim);candle.attachPrimitive(hmPrim);candle.attachPrimitive(vpPrim);candle.attachPrimitive(sigPrim);
+  taInit();candle.attachPrimitive(netPrim);candle.attachPrimitive(hmPrim);candle.attachPrimitive(vpPrim);candle.attachPrimitive(sigPrim);
   try{hmOn=lsGet('btcHm')==='1';netOn=lsGet('btcNet')==='1'}catch(e){}$('netBtn').setAttribute('aria-pressed',netOn);
   {let c=null;try{c=JSON.parse(lsGet('btcNetCfg')||'null')}catch(e){}netApply(c||NET_DEF,false)}
   $('netCfg').addEventListener('change',cfgMark);
