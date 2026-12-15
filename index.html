@@ -213,7 +213,7 @@ body.setOn{overflow:hidden}
 .tab small,#btTab small{color:var(--mute);font-size:12px}
 .tab td.best,#btTab td.best{outline:2px solid var(--brand);outline-offset:-2px;border-radius:4px}
 .tab tr.cur td:first-child{font-weight:700}
-#btTab tr.yr{cursor:pointer}#btTab tr.yr td{font-weight:600}#btTab tr.yr .tw{display:inline-block;width:1.1em;color:var(--mute);font-size:15px}#btTab tr.mo td{background:rgba(255,255,255,.025);font-size:13px}#btTab tr.mo td:first-child{padding-left:1.6em;color:var(--mute)}
+#btTab tr.yr{cursor:pointer}#btTab tr.yr td{font-weight:600}#btTab tr.yr .tw{display:inline-block;width:1.1em;color:var(--mute);font-size:15px}#btTab tr.mo td{background:rgba(255,255,255,.025);font-size:13px}#btTab tr.mo td:first-child{padding-left:1.6em;color:var(--mute)}#btTab tr.mo[data-k]{cursor:pointer}#btTab tr.td td{text-align:left;white-space:normal;font-size:13px;line-height:1.55;padding:7px 6px 7px 2.6em;background:rgba(255,255,255,.05)}#btTab tr.td small{font-size:12px}
 @media(max-width:600px){#btTab{font-size:13px}#btTab th,#btTab td{padding:7px 4px}}
 #msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mute);z-index:5}
 
@@ -434,11 +434,12 @@ aside{display:flex;flex-direction:column;gap:8px}
       <h2 style="margin-top:18px">연도별·월별 성적</h2>
       <button class="btn2" id="btAll" type="button" hidden style="margin-top:6px">월별 모두 펼치기</button>
       <div class="scroll"><table id="btTab" class="tab" hidden></table></div>
+      <p class="btd">신호가 난 해·달 기준(한국 시각)이에요. 연도를 누르면 월별, 월을 누르면 그달 거래가 하나씩 나와요. 신호 시각은 신호 봉이 마감된 때이고 그 종가에 진입한 걸로 계산해요. 손절가는 진입 때 값이고, 이평선을 따라 움직였으면 종료 때 값도 같이 보여요. 청산가는 레버리지로 계산한 대략적인 값이에요. 종료 시각은 정리된 봉이 마감된 때라, 손절가에 닿아 정리된 경우 실제로는 그 봉 안의 어느 시점이에요. 수익금(USDT)은 위 복리 계산의 시드·물량 방법·레버리지 그대로 거래했을 때 금액이고, 수수료 0.1%는 빼고 펀딩비는 빠져 있어요.</p>
     </div>
   </section>
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=87"></script>
+<script src="app.js?v=88"></script>
 
 </html>
