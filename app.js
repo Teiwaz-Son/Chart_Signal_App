@@ -1094,10 +1094,16 @@ function anCharts(){
   anMoS.setData([...M.keys()].sort((a,b)=>a-b).map(k=>{const o=M.get(k),v=money?o.u:(o.g-1)*100;return{time:k,value:v,color:v>=0?'#0ecb81':'#f6465d'}}));
   anEqC.timeScale().fitContent();anMoC.timeScale().fitContent();wlDraw();
 }
-function trOpen(n,keep){const pg=$('trPage'),was=!pg.hidden;
+// 이전/다음 거래: 거래 목록의 이익·손실 탭에서 열었으면 그 탭 안에서(정렬 순서 그대로), 아니면 전체를 시간순으로
+let trSeq=null,trLab='';
+function trStep(d){const s=trSeq||anList.map((_,k)=>k),p=s.indexOf(trCur);if(p>=0&&s[p+d]!=null)trOpen(s[p+d],true)}
+function trOpen(n,keep,seq,lab){const pg=$('trPage'),was=!pg.hidden;
   if(n<0||!anList[n]){if(was){pg.hidden=true;ovPop('tr')}trCur=-1;return}
+  if(!keep){trSeq=seq||null;trLab=lab||''}
   trCur=n;const x=anList[n];pg.hidden=false;if(!was){ovPush('tr',()=>{pg.hidden=true;trCur=-1});pg.scrollTop=0}
-  $('trTitle').textContent=`${n+1}번째 거래 / ${anList.length}`;$('trInfo').innerHTML=anHtml[n]||'';$('trPrev').disabled=n<=0;$('trNext').disabled=n>=anList.length-1;trAnalysis(n);
+  const S=trSeq||anList.map((_,k)=>k),p=S.indexOf(n);
+  $('trTitle').textContent=trSeq?`${trLab} ${p+1} / ${S.length}`:`${n+1}번째 거래 / ${anList.length}`;$('trInfo').innerHTML=anHtml[n]||'';$('trPrev').disabled=p<=0;$('trNext').disabled=p<0||p>=S.length-1;
+  $('trPrev').textContent=`‹ 이전${trLab?' '+trLab:' 거래'}`;$('trNext').textContent=`다음${trLab?' '+trLab:' 거래'} ›`;trAnalysis(n);
   requestAnimationFrame(()=>trDraw(x));
 }
 function trDraw(x){
@@ -1124,7 +1130,7 @@ function trDraw(x){
 }
 // 이익·손실 거래 나눠 보기 + 거래별 자세한 분석
 // 거래마다: 보유 시간, 진행 중 최대 수익(MFE)·최대 손실(MAE), 진입 때 시장 상태(ADX·변동성·거래량·추세), 결과와 돈 계산
-let anMkey=null,anM=[],wlF='all',wlN=40,wlNotes=[];
+let anMkey=null,anM=[],wlF='all',wlN=40,wlNotes=[],wlSeq=[];
 function anMetrics(){
   const B=lastData&&lastData['4h'];if(!B||!B.length)return[];if(anMkey===lastData&&anM.length===anList.length)return anM;
   const c=B.map(b=>b.c),v=B.map(b=>b.v),ad=adx(B,ADX_N,ADX_S),va=smaFast(v,20),e20=ema(c,20),m200=ma200(B),vw=vwapDaily(B);
@@ -1188,6 +1194,7 @@ function wlList(){
   const el=$('wlList');if(!el)return;const M=anMetrics(),$$=money(),iv=ivSec(dayOn?'15m':'4h');
   let a=M.filter(m=>wlF==='all'||(wlF==='win'?m.win:!m.win));const so=$('wlSort').value;
   a=a.slice().sort((p,q)=>so==='old'?p.x.t-q.x.t:so==='best'?q.r-p.r:so==='worst'?p.r-q.r:so==='long'?q.hrs-p.hrs:q.x.t-p.x.t);
+  wlSeq=a.map(m=>anList.indexOf(m.x));
   el.innerHTML=a.slice(0,wlN).map(m=>{const c=compA.get(m.x)||{},n=anList.indexOf(m.x);
     return `<button class="wlrow" type="button" data-n="${n}"><b style="color:${m.up?'var(--up)':'var(--dn)'}">${m.up?'롱':'숏'}</b> ${fmtDT(m.x.t+iv)} <span class="r">${fR(m.r)}${$$&&c.pnl!=null?` · <span style="color:${c.pnl>=0?'var(--up)':'var(--dn)'}">${fU(c.pnl)}</span>`:''}</span><br><small>보유 ${fH(m.hrs)} · 최대 수익 ${fS(m.mfe,1,'R')} · 최대 손실 ${fS(-m.mae,1,'R')} · ${c.liq?'청산':m.x.res} · ${m.side}</small></button>`}).join('')||'<p class="btd">거래 없음</p>';
   $('wlMore').hidden=a.length<=wlN;$('wlMore').textContent=`더 보기 (${a.length-wlN}개 남음)`;
@@ -1706,11 +1713,11 @@ function init(){
   chart.timeScale().subscribeVisibleLogicalRangeChange(()=>placeCd());
   uxInit();
   $('btRun').addEventListener('click',backtest);$('anClose').addEventListener('click',()=>anOpen(false));
-  $('trClose').addEventListener('click',()=>trOpen(-1));$('trPrev').addEventListener('click',()=>trOpen(trCur-1,true));$('trNext').addEventListener('click',()=>trOpen(trCur+1,true));
+  $('trClose').addEventListener('click',()=>trOpen(-1));$('trPrev').addEventListener('click',()=>trStep(-1));$('trNext').addEventListener('click',()=>trStep(1));
   $('trPage').addEventListener('click',e=>{if(e.target===e.currentTarget)trOpen(-1)});
   $('wlTabs').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;wlF=b.dataset.f;wlN=40;document.querySelectorAll('#wlTabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));wlList()});
   $('wlSort').addEventListener('change',()=>{wlN=40;wlList()});$('wlMore').addEventListener('click',()=>{wlN+=40;wlList()});$('anSave').addEventListener('click',anExport);
-  $('wlList').addEventListener('click',e=>{const b=e.target.closest('.wlrow');if(b)trOpen(+b.dataset.n)});
+  $('wlList').addEventListener('click',e=>{const b=e.target.closest('.wlrow');if(b)trOpen(+b.dataset.n,false,wlF==='all'?null:wlSeq,wlF==='win'?'이익 거래':wlF==='loss'?'손실 거래':'')});
   document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('trPage').hidden)trOpen(-1);else if(!$('anPage').hidden&&$('setPage').hidden&&$('symPage').hidden)anOpen(false)});
   $('topRe').addEventListener('click',()=>topLoad(true));
   $('topList').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b&&b.dataset.s){setSymbol(b.dataset.s);$('chart').scrollIntoView({block:'nearest',behavior:'smooth'})}});
