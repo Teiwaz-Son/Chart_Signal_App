@@ -272,6 +272,24 @@ aside{display:flex;flex-direction:column;gap:8px}
 .fab button{pointer-events:auto;font:inherit;font-size:13px;font-weight:700;color:var(--ink);background:rgba(43,49,57,.92);border:1px solid #3a4250;border-radius:999px;min-width:40px;min-height:36px;padding:0 12px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .fab button:active{background:#363c45}
 #fabNow{font-size:18px;line-height:1;padding:0 12px 2px}
+/* ── 맨 위 고정: 종목 + 메뉴 바 (스크롤해도 늘 보임) ── */
+.stick{position:sticky;top:0;z-index:30;background:var(--bg);margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);margin-bottom:6px;box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax -1px)}
+.stick .topbar{min-height:40px}
+.ptag{font-size:11px;font-weight:700;color:var(--brand);border:1px solid rgba(252,213,53,.45);border-radius:4px;padding:1px 5px;white-space:nowrap;flex:none}
+.pxmini{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;opacity:0;transition:opacity .15s}
+.pxmini.on{opacity:1}
+.menubar{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-bottom:1px solid var(--hair);padding:2px 0 4px}
+.menubar::-webkit-scrollbar{display:none}
+.menubar button{font:inherit;font-size:14px;font-weight:500;color:var(--ink);background:var(--panel);border:0;border-radius:8px;min-height:34px;padding:0 12px;flex:none;white-space:nowrap;cursor:pointer}
+.menubar button:active{background:var(--in)}
+.menubar button[aria-pressed=true]{color:var(--brand)}
+@media(max-width:600px){.menubar button{font-size:13px;padding:0 10px;min-height:32px}}
+@keyframes flash{0%{box-shadow:0 0 0 2px var(--brand)}100%{box-shadow:0 0 0 2px transparent}}
+.flash{animation:flash 1.4s ease-out}
+.profbox{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0 2px;padding:10px 12px;background:var(--bg);border-radius:10px;cursor:pointer;font-size:14px}
+.profbox small{display:block;font-size:12px;color:var(--mute);margin-top:2px}.profbox small:empty{display:none}
+.profbox input{width:22px;height:22px;accent-color:var(--brand);flex:none}
+body.fsOn .stick{visibility:hidden}
 </style>
 
 <div id="anPage" class="anpage" hidden role="dialog" aria-modal="true" aria-labelledby="anTitle">
@@ -320,6 +338,7 @@ aside{display:flex;flex-direction:column;gap:8px}
   <div class="setbox">
     <div class="sethead"><b id="setTitle">설정</b><button class="btn2" id="setClose">닫기</button></div>
     <p class="live" id="cfgInfo">모두 기본값이에요</p>
+    <label class="profbox" for="profOn"><span><b><span id="profNm">BTC</span> 전용 설정으로 따로 저장</b><small id="profSub">꺼져 있으면 이 종목도 공통 설정을 써요</small><small id="profList"></small></span><input type="checkbox" id="profOn"></label>
     <div class="tabs" id="setTabs" role="group" aria-label="설정 묶음" style="margin-top:8px"><button data-t="f" aria-pressed="true">필터</button><button data-t="i" aria-pressed="false">보조지표</button><button data-t="a" aria-pressed="false">알람</button></div>
     <div data-tab="f"><div id="cfgF"></div></div>
     <div data-tab="i" hidden>
@@ -368,12 +387,23 @@ aside{display:flex;flex-direction:column;gap:8px}
 </div>
 <div id="toast" class="toast" hidden></div>
 <div class="wrap">
-  <header>
+  <div class="stick" id="stick">
     <div class="topbar">
       <button id="symBtn" class="symbtn" aria-haspopup="dialog" title="종목 검색·즐겨찾기"><span id="symBtnT">비트코인 BTC</span></button>
+      <span class="ptag" id="profTag" hidden title="이 종목은 설정을 따로 저장해요 (설정 맨 위에서 끄고 켜기)">전용 설정</span>
       <span class="sp"></span>
-      <button class="icobtn" id="setBtn" title="필터·보조지표·알람 속성값 바꾸기">⚙ 설정</button>
+      <span class="pxmini" id="pxMini" aria-hidden="true"></span>
     </div>
+    <nav class="menubar" id="menuBar" aria-label="메뉴">
+      <button type="button" data-go="an" title="과거 데이터로 지금 규칙의 성적 계산 (분석 페이지)">데이터 분석</button>
+      <button type="button" id="setBtn" title="필터·보조지표·이평선·알람 설정, 종목별 따로 저장">설정</button>
+      <button type="button" data-go="trend" title="200일선·VWAP·ADX로 본 지금 추세">추세 분석</button>
+      <button type="button" data-go="mkt" title="지금 상황 요약 (봉이 닫힐 때마다 갱신)">시황 분석</button>
+      <button type="button" data-go="top" title="바이낸스 선물에서 지금 추세가 가장 강한 10종목">실시간 Top10</button>
+      <button type="button" data-go="alarm" title="신호 알람 기록">알람</button>
+    </nav>
+  </div>
+  <header>
     <h1><span id="symName" hidden>비트코인</span><span id="tfName">4시간봉 반전 신호</span></h1>
     <div class="pxrow"><span class="price" id="px">—</span><span class="chg" id="chg"></span></div>
     <div class="meta"><span class="live" id="live">연결 중…</span> <span class="live" id="mkt"></span></div>
@@ -431,7 +461,7 @@ aside{display:flex;flex-direction:column;gap:8px}
         <div id="nowRows"></div>
         <p class="cnote" id="nowNote" hidden></p>
       </div>
-      <div class="card">
+      <div class="card" id="trendCard">
         <h2>현재 추세 판정</h2>
         <div class="state" id="state">—</div>
         <div class="row"><span>200일선</span><span id="rMa">—</span></div>
@@ -469,6 +499,6 @@ aside{display:flex;flex-direction:column;gap:8px}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=90"></script>
+<script src="app.js?v=91"></script>
 
 </html>
