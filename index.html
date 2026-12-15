@@ -295,6 +295,11 @@ body.fsOn .stick{visibility:hidden}
 .pg .card{margin-top:10px}
 .pg .netcfg{background:var(--panel)}
 .pg .log{max-height:none}
+.indtog{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 6px}
+.indtog button{font:inherit;font-size:13px;color:var(--mute);background:var(--in);border:1px solid transparent;border-radius:999px;min-height:36px;padding:0 14px;cursor:pointer}
+.indtog button[aria-pressed=true]{color:var(--brand);background:rgba(252,213,53,.1);border-color:rgba(252,213,53,.35)}
+.alarmtog button{font:inherit;font-size:14px;font-weight:500;color:var(--ink);background:var(--in);border:0;border-radius:8px;min-height:38px;padding:0 14px;cursor:pointer}
+.alarmtog button[aria-pressed=true]{color:var(--brand)}
 </style>
 
 <div id="anPage" class="anpage" hidden role="dialog" aria-modal="true" aria-labelledby="anTitle">
@@ -401,7 +406,7 @@ body.fsOn .stick{visibility:hidden}
     <div class="sethead anhead"><b id="pgAlarmT">알람</b><button class="btn2" data-close type="button">닫기</button></div>
     <p class="live pgsub"></p>
       <div class="card" id="alarmCard">
-        <h2>신호 알람</h2>
+        <div class="sethead" style="font-size:15px"><h2 style="margin:0">신호 알람</h2><span class="alarmtog" id="alarmTog"><button data-a="alarm" id="alarmBtn" aria-pressed="false" title="감시 종목에 신호가 나면 알림">🔔 알람 켜기</button></span></div>
         <div class="live" id="alarmInfo">꺼짐</div>
         <ul class="log" id="alarmLog"></ul>
       </div>
@@ -415,6 +420,16 @@ body.fsOn .stick{visibility:hidden}
     <div class="tabs" id="setTabs" role="group" aria-label="설정 묶음" style="margin-top:8px"><button data-t="f" aria-pressed="true">필터</button><button data-t="i" aria-pressed="false">보조지표</button><button data-t="a" aria-pressed="false">알람</button></div>
     <div data-tab="f"><div id="cfgF"></div></div>
     <div data-tab="i" hidden>
+    <h3>차트에 표시 <span class="live">누르면 바로 켜지고 꺼져요</span></h3>
+    <div class="indtog" id="indTog">
+      <button data-a="ma30" id="ma30Btn" aria-pressed="true" title="지금 보는 쪽(4시간 또는 15분)의 이평 필터 켜기·끄기. 켜면 이평선 위 롱만·아래 숏만(너무 멀면 건너뜀). 4시간은 손절도 종가 이평 이탈. 값은 ⚙ 설정 > 필터">이평 필터</button>
+      <button data-a="early" id="earlyBtn" aria-pressed="true" title="4시간봉 마감 전에 1시간봉으로 돌파를 먼저 잡는 조기 진입 표시">조기 진입</button>
+      <button data-a="adx" id="adxBtn" aria-pressed="true" title="차트 아래에 추세 힘(ADX)과 +DI·−DI 선. 노란 점선 20 이상이면 진입 허용">ADX</button>
+      <button data-a="vp" id="vpBtn" aria-pressed="true" title="캔들마다 거래가 가장 많았던 가격에 흰 선">최대 거래 가격</button>
+      <button data-a="ma" id="maBtn" aria-pressed="false" title="이평선 보이기·숨기기 (설정은 ⚙ 설정)">이평선</button>
+      <button data-a="net" id="netBtn" aria-pressed="false" title="고른 이동평균들을 겹쳐 그린 그물망">그물망</button>
+      <button data-a="hm" id="hmBtn" aria-pressed="false" title="캔들 안에서 가격대별 거래량을 색으로">히트맵</button>
+    </div>
     <div id="cfgI"></div>
     <h3>이평선</h3>
     <div id="maCfg" class="netcfg">
@@ -499,21 +514,6 @@ body.fsOn .stick{visibility:hidden}
           <button class="tool" data-a="split" id="splitBtn" aria-pressed="false" title="15분봉과 4시간봉을 같이 보기">화면 분할</button>
           <button class="tool" data-a="fs" id="fsBtn" aria-pressed="false" title="차트를 화면 가득 보기">전체 화면</button>
         </div>
-        <div class="grp g2">
-          <span class="lab">지표</span>
-          <button data-a="ma30" id="ma30Btn" aria-pressed="true" title="지금 보는 쪽(4시간 또는 15분)의 이평 필터 켜기·끄기. 켜면 이평선 위 롱만·아래 숏만(너무 멀면 건너뜀). 4시간은 손절도 종가 이평 이탈. 값은 ⚙ 설정 > 필터">이평 필터</button>
-          <button data-a="early" id="earlyBtn" aria-pressed="true" title="4시간봉 마감 전에 1시간봉으로 돌파를 먼저 잡는 조기 진입 표시">조기 진입</button>
-          <button data-a="adx" id="adxBtn" aria-pressed="true" title="차트 아래에 추세 힘(ADX)과 +DI·−DI 선. 노란 점선 20 이상이면 진입 허용">ADX</button>
-          <button data-a="vp" id="vpBtn" aria-pressed="true" title="캔들마다 거래가 가장 많았던 가격에 흰 선">최대 거래 가격</button>
-          <button data-a="ma" id="maBtn" aria-pressed="false" title="이평선 보이기·숨기기 (설정은 ⚙ 설정)">이평선</button>
-          <button data-a="net" id="netBtn" aria-pressed="false" title="고른 이동평균들을 겹쳐 그린 그물망">그물망</button>
-          <button data-a="hm" id="hmBtn" aria-pressed="false" title="캔들 안에서 가격대별 거래량을 색으로">히트맵</button>
-        </div>
-        <div class="grp g3">
-          <button data-a="alarm" id="alarmBtn" aria-pressed="false" title="감시 종목에 신호가 나면 알림">🔔 알람</button>
-          <button data-a="top" id="topBtn" aria-pressed="false" title="바이낸스 선물에서 지금 추세가 가장 강한 10종목">추세 TOP10</button>
-          <button data-a="bt" id="btNav" title="과거 데이터로 지금 규칙의 성적 계산 (분석 페이지 열기)">과거 분석</button>
-        </div>
         <div class="navinfo"><span id="vpInfo" class="live"></span><span id="hist" class="live"></span></div>
       </div>
       <div id="vpWhy" class="vpwhy" hidden></div>
@@ -522,6 +522,6 @@ body.fsOn .stick{visibility:hidden}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=92"></script>
+<script src="app.js?v=93"></script>
 
 </html>
