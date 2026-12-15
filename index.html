@@ -416,6 +416,8 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
 @media(min-width:901px){.botnav{top:max(14px,env(safe-area-inset-top));bottom:auto;left:50%;right:auto;transform:translateX(-50%);display:flex;gap:2px;background:none;border:0;padding:0}
   .botnav button{flex-direction:row;gap:6px;font-size:13px;min-height:40px;padding:0 12px;border-radius:8px}.botnav button:hover{background:var(--panel);color:var(--ink)}.botnav svg{width:18px;height:18px}
   .wrap{padding-bottom:24px}.anpage .anbox{padding-bottom:max(32px,env(safe-area-inset-bottom))}.anpage .anhead{padding-top:52px}}
+/* 휴대폰: 차트는 화면 양옆 끝까지 (거래소 앱처럼) */
+@media(max-width:900px){#chartWrap:not(.fs){margin-left:calc(-1 * max(12px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * max(12px,env(safe-area-inset-right,0px)))}#chartWrap:not(.fs) .tfrow{padding:0 4px}}
 </style>
 
 <div id="anPage" class="anpage" hidden role="dialog" aria-modal="true" aria-labelledby="anTitle">
@@ -658,6 +660,6 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=1"></script>
-<script src="app.js?v=96"></script>
+<script src="app.js?v=97"></script>
 
 </html>
