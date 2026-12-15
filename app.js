@@ -717,7 +717,7 @@ function setFs(on,fromPop){const w=$('chartWrap');if(!w)return;const was=w.class
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('chartWrap').classList.contains('fs'))setFs(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('chartWrap').classList.contains('fs'))setFs(false)});
 function setMode(day){if(day===dayOn)return;dayOn=day;alarmLast=null;setTimeout(()=>{alarmTick();alarmDraw()},0);try{lsSet('btcDay',dayOn?'1':'0')}catch(e){}dayUi();setSymbol(symbol)}
-function nav(a){if(a==='bt'){if($('chartWrap').classList.contains('fs'))setFs(false);anOpen(true);if(!$('btRun').disabled)backtest();return}if(a==='alarm'){alarmSet(!alarmOn);return}if(a==='split'){sideSet(!splitOn);return}if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{lsSet('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='ma30'){maSet(dayOn,!maOnNow());return}if(a==='top'){topOn=!topOn;$('topBtn').setAttribute('aria-pressed',topOn);$('topCfg').hidden=!topOn;if(topOn)topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{lsSet('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){myOn=!myOn;$('maBtn').setAttribute('aria-pressed',myOn);try{lsSet('btcMyOn',myOn?'1':'0')}catch(e){}myApply(false);return}if(a==='now')goLatest();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);try{lsSet('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{lsSet('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{lsSet('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+function nav(a){if(a==='bt'){if($('chartWrap').classList.contains('fs'))setFs(false);anOpen(true);if(!$('btRun').disabled)backtest();return}if(a==='alarm'){alarmSet(!alarmOn);return}if(a==='split'){sideSet(!splitOn);return}if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{lsSet('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='ma30'){maSet(dayOn,!maOnNow());return}if(a==='top'){if(pgCur==='pgTop'){pgOpen(null);return}topOn=true;$('topCfg').hidden=false;pgOpen('pgTop');topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{lsSet('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){myOn=!myOn;$('maBtn').setAttribute('aria-pressed',myOn);try{lsSet('btcMyOn',myOn?'1':'0')}catch(e){}myApply(false);return}if(a==='now')goLatest();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);try{lsSet('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{lsSet('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{lsSet('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
@@ -1188,10 +1188,20 @@ function toast(m){const t=$('toast');if(!t)return;t.textContent=m;t.hidden=false
 function menuGo(el){if(!el)return;if($('chartWrap').classList.contains('fs'))setFs(false);
   const y=el.getBoundingClientRect().top+scrollY-$('stick').offsetHeight-8;scrollTo({top:Math.max(0,y),behavior:'smooth'});
   el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
+// 메뉴 페이지: 한 번에 하나만 열림, 휴대폰 뒤로 가기로 닫힘
+let pgCur=null;
+function pgOpen(id,fromPop){if(pgCur===id)return;const prev=pgCur;
+  if(prev){$(prev).hidden=true;pgCur=null;if(!fromPop)ovPop('pg')}
+  if(id){if($('chartWrap').classList.contains('fs'))setFs(false);const pg=$(id);pg.hidden=false;pg.scrollTop=0;pgCur=id;pgSub();ovPush('pg',()=>pgOpen(null,true))}
+  document.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-pressed',!!id&&b.dataset.go===({pgTrend:'trend',pgMkt:'mkt',pgTop:'top',pgAlarm:'alarm'})[id]));
+  document.body.classList.toggle('setOn',!!id||!$('setPage').hidden||!$('anPage').hidden)}
+function pgSub(){document.querySelectorAll('.pg .pgsub').forEach(el=>el.textContent=pgCur==='pgTop'?'바이낸스 선물 · 종목을 누르면 그 차트로 가요':`${(NAMES[base()]?NAMES[base()]+' ':'')+base()} · ${dayOn?'단타 15분봉':'스윙 4시간봉'} 기준`)}
 function menuInit(){
   $('menuBar').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
-    if(g==='an')nav('bt');else if(g==='trend')menuGo($('trendCard'));else if(g==='mkt')menuGo($('nowCard'));else if(g==='alarm')menuGo($('alarmCard'));
-    else if(g==='top'){if(!topOn)nav('top');else topLoad(true);menuGo($('topCfg'))}});
+    if(g==='an'){pgOpen(null);nav('bt')}else if(g==='trend')pgOpen('pgTrend');else if(g==='mkt')pgOpen('pgMkt');else if(g==='alarm')pgOpen('pgAlarm');else if(g==='top')nav('top')});
+  document.querySelectorAll('.pg').forEach(pg=>{pg.querySelector('[data-close]').addEventListener('click',()=>pgOpen(null))});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pgCur&&$('setPage').hidden&&$('symPage').hidden)pgOpen(null)});
+  $('pgTop').addEventListener('click',e=>{if(e.target.closest('.toprow:not(.tophead)'))setTimeout(()=>pgOpen(null),0)}); // Top10에서 종목을 고르면 차트로
   $('profOn').addEventListener('change',e=>profSet(e.target.checked));
   // 큰 가격이 화면 밖으로 나가면 메뉴 줄 옆에 작은 가격
   const px=$('px'),mini=$('pxMini'),cp=()=>{mini.textContent=px.textContent==='—'?'':px.textContent;mini.style.color=$('chg').style.color||''};
@@ -1201,6 +1211,7 @@ function menuInit(){
 function setSymbol(v){
   v=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;if(!/USDT$/.test(v))v+='USDT';
   const pv=profHas(symbol)||!symInit;symInit=true;symbol=v;if(pv||profHas(v))profLoad();profUi();
+  if(pgCur)setTimeout(pgSub,0);
   $('symBtnT').textContent=(NAMES[base()]?NAMES[base()]+' ':'')+base();symRecent(v);
   $('symName').textContent=NAMES[base()]||base();
   document.title=(NAMES[base()]||base())+' · Chart Signal';
@@ -1395,7 +1406,7 @@ function init(){
   try{earlyOn=lsGet('btcEarly')!=='0'}catch(e){}$('earlyBtn').setAttribute('aria-pressed',earlyOn);setInterval(earlyReq,20e3);
   chart.timeScale().subscribeVisibleLogicalRangeChange(()=>placeCd());
   uxInit();
-  $('btRun').addEventListener('click',backtest);$('anOpenBtn').addEventListener('click',()=>nav('bt'));$('anClose').addEventListener('click',()=>anOpen(false));
+  $('btRun').addEventListener('click',backtest);$('anClose').addEventListener('click',()=>anOpen(false));
   $('trClose').addEventListener('click',()=>trOpen(-1));$('trPrev').addEventListener('click',()=>trOpen(trCur-1,true));$('trNext').addEventListener('click',()=>trOpen(trCur+1,true));
   $('trPage').addEventListener('click',e=>{if(e.target===e.currentTarget)trOpen(-1)});
   document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('trPage').hidden)trOpen(-1);else if(!$('anPage').hidden&&$('setPage').hidden&&$('symPage').hidden)anOpen(false)});

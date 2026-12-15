@@ -55,7 +55,7 @@ h1{font-size:13px;line-height:1.3;margin:0 0 6px 2px;font-weight:400;color:var(-
 .tabs button[aria-pressed=true]::after{content:"";position:absolute;left:50%;bottom:-1px;width:20px;height:3px;margin-left:-10px;border-radius:2px;background:var(--brand)}
 
 .vpwhy{margin:8px 0 0;padding:10px 12px;background:var(--panel);border-radius:10px;font-size:13px;line-height:1.55;color:var(--mute)}.vpwhy b{color:var(--ink);display:block;margin-bottom:4px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:12px;align-items:start}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
 
 /* ── 차트 ── */
 #chartWrap{display:flex;flex-direction:column;min-width:0}
@@ -290,6 +290,11 @@ aside{display:flex;flex-direction:column;gap:8px}
 .profbox small{display:block;font-size:12px;color:var(--mute);margin-top:2px}.profbox small:empty{display:none}
 .profbox input{width:22px;height:22px;accent-color:var(--brand);flex:none}
 body.fsOn .stick{visibility:hidden}
+/* 메뉴에서 여는 페이지 (추세 분석·시황 분석·Top10·알람) */
+.pg .anbox{max-width:720px}
+.pg .card{margin-top:10px}
+.pg .netcfg{background:var(--panel)}
+.pg .log{max-height:none}
 </style>
 
 <div id="anPage" class="anpage" hidden role="dialog" aria-modal="true" aria-labelledby="anTitle">
@@ -332,6 +337,74 @@ body.fsOn .stick{visibility:hidden}
     <div id="trChart" class="anch" style="height:360px"></div>
     <div class="np" style="display:flex;gap:8px;margin-top:10px"><button class="btn2" id="trPrev" type="button">‹ 이전 거래</button><button class="btn2" id="trNext" type="button">다음 거래 ›</button></div>
     <p class="btd" style="margin-top:10px">노란 점선은 진입가, 빨간 선은 손절선(움직였으면 그대로 따라가요), 흰 점선은 종료가, 주황 점선은 청산가(대략)예요. 화살표가 진입, 동그라미가 종료 봉이에요.</p>
+  </div>
+</div>
+<div id="pgTrend" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgTrendT">
+  <div class="anbox">
+    <div class="sethead anhead"><b id="pgTrendT">추세 분석</b><button class="btn2" data-close type="button">닫기</button></div>
+    <p class="live pgsub"></p>
+      <div class="card" id="trendCard">
+        <h2>현재 추세 판정</h2>
+        <div class="state" id="state">—</div>
+        <div class="row"><span>200일선</span><span id="rMa">—</span></div>
+        <div id="rMy"></div>
+        <div class="row"><span>VWAP (일간)</span><span id="rVw">—</span></div>
+        <div class="row"><span>지금 가격 위치</span><span id="rPos" style="white-space:normal;text-align:right">—</span></div>
+        <div class="row"><span>추세 힘 (ADX)</span><span id="rAdx">—</span></div>
+        <div class="row"><span>펀딩·금 필터</span><span id="rMac" style="white-space:normal;text-align:right">—</span></div>
+        <div class="row"><span>다음 진입 신호</span><span id="rNext" style="text-align:right">—</span></div>
+        <div class="row"><span>조기 진입</span><span id="rEarly" style="white-space:normal;text-align:right">—</span></div>
+      </div>
+      <div class="card">
+        <h2>진입 위치 (최근 확정 신호)</h2>
+        <div class="row"><span>적용 규칙</span><span id="prule">—</span></div>
+        <div class="state" id="plan" style="font-size:20px">—</div>
+        <div class="row"><span>큰 추세 방향</span><span id="pal">—</span></div>
+        <div class="row"><span>진입가</span><span id="pen">—</span></div>
+        <div class="row"><span>손절가</span><span id="pst">—</span></div>
+        <div class="row"><span>신호봉 POC</span><span id="ppoc">—</span></div>
+        <div class="row"><span>추가 진입</span><span id="padd" style="white-space:normal;text-align:right">—</span></div>
+        <div class="row"><span>상태</span><span id="pres">—</span></div>
+        <div class="row"><span>화면에 불러온 기간 성적</span><span id="pstat">—</span></div>
+      </div>
+      <div class="card">
+        <h2>최근 신호</h2>
+        <ul class="log" id="log"><li><span></span><span style="color:var(--mute)">아직 없음</span><span></span></li></ul>
+      </div>
+    </aside>
+  </div>
+</div>
+<div id="pgMkt" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgMktT">
+  <div class="anbox">
+    <div class="sethead anhead"><b id="pgMktT">시황 분석</b><button class="btn2" data-close type="button">닫기</button></div>
+    <p class="live pgsub"></p>
+      <div class="card" id="nowCard">
+        <h2>지금 상황 분석 <small>봉이 닫힐 때마다 갱신</small></h2>
+        <div class="state" id="nowSum" style="font-size:18px">—</div>
+        <div id="nowRows"></div>
+        <p class="cnote" id="nowNote" hidden></p>
+      </div>
+  </div>
+</div>
+<div id="pgTop" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgTopT">
+  <div class="anbox">
+    <div class="sethead anhead"><b id="pgTopT">실시간 Top10</b><button class="btn2" data-close type="button">닫기</button></div>
+    <p class="live pgsub"></p>
+      <div id="topCfg" class="netcfg">
+        <div class="np"><b>추세 강한 종목 TOP 10</b> <span id="topInfo" class="live"></span> <button class="btn2" id="topRe">새로고침</button></div>
+        <div id="topList"></div>
+      </div>
+  </div>
+</div>
+<div id="pgAlarm" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgAlarmT">
+  <div class="anbox">
+    <div class="sethead anhead"><b id="pgAlarmT">알람</b><button class="btn2" data-close type="button">닫기</button></div>
+    <p class="live pgsub"></p>
+      <div class="card" id="alarmCard">
+        <h2>신호 알람</h2>
+        <div class="live" id="alarmInfo">꺼짐</div>
+        <ul class="log" id="alarmLog"></ul>
+      </div>
   </div>
 </div>
 <div id="setPage" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
@@ -443,62 +516,12 @@ body.fsOn .stick{visibility:hidden}
         </div>
         <div class="navinfo"><span id="vpInfo" class="live"></span><span id="hist" class="live"></span></div>
       </div>
-      <div id="topCfg" class="netcfg" hidden>
-        <div class="np"><b>추세 강한 종목 TOP 10</b> <span id="topInfo" class="live"></span> <button class="btn2" id="topRe">새로고침</button></div>
-        <div id="topList"></div>
-      </div>
       <div id="vpWhy" class="vpwhy" hidden></div>
     </div>
-    <aside>
-      <div class="card" id="alarmCard">
-        <h2>신호 알람</h2>
-        <div class="live" id="alarmInfo">꺼짐</div>
-        <ul class="log" id="alarmLog"></ul>
-      </div>
-      <div class="card" id="nowCard">
-        <h2>지금 상황 분석 <small>봉이 닫힐 때마다 갱신</small></h2>
-        <div class="state" id="nowSum" style="font-size:18px">—</div>
-        <div id="nowRows"></div>
-        <p class="cnote" id="nowNote" hidden></p>
-      </div>
-      <div class="card" id="trendCard">
-        <h2>현재 추세 판정</h2>
-        <div class="state" id="state">—</div>
-        <div class="row"><span>200일선</span><span id="rMa">—</span></div>
-        <div id="rMy"></div>
-        <div class="row"><span>VWAP (일간)</span><span id="rVw">—</span></div>
-        <div class="row"><span>지금 가격 위치</span><span id="rPos" style="white-space:normal;text-align:right">—</span></div>
-        <div class="row"><span>추세 힘 (ADX)</span><span id="rAdx">—</span></div>
-        <div class="row"><span>펀딩·금 필터</span><span id="rMac" style="white-space:normal;text-align:right">—</span></div>
-        <div class="row"><span>다음 진입 신호</span><span id="rNext" style="text-align:right">—</span></div>
-        <div class="row"><span>조기 진입</span><span id="rEarly" style="white-space:normal;text-align:right">—</span></div>
-      </div>
-      <div class="card">
-        <h2>진입 위치 (최근 확정 신호)</h2>
-        <div class="row"><span>적용 규칙</span><span id="prule">—</span></div>
-        <div class="state" id="plan" style="font-size:20px">—</div>
-        <div class="row"><span>큰 추세 방향</span><span id="pal">—</span></div>
-        <div class="row"><span>진입가</span><span id="pen">—</span></div>
-        <div class="row"><span>손절가</span><span id="pst">—</span></div>
-        <div class="row"><span>신호봉 POC</span><span id="ppoc">—</span></div>
-        <div class="row"><span>추가 진입</span><span id="padd" style="white-space:normal;text-align:right">—</span></div>
-        <div class="row"><span>상태</span><span id="pres">—</span></div>
-        <div class="row"><span>화면에 불러온 기간 성적</span><span id="pstat">—</span></div>
-      </div>
-      <div class="card">
-        <h2>최근 신호</h2>
-        <ul class="log" id="log"><li><span></span><span style="color:var(--mute)">아직 없음</span><span></span></li></ul>
-      </div>
-    </aside>
   </div>
-  <section class="card bt anopen">
-    <h2>과거 데이터 분석</h2>
-    <p class="btd">지금 규칙으로 과거 성적을 계산해요. 결과는 별도 페이지에서 자산 곡선, 월별 수익 차트, 거래별 캔들 차트까지 볼 수 있어요.</p>
-    <button class="btn" id="anOpenBtn" type="button">분석 페이지 열기</button> <span id="anOpenMsg" class="live"></span>
-  </section>
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=91"></script>
+<script src="app.js?v=92"></script>
 
 </html>
