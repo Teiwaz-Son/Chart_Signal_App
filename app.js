@@ -1146,6 +1146,10 @@ function connect(my){
   ws.onclose=()=>{if(my===token){if(Date.now()-wsSeen<20e3)setLive('off','재연결 중…');setTimeout(()=>my===token&&connect(my),3000)}};
 }
 
+// 오른쪽 가격축을 위아래로 밀면 봉 높이(세로 배율) 조정, 나머지 차트 영역은 화면 스크롤
+function axisTouch(el,get){el.addEventListener('touchstart',e=>{const c=get();if(!c||$('chartWrap').classList.contains('fs'))return;
+  const t=e.touches[0],r=el.getBoundingClientRect();c.applyOptions({handleScroll:{vertTouchDrag:t.clientX>r.right-c.priceScale('right').width()}})},{capture:true,passive:true})}
+axisTouch($('chart'),()=>chart);axisTouch($('chart2'),()=>sideChart);
 function init(){
   if(!window.LightweightCharts){$('msg').textContent='차트 라이브러리를 불러오지 못했습니다.';return}
   const el=$('chart');
