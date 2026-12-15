@@ -128,35 +128,81 @@ let adxOn=true,adxS=null,pdiS=null,mdiS=null,adxLine=null,ichart=null;
 const CH_OPT={autoSize:true,localization:{locale:'ko-KR',timeFormatter:t=>koTime(t,ivSec(interval)<86400)},layout:{background:{color:'#0b0e11'},textColor:'#848e9c',fontFamily:'Noto Sans KR, system-ui'},grid:{vertLines:{color:'#161a1e'},horzLines:{color:'#161a1e'}}};
 // 메인 차트와 보조지표 칸: 같은 봉 순서라 보이는 구간(논리 범위)과 십자선을 서로 맞춰 움직임
 function paneSync(a,b){let busy=false;const link=(x,y)=>x.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(busy||!r)return;busy=true;y.timeScale().setVisibleLogicalRange(r);busy=false});link(a,b);link(b,a)}
-// ── 화면 분할: 지금 모드의 반대 봉(스윙이면 15분봉, 단타면 4시간봉)을 옆(좁은 화면은 아래)에 같이 보기 ──
-let splitOn=false,sideChart=null,sideC=null,sideMa=null,sideTok=0,sideTimer=null,sideBars=[];
 // 십자선 자리 봉 정보 (시간·시가·고가·저가·종가·등락·거래량). 십자선이 없으면 마지막 봉
 const fmtV=v=>v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(2)+'K':v.toFixed(2);
 function ohlcFind(arr,t){let lo=0,hi=arr.length-1;while(lo<=hi){const m=(lo+hi)>>1,x=arr[m].t;if(x===t)return m;if(x<t)lo=m+1;else hi=m-1}return -1}
 function ohlcShow(el,arr,t){if(!el)return;let i=t==null?arr.length-1:ohlcFind(arr,t);if(i<0)i=arr.length-1;const b=arr[i];if(!b){el.innerHTML='';return}
   const pv=arr[i-1],base=pv?pv.c:b.o,ch=base?(b.c-base)/base*100:0,cl=b.c>=b.o?'u':'d',f=x=>fmt(x);
   el.innerHTML=`<span class="t">${fmtT(b.t)}</span><b>시 <span class="${cl}">${f(b.o)}</span></b><b>고 <span class="${cl}">${f(b.h)}</span></b><b>저 <span class="${cl}">${f(b.l)}</span></b><b>종 <span class="${cl}">${f(b.c)}</span></b><b><span class="${ch>=0?'u':'d'}">${ch>=0?'+':''}${ch.toFixed(2)}%</span></b>${b.v!=null?`<b>거래량 <span class="${cl}">${fmtV(b.v)}</span></b>`:''}`}
-let ohlcT=null,ohlcT2=null;
+let ohlcT=null;
 function ohlcMain(){ohlcShow($('ohlc'),bars,ohlcT)}
-function ohlcSide(){ohlcShow($('ohlc2'),sideBars,ohlcT2)}
-function sideIv(){return dayOn?'4h':'15m'}
-function sideInit(){if(sideChart||!window.LightweightCharts)return;
-  sideChart=LightweightCharts.createChart($('chart2'),{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:90},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:6},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:false}});
-  sideChart.applyOptions({timeScale:{tickMarkFormatter:koTick},localization:{locale:'ko-KR',timeFormatter:t=>koTime(t,true)}});sideChart.subscribeDblClick(autoFit);
-  sideC=sideChart.addCandlestickSeries({upColor:'#0ecb81',downColor:'#f6465d',borderVisible:false,wickUpColor:'#0ecb81',wickDownColor:'#f6465d'});
-  sideMa=sideChart.addLineSeries({color:'#ffd166',lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false});
-  sideChart.subscribeCrosshairMove(p=>{ohlcT2=p&&p.time!=null?p.time:null;ohlcSide()})}
-function sideDraw(){if(!sideC)return;const iv=sideIv();
-  sideC.setData(sideBars.map(b=>({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})));ohlcSide();
-  const m=smaFast(sideBars.map(b=>b.c),iv==='4h'?MA30_N:DAY_N);sideMa.applyOptions({title:iv==='4h'?`${MA_D}일선`:`${DAY_N}선`});
-  sideMa.setData(sideBars.map((b,i)=>m[i]==null?{time:b.t}:{time:b.t,value:m[i]}));
-  const n=sideBars.length-1;$('sideTitle').textContent=`${iv==='4h'?'4시간봉':'15분봉'}${n>=0?' · '+fmt(sideBars[n].c):''}`}
-async function sideLoad(full){if(!splitOn)return;sideInit();const my=++sideTok,iv=sideIv();
-  if(full||!sideBars.length){sideBars=[];$('sideTitle').textContent=`${iv==='4h'?'4시간봉':'15분봉'} 불러오는 중…`;const d=await klines('',iv);if(my!==sideTok)return;if(!d){$('sideTitle').textContent='불러오지 못했어요';return}sideBars=d.map(toBar);sideDraw();sideChart.timeScale().scrollToRealTime();return}
-  const d=await klines(`&startTime=${(sideBars[sideBars.length-1].t-KST)*1000}`,iv);if(my!==sideTok||!d||!d.length)return;
-  const nb=d.map(toBar);sideBars=sideBars.filter(b=>b.t<nb[0].t).concat(nb);sideDraw()}
-function sideSet(on){splitOn=on;$('splitBtn').setAttribute('aria-pressed',on);$('panes').classList.toggle('split',on);$('sidePane').hidden=!on;try{lsSet('btcSplit',on?'1':'0')}catch(e){}
-  clearInterval(sideTimer);if(on){sideLoad(true);sideTimer=setInterval(()=>sideLoad(false),30e3)}}
+// ── 멀티차트: 종목·시간대를 각각 고른 작은 차트 카드를 메인 차트 아래(넓은 화면은 옆)에 같이 보기. 최대 4개, 기기에 저장 ──
+const MC_IVS=[['15m','15분'],['1h','1시간'],['4h','4시간'],['1d','1일']],MC_MORE=[['1m','1분'],['5m','5분'],['30m','30분'],['2h','2시간'],['12h','12시간'],['1w','1주']];
+const MC_MAX=4,MC_MA=[[7,'#f0b90b'],[14,'#5b9bd5'],[28,'#c86dd7']];
+let splitOn=false,mcList=[],mcTimer=null,mcPick=null;
+const mcPrec=p=>p>=100?2:p>=10?3:p>=1?4:p>=0.01?5:7;
+const mcPx=(p,d)=>p.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+function mcSave(){try{lsSet('btcMulti',JSON.stringify(mcList.map(x=>({s:x.s,iv:x.iv}))))}catch(e){}}
+function mcCharts(){return mcList.map(x=>x.chart).filter(Boolean)}
+function mcEl(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function mcCard(x){
+  const el=mcEl('div','mcard'),top=mcEl('div','mctop'),ivs=mcEl('div','mciv');ivs.setAttribute('role','group');ivs.setAttribute('aria-label','시간대');
+  MC_IVS.forEach(([v,n])=>{const b=mcEl('button','',n);b.dataset.iv=v;ivs.append(b)});
+  const more=mcEl('select','mcmore');more.setAttribute('aria-label','다른 시간대');more.append(new Option('더보기','')); MC_MORE.forEach(([v,n])=>more.append(new Option(n,v)));ivs.append(more);
+  const x0=mcEl('button','mcx','✕');x0.dataset.x='1';x0.title='이 차트 빼기';x0.setAttribute('aria-label','이 차트 빼기');top.append(ivs,x0);
+  const hd=mcEl('div','mchd'),nm=mcEl('button','mcname');nm.dataset.pick='1';nm.title='종목 바꾸기';
+  const px=mcEl('b','mcpx'),ch=mcEl('span','mcch'),op=mcEl('button','mcopen','크게 보기');op.dataset.open='1';op.title='이 종목·시간대를 메인 차트로 열기';
+  hd.append(nm,px,ch,op);const ma=mcEl('div','mcma'),box=mcEl('div','mcchart');
+  el.append(top,hd,ma,box);x.el=el;x.box=box;x.ui={ivs,more,nm,px,ch,ma};
+  el.addEventListener('click',e=>{const i=mcList.indexOf(x);if(i<0)return;const b=e.target.closest('[data-iv],[data-x],[data-pick],[data-open]');if(!b)return;
+    if(b.dataset.iv){x.iv=b.dataset.iv;mcSave();mcLoad(x,true)}
+    else if(b.dataset.x)mcRemove(x);
+    else if(b.dataset.pick){mcPick=x;symOpen(true)}
+    else if(b.dataset.open){if(IVS.some(v=>v[0]===x.iv)&&x.iv!==interval){interval=x.iv;try{lsSet('btcIv',x.iv)}catch(e){}dayUi()}setSymbol(x.s);window.scrollTo({top:0,behavior:'smooth'})}});
+  more.addEventListener('change',()=>{if(!more.value)return;x.iv=more.value;mcSave();mcLoad(x,true)});
+  return el}
+function mcInit(x){if(x.chart||!window.LightweightCharts)return;
+  const c=LightweightCharts.createChart(x.box,{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:72},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:4,barSpacing:5,tickMarkFormatter:koTick},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:false}});
+  x.chart=c;x.c=c.addCandlestickSeries({upColor:'#0ecb81',downColor:'#f6465d',borderVisible:false,wickUpColor:'#0ecb81',wickDownColor:'#f6465d'});
+  x.ma=MC_MA.map(([,col])=>c.addLineSeries({color:col,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false}));
+  c.subscribeDblClick(()=>c.priceScale('right').applyOptions({autoScale:true}));
+  c.subscribeCrosshairMove(p=>{x.ct=p&&p.time!=null?p.time:null;mcLegend(x)});
+  axisTouch(x.box,()=>x.chart)}
+function mcHead(x){const u=x.ui,b=x.s.replace(/USDT$/,''),n=x.bars&&x.bars.length?x.bars[x.bars.length-1]:null;
+  u.nm.textContent=`${b}/USDT ▾`;
+  MC_IVS.forEach(([v])=>{const k=u.ivs.querySelector(`[data-iv="${v}"]`);k.setAttribute('aria-pressed',v===x.iv)});
+  const mo=MC_MORE.some(([v])=>v===x.iv);u.more.value=mo?x.iv:'';u.more.classList.toggle('on',mo);
+  u.px.textContent=n?mcPx(n.c,x.pd):'';const cp=x.chg;
+  u.ch.textContent=cp==null?'':(cp>=0?'+':'')+cp.toFixed(2)+'%';u.ch.className='mcch'+(cp==null?'':cp>=0?' u':' d');u.px.className='mcpx'+(cp==null?'':cp>=0?' u':' d')}
+function mcLegend(x){const u=x.ui,B=x.bars||[];if(!B.length||!x.mav){u.ma.textContent='';return}
+  let i=x.ct==null?B.length-1:ohlcFind(B,x.ct);if(i<0)i=B.length-1;u.ma.replaceChildren();
+  MC_MA.forEach(([n,col],k)=>{const v=x.mav[k][i],s=mcEl('span','',`MA${n}: ${v==null?'-':mcPx(v,x.pd)}`);s.style.color=col;u.ma.append(s)})}
+function mcDraw(x){if(!x.c)return;const B=x.bars;x.pd=mcPrec(B.length?B[B.length-1].c:1);
+  x.c.applyOptions({priceFormat:{type:'price',precision:x.pd,minMove:+(10**-x.pd).toFixed(x.pd)}});
+  x.c.setData(B.map(b=>({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})));
+  const cl=B.map(b=>b.c);x.mav=MC_MA.map(([n])=>smaFast(cl,n));
+  x.ma.forEach((s,k)=>s.setData(B.map((b,i)=>x.mav[k][i]==null?{time:b.t}:{time:b.t,value:x.mav[k][i]})));
+  mcHead(x);mcLegend(x)}
+async function mcTicker(x){try{const r=await fetch(`https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=${x.s}`);if(!r.ok)return;const j=await r.json();if(j&&j.symbol===x.s){x.chg=+j.priceChangePercent;mcHead(x)}}catch(e){}}
+async function mcLoad(x,full){if(!splitOn)return;mcInit(x);if(!x.chart)return;const my=x.tok=(x.tok||0)+1,s=x.s,iv=x.iv;
+  x.chart.applyOptions({localization:{locale:'ko-KR',timeFormatter:t=>koTime(t,ivSec(iv)<86400)}});
+  if(full||!x.bars||!x.bars.length){x.bars=[];x.chg=null;x.c.setData([]);x.ma.forEach(m=>m.setData([]));mcHead(x);x.ui.ma.textContent='불러오는 중…';
+    mcTicker(x);const d=await klinesOf(s,iv,500);if(my!==x.tok)return;
+    if(!d||!d.length){x.ui.ma.textContent='불러오지 못했어요 (바이낸스 선물에 없는 종목일 수 있어요)';return}
+    x.bars=d.map(toBar);mcDraw(x);x.chart.timeScale().scrollToRealTime();return}
+  const d=await klinesOf(s,iv,3);if(my!==x.tok||!d||!d.length)return;
+  const nb=d.map(toBar);x.bars=x.bars.filter(b=>b.t<nb[0].t).concat(nb);mcDraw(x);mcTicker(x)}
+function mcAddCard(){const a=$('mcAdd');a.hidden=mcList.length>=MC_MAX;$('mcAddSub').textContent=mcList.length?`여러 종목을 같이 보세요 (${mcList.length}/${MC_MAX})`:'여러 종목을 한 화면에서 같이 보세요'}
+function mcAdd(s,iv){if(mcList.length>=MC_MAX)return;const x={s,iv};mcList.push(x);$('mcGrid').insertBefore(mcCard(x),$('mcAdd'));mcHead(x);mcAddCard();mcSave();mcLoad(x,true)}
+function mcRemove(x){const i=mcList.indexOf(x);if(i<0)return;mcList.splice(i,1);x.tok++;if(x.chart)x.chart.remove();x.el.remove();mcAddCard();mcSave()}
+function mcPicked(x,s){if(x==='new'){mcAdd(s,mcList.length?mcList[mcList.length-1].iv:(dayOn?'4h':'15m'));return}if(mcList.includes(x)&&x.s!==s){x.s=s;mcSave();mcLoad(x,true)}}
+function sideSet(on){splitOn=on;$('splitBtn').setAttribute('aria-pressed',on);$('panes').classList.toggle('split',on);$('mcPane').hidden=!on;try{lsSet('btcSplit',on?'1':'0')}catch(e){}
+  clearInterval(mcTimer);if(!on)return;
+  if(!mcList.length){let saved=null;try{saved=JSON.parse(lsGet('btcMulti')||'null')}catch(e){}
+    if(Array.isArray(saved)&&saved.length)saved.slice(0,MC_MAX).forEach(o=>{if(o&&/^[A-Z0-9]+$/.test(o.s)&&typeof o.iv==='string')mcAdd(o.s,o.iv)});
+    else if(saved==null)mcAdd(symbol,dayOn?'4h':'15m')}
+  else mcList.forEach(x=>mcLoad(x,true));
+  mcAddCard();mcTimer=setInterval(()=>mcList.forEach(x=>mcLoad(x,false)),15e3)}
 
 // ── 설정 화면: 필터(4시간·15분 따로)와 보조지표로 나눠 관리 (기본값 = 백테스트로 검증한 값). 기기에 저장 ──
 // k: 저장 이름, t: 탭(f 필터 · i 보조지표), g: 묶음, l: 이름, d: 기본값, lo/hi/st: 입력 범위, u: 단위, set: 값 적용, tog: 묶음 위에 이평 필터 켜기 칸(sw 스윙 · day 단타)
@@ -714,7 +760,7 @@ function dayUi(){document.querySelectorAll('#modeTabs button').forEach(b=>b.setA
 function setFs(on,fromPop){const w=$('chartWrap');if(!w)return;const was=w.classList.contains('fs');w.classList.toggle('fs',on);if(on&&!was)ovPush('fs',()=>setFs(false,true));if(!on&&was&&!fromPop)ovPop('fs');document.body.classList.toggle('fsOn',on);const b=$('fsBtn');b.setAttribute('aria-pressed',on);b.textContent=on?'전체 화면 끄기':'전체 화면';
   const de=document.documentElement;if(on&&de.requestFullscreen&&!document.fullscreenElement)de.requestFullscreen().catch(()=>{});if(!on&&document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
   if(on)window.scrollTo(0,0);
-  [chart,sideChart].forEach(c=>{if(c)c.applyOptions({handleScroll:{vertTouchDrag:on}})})}
+  [chart,...mcCharts()].forEach(c=>{if(c)c.applyOptions({handleScroll:{vertTouchDrag:on}})})}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('chartWrap').classList.contains('fs'))setFs(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('chartWrap').classList.contains('fs'))setFs(false)});
 function setMode(day){if(day===dayOn)return;dayOn=day;alarmLast=null;setTimeout(()=>{alarmTick();alarmDraw()},0);try{lsSet('btcDay',dayOn?'1':'0')}catch(e){}dayUi();setSymbol(symbol)}
@@ -1220,7 +1266,6 @@ function setSymbol(v){
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
   $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);$('ohlc').innerHTML='';stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);taDraw();['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   if(topList.length)topDraw();
-  if(splitOn)sideLoad(true);
   load();
 }
 async function load(){
@@ -1307,7 +1352,7 @@ function fabUpd(){if(!chart)return;const ts=chart.timeScale(),r=ts.getVisibleLog
   const f=$('fab'),pw=chart.priceScale('right').width(),th=ts.height();if(pw&&f._pw!==pw){f._pw=pw;f.style.right=(pw+8)+'px'}if(th&&f._th!==th){f._th=th;f.style.bottom=(th+8)+'px'}}
 // 최신 봉으로: 위아래 칸(ADX)이 서로 범위를 맞추느라 움직이는 애니메이션이 멈춰 버려서, 한 번에 이동
 function goLatest(){if(chart)chart.timeScale().scrollToPosition(6,false);fabUpd()}
-function autoFit(){[chart,ichart,sideChart,...[...taObj.values()].map(o=>o.pc)].forEach(c=>{if(c)c.priceScale('right').applyOptions({autoScale:true})});fabUpd()}
+function autoFit(){[chart,ichart,...mcCharts(),...[...taObj.values()].map(o=>o.pc)].forEach(c=>{if(c)c.priceScale('right').applyOptions({autoScale:true})});fabUpd()}
 
 // 종목 고르기 시트: 검색 · 즐겨찾기(★) · 최근 본 종목 · 바이낸스 선물 전체(거래량 순)와 현재가·24시간 등락
 const FAV_DEF=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT'];
@@ -1337,7 +1382,7 @@ function symDraw(){const el=$('symList'),q=$('symQ').value.trim().toUpperCase(),
     const ch=document.createElement('span');ch.className='ch';if(t){const i=document.createElement('i');i.textContent=(t.c>=0?'+':'')+t.c.toFixed(2)+'%';i.style.background=t.c>=0?'var(--up)':'var(--dn)';ch.append(i)}
     go.append(nm,px,ch);row.append(st,go);el.append(row)});
   $('symInfo').textContent=!list.length?(symTab==='all'&&!q?'불러오는 중…':'찾는 종목이 없어요'):(symTab==='fav'&&!q?'☆를 누르면 즐겨찾기에 넣고 빼요 · 최근 본 종목도 여기 보여요':'')}
-function symOpen(on,fromPop){const pg=$('symPage'),was=!pg.hidden;pg.hidden=!on;document.body.classList.toggle('setOn',on||!$('setPage').hidden||!$('anPage').hidden);
+function symOpen(on,fromPop){const pg=$('symPage'),was=!pg.hidden;if(!on)mcPick=null;pg.hidden=!on;document.body.classList.toggle('setOn',on||!$('setPage').hidden||!$('anPage').hidden);
   if(on&&!was){$('symQ').value='';symDraw();pg.scrollTop=0;ovPush('sym',()=>symOpen(false,true));symTickers().then(()=>{if(!pg.hidden)symDraw()})}
   if(!on&&was&&!fromPop)ovPop('sym')}
 
@@ -1355,7 +1400,7 @@ function uxInit(){
   $('symBtn').addEventListener('click',()=>symOpen(true));$('symClose').addEventListener('click',()=>symOpen(false));
   $('symPage').addEventListener('click',e=>{if(e.target===e.currentTarget){symOpen(false);return}
     const f=e.target.closest('[data-fav]');if(f){const s=f.dataset.fav;symFav=symFav.includes(s)?symFav.filter(x=>x!==s):[...symFav,s];try{lsSet('btcFav',JSON.stringify(symFav))}catch(e){}symDraw();return}
-    const g=e.target.closest('[data-s]');if(g){symOpen(false);if(g.dataset.s!==symbol)setSymbol(g.dataset.s)}});
+    const g=e.target.closest('[data-s]');if(g){const k=mcPick;mcPick=null;symOpen(false);if(k){mcPicked(k,g.dataset.s);return}if(g.dataset.s!==symbol)setSymbol(g.dataset.s)}});
   $('symQ').addEventListener('input',symDraw);
   $('symQ').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const g=$('symList').querySelector('[data-s]');if(g){$('symQ').blur();g.click()}});
   $('symTabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;symTab=b.dataset.t;symDraw();if(symTab==='all')symTickers().then(symDraw)});
@@ -1456,7 +1501,7 @@ function taInit(){if(!window.TA)return;taLoad();
 function taReload(){taLoad();taDraw();taListDraw()}
 function axisTouch(el,get){el.addEventListener('touchstart',e=>{const c=get();if(!c||$('chartWrap').classList.contains('fs'))return;
   const t=e.touches[0],r=el.getBoundingClientRect();c.applyOptions({handleScroll:{vertTouchDrag:t.clientX>r.right-c.priceScale('right').width()}})},{capture:true,passive:true})}
-axisTouch($('chart'),()=>chart);axisTouch($('chart2'),()=>sideChart);
+axisTouch($('chart'),()=>chart);
 function init(){
   if(!window.LightweightCharts){$('msg').textContent='차트 라이브러리를 불러오지 못했습니다.';return}
   const el=$('chart');
@@ -1490,7 +1535,7 @@ function init(){
   try{dayOn=lsGet('btcDay')==='1'}catch(e){}
   {let v=null;try{v=lsGet('btcIv')}catch(e){}interval=IVS.some(x=>x[0]===v)?v:modeIv()} // 처음엔 모드 봉 그대로
   dayUi();$('ivBar').addEventListener('click',e=>{const b=e.target.closest('[data-iv]');if(b)setIv(b.dataset.iv)});setInterval(sigPoll,15e3);
-  try{adxOn=lsGet('btcAdx')!=='0'}catch(e){}$('adxBtn').setAttribute('aria-pressed',adxOn);adxLayout();try{if(lsGet('btcSplit')==='1')sideSet(true)}catch(e){}alarmPanel();$('alarmCfg').addEventListener('change',alarmCfgRead);$('alarmAdd').addEventListener('click',()=>{const v=String($('alarmIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;const sym=/USDT$/.test(v)?v:v+'USDT';if(!alarmCfg.syms.includes(sym))alarmCfg.syms.push(sym);$('alarmIn').value='';alarmSave();alarmPanel();alarmDraw()});$('alarmTest').addEventListener('click',alarmTestRun);try{if(lsGet('btcAlarm')==='1')alarmSet(true);else alarmDraw()}catch(e){}
+  try{adxOn=lsGet('btcAdx')!=='0'}catch(e){}$('adxBtn').setAttribute('aria-pressed',adxOn);adxLayout();$('mcAdd').addEventListener('click',()=>{mcPick='new';symOpen(true)});try{if(lsGet('btcSplit')==='1')sideSet(true)}catch(e){}alarmPanel();$('alarmCfg').addEventListener('change',alarmCfgRead);$('alarmAdd').addEventListener('click',()=>{const v=String($('alarmIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;const sym=/USDT$/.test(v)?v:v+'USDT';if(!alarmCfg.syms.includes(sym))alarmCfg.syms.push(sym);$('alarmIn').value='';alarmSave();alarmPanel();alarmDraw()});$('alarmTest').addEventListener('click',alarmTestRun);try{if(lsGet('btcAlarm')==='1')alarmSet(true);else alarmDraw()}catch(e){}
   cfgBuild();{let c=null;try{c=JSON.parse(lsGet('btcCfg')||'null');const a=JSON.parse(lsGet('btcAdxCfg')||'null');if(a&&!c)c={adxN:a.n,adxMin:a.min};if(c){if(c.dayMaD==null&&c.maD!=null)c.dayMaD=c.maD;if(c.dayAdxMin==null&&c.adxMin!=null)c.dayAdxMin=c.adxMin}}catch(e){}cfgApply(c||{},false);maUi()} // 예전 공통값은 15분 필터에도 그대로 이어받음
   $('setBtn').addEventListener('click',()=>cfgOpen(true));menuInit();$('setClose').addEventListener('click',()=>cfgOpen(false));
   $('cfgReset').addEventListener('click',()=>{CFG.forEach(c=>$('cfg_'+c.k).value=c.d);['sw','day'].forEach(k=>$('maTog_'+k).checked=true);cfgMark()});$('cfgSave').addEventListener('click',cfgSave);
