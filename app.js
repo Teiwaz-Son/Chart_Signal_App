@@ -124,7 +124,7 @@ function ohlcMain(){ohlcShow($('ohlc'),bars,ohlcT)}
 function ohlcSide(){ohlcShow($('ohlc2'),sideBars,ohlcT2)}
 function sideIv(){return dayOn?'4h':'15m'}
 function sideInit(){if(sideChart||!window.LightweightCharts)return;
-  sideChart=LightweightCharts.createChart($('chart2'),{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:90},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:6},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:false}});
+  sideChart=LightweightCharts.createChart($('chart2'),{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:90},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:6},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:false}});
   sideC=sideChart.addCandlestickSeries({upColor:'#0ecb81',downColor:'#f6465d',borderVisible:false,wickUpColor:'#0ecb81',wickDownColor:'#f6465d'});
   sideMa=sideChart.addLineSeries({color:'#ffd166',lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false});
   sideChart.subscribeCrosshairMove(p=>{ohlcT2=p&&p.time!=null?p.time:null;ohlcSide()})}
@@ -678,7 +678,8 @@ function earlyInfo(S){if(S)earlyS=S;S=earlyS;const el=$('rEarly');if(!el)return;
 function dayUi(){interval=dayOn?'15m':'4h';document.querySelectorAll('#modeTabs button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='day')===dayOn));$('tfName').textContent=dayOn?'15분봉 단타 신호':'4시간봉 반전 신호';$('earlyBtn').disabled=dayOn;maUi()}
 function setFs(on){const w=$('chartWrap');if(!w)return;w.classList.toggle('fs',on);document.body.classList.toggle('fsOn',on);const b=$('fsBtn');b.setAttribute('aria-pressed',on);b.textContent=on?'전체 화면 끄기':'전체 화면';
   const de=document.documentElement;if(on&&de.requestFullscreen&&!document.fullscreenElement)de.requestFullscreen().catch(()=>{});if(!on&&document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
-  if(on)window.scrollTo(0,0)}
+  if(on)window.scrollTo(0,0);
+  [chart,sideChart].forEach(c=>{if(c)c.applyOptions({handleScroll:{vertTouchDrag:on}})})}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('chartWrap').classList.contains('fs'))setFs(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('chartWrap').classList.contains('fs'))setFs(false)});
 function setMode(day){if(day===dayOn)return;dayOn=day;alarmLast=null;setTimeout(()=>{alarmTick();alarmDraw()},0);try{localStorage.setItem('btcDay',dayOn?'1':'0')}catch(e){}dayUi();setSymbol(symbol)}
@@ -1111,7 +1112,7 @@ function connect(my){
 function init(){
   if(!window.LightweightCharts){$('msg').textContent='차트 라이브러리를 불러오지 못했습니다.';return}
   const el=$('chart');
-  chart=LightweightCharts.createChart(el,{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:90},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:8},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:false}});
+  chart=LightweightCharts.createChart(el,{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:90},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:8},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:false}});
   stopS=chart.addLineSeries({title:'손절',color:'#f6465d',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   entS=chart.addLineSeries({title:'진입',color:'rgba(234,236,239,.7)',lineWidth:1,lineStyle:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   maS=chart.addLineSeries({title:'200일',color:'rgba(79,140,255,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
