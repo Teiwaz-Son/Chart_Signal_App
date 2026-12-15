@@ -225,6 +225,9 @@ aside{display:flex;flex-direction:column;gap:8px}
 .legend{display:grid;gap:8px;font-size:13px;color:var(--mute)}
 .legend b{color:var(--ink);font-weight:500}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.ohlc{position:absolute;left:6px;top:4px;z-index:4;pointer-events:none;font-size:11px;line-height:1.45;color:var(--mute);font-variant-numeric:tabular-nums;max-width:calc(100% - 100px);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
+.ohlc b{font-weight:500;color:var(--ink);margin-right:7px;white-space:nowrap;display:inline-block}.ohlc .u{color:var(--up)}.ohlc .d{color:var(--dn)}.ohlc .t{color:var(--ink);margin-right:7px;white-space:nowrap;display:inline-block}
+#chart2{position:relative}
 #cd{position:absolute;right:0;z-index:4;font-size:12px;line-height:1;padding:4px 0;text-align:center;color:#fff;background:#3a4250;font-variant-numeric:tabular-nums;pointer-events:none}
 .note{font-size:13px;color:var(--mute);margin-top:12px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}#chart{height:56vh;min-height:300px}aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-top:4px}}
@@ -295,10 +298,10 @@ aside{display:flex;flex-direction:column;gap:8px}
     <div id="chartWrap">
       <div id="panes">
         <div id="mainPane">
-          <div id="chart"><div id="cd" hidden></div><div id="msg">바이낸스에서 시세를 불러오는 중…</div></div>
+          <div id="chart"><div id="cd" hidden></div><div id="ohlc" class="ohlc"></div><div id="msg">바이낸스에서 시세를 불러오는 중…</div></div>
           <div id="ind"></div>
         </div>
-        <div id="sidePane" hidden><div id="sideTitle" class="ptitle"></div><div id="chart2"></div></div>
+        <div id="sidePane" hidden><div id="sideTitle" class="ptitle"></div><div id="chart2"><div id="ohlc2" class="ohlc"></div></div></div>
       </div>
       <div class="nav" id="nav">
         <div class="grp g1">

@@ -113,13 +113,23 @@ const CH_OPT={autoSize:true,layout:{background:{color:'#0b0e11'},textColor:'#848
 function paneSync(a,b){let busy=false;const link=(x,y)=>x.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(busy||!r)return;busy=true;y.timeScale().setVisibleLogicalRange(r);busy=false});link(a,b);link(b,a)}
 // ── 화면 분할: 지금 모드의 반대 봉(스윙이면 15분봉, 단타면 4시간봉)을 옆(좁은 화면은 아래)에 같이 보기 ──
 let splitOn=false,sideChart=null,sideC=null,sideMa=null,sideTok=0,sideTimer=null,sideBars=[];
+// 십자선 자리 봉 정보 (시간·시가·고가·저가·종가·등락·거래량). 십자선이 없으면 마지막 봉
+const fmtV=v=>v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(2)+'K':v.toFixed(2);
+function ohlcFind(arr,t){let lo=0,hi=arr.length-1;while(lo<=hi){const m=(lo+hi)>>1,x=arr[m].t;if(x===t)return m;if(x<t)lo=m+1;else hi=m-1}return -1}
+function ohlcShow(el,arr,t){if(!el)return;let i=t==null?arr.length-1:ohlcFind(arr,t);if(i<0)i=arr.length-1;const b=arr[i];if(!b){el.innerHTML='';return}
+  const pv=arr[i-1],base=pv?pv.c:b.o,ch=base?(b.c-base)/base*100:0,cl=b.c>=b.o?'u':'d',f=x=>fmt(x);
+  el.innerHTML=`<span class="t">${fmtT(b.t)}</span><b>시 <span class="${cl}">${f(b.o)}</span></b><b>고 <span class="${cl}">${f(b.h)}</span></b><b>저 <span class="${cl}">${f(b.l)}</span></b><b>종 <span class="${cl}">${f(b.c)}</span></b><b><span class="${ch>=0?'u':'d'}">${ch>=0?'+':''}${ch.toFixed(2)}%</span></b>${b.v!=null?`<b>거래량 <span class="${cl}">${fmtV(b.v)}</span></b>`:''}`}
+let ohlcT=null,ohlcT2=null;
+function ohlcMain(){ohlcShow($('ohlc'),bars,ohlcT)}
+function ohlcSide(){ohlcShow($('ohlc2'),sideBars,ohlcT2)}
 function sideIv(){return dayOn?'4h':'15m'}
 function sideInit(){if(sideChart||!window.LightweightCharts)return;
   sideChart=LightweightCharts.createChart($('chart2'),{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:90},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:6},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:false}});
   sideC=sideChart.addCandlestickSeries({upColor:'#0ecb81',downColor:'#f6465d',borderVisible:false,wickUpColor:'#0ecb81',wickDownColor:'#f6465d'});
-  sideMa=sideChart.addLineSeries({color:'#ffd166',lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false})}
+  sideMa=sideChart.addLineSeries({color:'#ffd166',lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false});
+  sideChart.subscribeCrosshairMove(p=>{ohlcT2=p&&p.time!=null?p.time:null;ohlcSide()})}
 function sideDraw(){if(!sideC)return;const iv=sideIv();
-  sideC.setData(sideBars.map(b=>({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})));
+  sideC.setData(sideBars.map(b=>({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})));ohlcSide();
   const m=smaFast(sideBars.map(b=>b.c),iv==='4h'?MA30_N:DAY_N);sideMa.applyOptions({title:iv==='4h'?`${MA_D}일선`:`${DAY_N}선`});
   sideMa.setData(sideBars.map((b,i)=>m[i]==null?{time:b.t}:{time:b.t,value:m[i]}));
   const n=sideBars.length-1;$('sideTitle').textContent=`${iv==='4h'?'4시간봉':'15분봉'}${n>=0?' · '+fmt(sideBars[n].c):''}`}
@@ -378,6 +388,7 @@ function render(){
   // 진입이 실제로 일어난 봉만 색칠(상승 진입 하늘색, 하락 진입 보라색), 나머지는 회색
   const paint={};a.trades.forEach(x=>{paint[x.t]=x.d==='up'?'#00e5ff':'#c13cff'});
   candle.setData(bars.map(b=>{const o={time:b.t,open:b.o,high:b.h,low:b.l,close:b.c};const p=paint[b.t];if(p){o.color=p;o.wickColor=p;o.borderColor=p}return o}));
+  ohlcMain();
   {const M=dayOn&&a.ma180;d180S.setData(M?bars.map((b,i)=>M[i]==null?{time:b.t}:{time:b.t,value:M[i]}):[])}
   adxDraw();
   lastA=a;earlyApply();earlyReq();nowCard(a,closed);
@@ -1036,7 +1047,7 @@ function setSymbol(v){
   document.title=(NAMES[base()]||base())+' · Chart Signal';
   btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];daily=[];vpMap=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
-  $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
+  $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);$('ohlc').innerHTML='';stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   if(topList.length)topDraw();
   if(splitOn)sideLoad(true);
   load();
@@ -1073,7 +1084,7 @@ function setLive(kind,text){liveKind=kind;const e=$('live'),d=document.createEle
 function applyBar(my,b){
   if(my!==token)return;
   const last=bars[bars.length-1];if(last&&b.t<last.t)return;
-  if(last&&last.t===b.t){bars[bars.length-1]=b;candle.update({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})}
+  if(last&&last.t===b.t){bars[bars.length-1]=b;candle.update({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c});if(ohlcT==null||ohlcT===b.t)ohlcMain()}
   else{const nd=last&&dayOf(b.t)!==dayOf(last.t);bars.push(b);render();if(nd)loadDaily(1).then(d=>{if(my===token&&d.length){daily=d;render()}})}
   head();
 }
@@ -1113,6 +1124,7 @@ function init(){
   paneSync(chart,ichart);
   // 십자선도 두 칸이 같이 움직이게
   {let busy=false;const xs=(src,dst,ser)=>src.subscribeCrosshairMove(p=>{if(busy)return;busy=true;try{const d=p&&p.time!=null&&p.logical!=null&&ser().dataByIndex(p.logical);const v=d&&(d.value!=null?d.value:d.close);if(v!=null)dst.setCrosshairPosition(v,p.time,ser());else dst.clearCrosshairPosition()}catch(e){}busy=false});xs(chart,ichart,()=>adxS);xs(ichart,chart,()=>candle)}
+  chart.subscribeCrosshairMove(p=>{ohlcT=p&&p.time!=null?p.time:null;ohlcMain()});ichart.subscribeCrosshairMove(p=>{ohlcT=p&&p.time!=null?p.time:null;ohlcMain()})
 }
   vwS=chart.addLineSeries({title:'VWAP',color:'rgba(255,159,67,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   {let a=null,sh=null;try{a=JSON.parse(localStorage.getItem('btcMyMa')||'null');sh=JSON.parse(localStorage.getItem('btcShow')||'null')}catch(e){}
