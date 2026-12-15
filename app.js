@@ -43,6 +43,7 @@ function myCalc(d,B){
   return out;
 }
 const myName=d=>(d.tf==='4h'?`4시간 ${d.n}`:`${d.n}${TF_NM[d.tf]}`)+(d.kind==='E'?' 지수':'');
+let myEd=null; // 설정 화면에서 고치는 중인 이평선 (저장 누르기 전까지 차트에 안 씀)
 function mySave(){try{localStorage.setItem('btcMyMa',JSON.stringify(myMA));localStorage.setItem('btcShow',JSON.stringify({s200:show200,vw:showVw}))}catch(e){}}
 function myFix(d){const n=Math.round(+d.n);return{tf:['4h','1d','1w'].includes(d.tf)?d.tf:'1d',kind:d.kind==='E'?'E':'S',n:isFinite(n)&&n>=2?Math.min(n,2000):20,color:/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#ffd166',w:[1,2,3].includes(+d.w)?+d.w:1,on:d.on!==false}}
 function myBuildSeries(){
@@ -58,13 +59,13 @@ function myDraw(){
       const x=v[n];b.textContent=x==null?`데이터 부족 (${TF_NM[d.tf]}봉 ${d.n}개 필요)`:fmt(x)+pct(x);r.append(a,b);rows.append(r)}});
 }
 function myPanel(){
-  const box=$('myList');if(!box)return;box.replaceChildren();
-  myMA.forEach((d,j)=>{const r=document.createElement('div');r.className='np myrow';r.dataset.j=j;
+  const box=$('myList');if(!box)return;box.replaceChildren();if(!myEd)myEd={l:myMA.map(d=>({...d})),s200:show200,vw:showVw};
+  myEd.l.forEach((d,j)=>{const r=document.createElement('div');r.className='np myrow';r.dataset.j=j;
     r.innerHTML=`<input type="checkbox" data-f="on" aria-label="표시"><select data-f="tf" aria-label="기준"><option value="4h">4시간</option><option value="1d">일</option><option value="1w">주</option></select><select data-f="kind" aria-label="종류"><option value="S">단순</option><option value="E">지수</option></select><input data-f="n" inputmode="numeric" aria-label="기간"><input type="color" data-f="color" aria-label="색"><select data-f="w" aria-label="굵기"><option value="1">얇게</option><option value="2">보통</option><option value="3">굵게</option></select><button class="btn2 del" data-del="${j}" aria-label="삭제">✕</button>`;
     const q=f=>r.querySelector(`[data-f="${f}"]`);q('on').checked=d.on;q('tf').value=d.tf;q('kind').value=d.kind;q('n').value=d.n;q('color').value=d.color;q('w').value=d.w;box.append(r)});
-  $('myAdd').disabled=myMA.length>=MY_MAX;$('my200').checked=show200;$('myVw').checked=showVw;
+  $('myAdd').disabled=myEd.l.length>=MY_MAX;$('my200').checked=myEd.s200;$('myVw').checked=myEd.vw;
 }
-function myApply(rebuild){myMA=myMA.map(myFix);mySave();if(rebuild)myBuildSeries();else{myMA.forEach((d,j)=>myS[j]&&myS[j].applyOptions({title:myName(d),color:d.color,lineWidth:d.w,visible:d.on&&myOn}));maS.applyOptions({visible:show200&&myOn});vwS.applyOptions({visible:showVw&&myOn})}myDraw();myPanel()}
+function myApply(rebuild){myMA=myMA.map(myFix);mySave();if(rebuild)myBuildSeries();else{myMA.forEach((d,j)=>myS[j]&&myS[j].applyOptions({title:myName(d),color:d.color,lineWidth:d.w,visible:d.on&&myOn}));maS.applyOptions({visible:show200&&myOn});vwS.applyOptions({visible:showVw&&myOn})}myDraw();myEd=null;myPanel()}
 async function loadWeekly(){
   for(const mk of ['spot','futures']){const d=await klines('','1w',mk);if(d&&d.length)return d.filter(x=>x[6]<Date.now()).map(toBar)}
   return [];
@@ -168,16 +169,16 @@ function cfgApply(vals,save){
   const diff=CFG.filter(c=>!c.disp&&cfgV[c.k]!==c.d);
   $('cfgInfo').textContent=diff.length?`기본값과 다른 항목 ${diff.length}개 · 백테스트 성적은 기본값 기준으로 검증했어요`:'모두 기본값이에요';$('cfgInfo').style.color=diff.length?'var(--warn)':'';
   $('setBtn').textContent=diff.length?'⚙ 설정 •':'⚙ 설정';
-  CFG.forEach(c=>{const e=$('cfg_'+c.k);if(e&&document.activeElement!==e)e.value=cfgV[c.k];const r=e&&e.closest('.cfgrow');if(r)r.classList.toggle('chg',cfgV[c.k]!==c.d)});
+  CFG.forEach(c=>{const e=$('cfg_'+c.k);if(e)e.value=cfgV[c.k];const r=e&&e.closest('.cfgrow');if(r)r.classList.toggle('chg',cfgV[c.k]!==c.d)});
   if(save&&bars.length){render();head();if(lastData&&!$('btRun').disabled)backtest()}}
 function cfgBuild(){const boxes={f:$('cfgF'),i:$('cfgI')};Object.values(boxes).forEach(b=>b.replaceChildren());let g='';
   CFG.forEach(c=>{const box=boxes[c.t];if(c.g!==g){g=c.g;const h=document.createElement('h3');h.textContent=g;box.append(h)}
     if(c.tog){const r=document.createElement('label');r.className='cfgrow';const n=document.createElement('span');n.textContent='이평 필터 켜기 (차트 아래 이평 필터 버튼과 같아요)';
-      const i=document.createElement('input');i.type='checkbox';i.id='maTog_'+c.tog;i.addEventListener('change',()=>maSet(c.tog==='day',i.checked));r.append(n,i);box.append(r)}
+      const i=document.createElement('input');i.type='checkbox';i.id='maTog_'+c.tog;r.append(n,i);box.append(r)}
     const r=document.createElement('label');r.className='cfgrow';const n=document.createElement('span');n.textContent=c.l;
     const w=document.createElement('span');w.className='cfgin';const i=document.createElement('input');i.type='number';i.id='cfg_'+c.k;i.min=c.lo;i.max=c.hi;i.step=c.st;i.inputMode='decimal';
     const u=document.createElement('small');u.textContent=`${c.u} · 기본 ${c.d}`;w.append(i,u);r.append(n,w);box.append(r)});
-  Object.values(boxes).forEach(box=>box.addEventListener('change',e=>{if(e.target.type==='checkbox')return;const o={};CFG.forEach(c=>o[c.k]=$('cfg_'+c.k).value);cfgApply(o,true)}));
+  Object.values(boxes).forEach(box=>box.addEventListener('change',cfgMark));
   document.querySelectorAll('#setTabs button').forEach(b=>b.addEventListener('click',()=>cfgTab(b.dataset.t)));cfgTab('f')}
 function cfgTab(t){document.querySelectorAll('#setTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));document.querySelectorAll('#setPage [data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);$('setPage').scrollTop=0}
 // 이평 필터: 4시간(스윙)과 15분(단타) 따로 켜고 끔. 차트 아래 버튼은 지금 보는 쪽을 바꿈
@@ -185,7 +186,19 @@ function maUi(){const on=maOnNow();$('ma30Btn').setAttribute('aria-pressed',on);
   const a=$('maTog_sw'),b=$('maTog_day');if(a)a.checked=maOn;if(b)b.checked=maOnD;adxLineSet()}
 function maSet(day,on){if(day)maOnD=on;else maOn=on;try{localStorage.setItem(day?'btcMa30d':'btcMa30',on?'1':'0')}catch(e){}maUi();
   if(day===dayOn&&bars.length){render();head();if(lastData&&!$('btRun').disabled)backtest()}}
-function cfgOpen(on){$('setPage').hidden=!on;document.body.classList.toggle('setOn',on);if(on)$('setPage').scrollTop=0}
+// 설정 화면의 값은 저장을 눌러야 차트에 반영. 닫기만 하면 고친 값은 버리고 지금 쓰는 값으로 되돌림 (알람 탭은 바로 반영)
+let cfgDirty=false;
+function cfgMark(){cfgDirty=true;cfgSaveUi()}
+function cfgSaveUi(){const b=$('cfgSave');if(!b)return;b.disabled=!cfgDirty;$('cfgSaveMsg').textContent=cfgDirty?'저장하지 않은 변경이 있어요':'바꾼 값은 저장을 눌러야 차트에 반영돼요'}
+function cfgFill(){CFG.forEach(c=>{const e=$('cfg_'+c.k);if(e)e.value=cfgV[c.k]});const a=$('maTog_sw'),b=$('maTog_day');if(a)a.checked=maOn;if(b)b.checked=maOnD;
+  myEd=null;myPanel();netApply(netCfg,false);cfgDirty=false;cfgSaveUi()}
+function cfgSave(){const o={};CFG.forEach(c=>o[c.k]=$('cfg_'+c.k).value);
+  maOn=$('maTog_sw').checked;maOnD=$('maTog_day').checked;try{localStorage.setItem('btcMa30',maOn?'1':'0');localStorage.setItem('btcMa30d',maOnD?'1':'0')}catch(e){}maUi();
+  if(myEd){myMA=myEd.l.map(d=>({...d}));show200=myEd.s200;showVw=myEd.vw}myApply(true);
+  netApply({kind:$('netKind').value,start:$('netStart').value,step:$('netStep').value,count:$('netCount').value},true);
+  cfgApply(o,true);
+  cfgDirty=false;cfgOpen(false);const t=$('toast');if(t){t.textContent='설정을 저장했어요 · 차트에 반영했어요';t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3000)}}
+function cfgOpen(on){if(on||cfgDirty)cfgFill();$('setPage').hidden=!on;document.body.classList.toggle('setOn',on);if(on)$('setPage').scrollTop=0}
 function adxLayout(){if(!chart)return;$('ind').hidden=!adxOn;[adxS,pdiS,mdiS].forEach(x=>x&&x.applyOptions({visible:adxOn}))}
 function adxDraw(){if(!adxS)return;if(!adxOn||bars.length<30){[adxS,pdiS,mdiS].forEach(x=>x.setData([]));return}
   const D=adxDi(bars,ADX_N,ADX_S),f=a=>bars.map((b,i)=>a[i]==null?{time:b.t}:{time:b.t,value:+a[i].toFixed(1)});
@@ -1104,11 +1117,11 @@ function init(){
   vwS=chart.addLineSeries({title:'VWAP',color:'rgba(255,159,67,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   {let a=null,sh=null;try{a=JSON.parse(localStorage.getItem('btcMyMa')||'null');sh=JSON.parse(localStorage.getItem('btcShow')||'null')}catch(e){}
    myMA=(Array.isArray(a)?a:MY_DEF).slice(0,MY_MAX).map(myFix);if(sh){show200=sh.s200!==false;showVw=sh.vw!==false}myBuildSeries();myPanel();$('maBtn').setAttribute('aria-pressed',myOn)}
-  $('myList').addEventListener('change',e=>{const r=e.target.closest('.myrow'),f=e.target.dataset.f;if(!r||!f)return;const d=myMA[+r.dataset.j];d[f]=f==='on'?e.target.checked:e.target.value;myApply(false)});
-  $('myList').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;myMA.splice(+b.dataset.del,1);myApply(true)});
-  $('myAdd').addEventListener('click',()=>{if(myMA.length>=MY_MAX)return;const cs=['#ffd166','#06d6a0','#ef476f','#a78bfa','#f4a261','#4cc9f0'];myMA.push({tf:'1d',kind:'S',n:50,color:cs[myMA.length%cs.length],w:1,on:true});myApply(true)});
-  $('myReset').addEventListener('click',()=>{myMA=MY_DEF.map(d=>({...d}));show200=true;showVw=true;myApply(true)});
-  $('my200').addEventListener('change',e=>{show200=e.target.checked;myApply(false)});$('myVw').addEventListener('change',e=>{showVw=e.target.checked;myApply(false)});
+  $('myList').addEventListener('change',e=>{const r=e.target.closest('.myrow'),f=e.target.dataset.f;if(!r||!f)return;const d=myEd.l[+r.dataset.j];d[f]=f==='on'?e.target.checked:e.target.value;cfgMark()});
+  $('myList').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;myEd.l.splice(+b.dataset.del,1);myPanel();cfgMark()});
+  $('myAdd').addEventListener('click',()=>{if(myEd.l.length>=MY_MAX)return;const cs=['#ffd166','#06d6a0','#ef476f','#a78bfa','#f4a261','#4cc9f0'];myEd.l.push({tf:'1d',kind:'S',n:50,color:cs[myEd.l.length%cs.length],w:1,on:true});myPanel();cfgMark()});
+  $('myReset').addEventListener('click',()=>{myEd={l:MY_DEF.map(d=>({...d})),s200:true,vw:true};myPanel();cfgMark()});
+  $('my200').addEventListener('change',e=>{myEd.s200=e.target.checked;cfgMark()});$('myVw').addEventListener('change',e=>{myEd.vw=e.target.checked;cfgMark()});
   chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(r&&r.from<40)loadOlder()});
 
   tick();setInterval(tick,1000);
@@ -1117,7 +1130,7 @@ function init(){
   try{adxOn=localStorage.getItem('btcAdx')!=='0'}catch(e){}$('adxBtn').setAttribute('aria-pressed',adxOn);adxLayout();try{if(localStorage.getItem('btcSplit')==='1')sideSet(true)}catch(e){}alarmPanel();$('alarmCfg').addEventListener('change',alarmCfgRead);$('alarmAdd').addEventListener('click',()=>{const v=String($('alarmIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;const sym=/USDT$/.test(v)?v:v+'USDT';if(!alarmCfg.syms.includes(sym))alarmCfg.syms.push(sym);$('alarmIn').value='';alarmSave();alarmPanel();alarmDraw()});$('alarmTest').addEventListener('click',alarmTestRun);try{if(localStorage.getItem('btcAlarm')==='1')alarmSet(true);else alarmDraw()}catch(e){}
   cfgBuild();{let c=null;try{c=JSON.parse(localStorage.getItem('btcCfg')||'null');const a=JSON.parse(localStorage.getItem('btcAdxCfg')||'null');if(a&&!c)c={adxN:a.n,adxMin:a.min};if(c){if(c.dayMaD==null&&c.maD!=null)c.dayMaD=c.maD;if(c.dayAdxMin==null&&c.adxMin!=null)c.dayAdxMin=c.adxMin}}catch(e){}cfgApply(c||{},false);maUi()} // 예전 공통값은 15분 필터에도 그대로 이어받음
   $('setBtn').addEventListener('click',()=>cfgOpen(true));$('setClose').addEventListener('click',()=>cfgOpen(false));
-  $('cfgReset').addEventListener('click',()=>cfgApply({},true));
+  $('cfgReset').addEventListener('click',()=>{CFG.forEach(c=>$('cfg_'+c.k).value=c.d);['sw','day'].forEach(k=>$('maTog_'+k).checked=true);cfgMark()});$('cfgSave').addEventListener('click',cfgSave);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('setPage').hidden)cfgOpen(false)});
   try{earlyOn=localStorage.getItem('btcEarly')!=='0'}catch(e){}$('earlyBtn').setAttribute('aria-pressed',earlyOn);setInterval(earlyReq,20e3);
   chart.timeScale().subscribeVisibleLogicalRangeChange(()=>placeCd());
@@ -1137,8 +1150,8 @@ function init(){
   candle.attachPrimitive(netPrim);candle.attachPrimitive(hmPrim);candle.attachPrimitive(vpPrim);candle.attachPrimitive(sigPrim);
   try{hmOn=localStorage.getItem('btcHm')==='1';netOn=localStorage.getItem('btcNet')==='1'}catch(e){}$('netBtn').setAttribute('aria-pressed',netOn);
   {let c=null;try{c=JSON.parse(localStorage.getItem('btcNetCfg')||'null')}catch(e){}netApply(c||NET_DEF,false)}
-  $('netCfg').addEventListener('change',()=>netApply({kind:$('netKind').value,start:$('netStart').value,step:$('netStep').value,count:$('netCount').value},true));
-  $('netCfg').addEventListener('click',e=>{const b=e.target.closest('[data-np]');if(!b)return;const m=b.dataset.np.match(/^([ES])(\d+)\/(\d+)\/(\d+)$/);netApply({kind:m[1],start:m[2],step:m[3],count:m[4]},true)});
+  $('netCfg').addEventListener('change',cfgMark);
+  $('netCfg').addEventListener('click',e=>{const b=e.target.closest('[data-np]');if(!b)return;const m=b.dataset.np.match(/^([ES])(\d+)\/(\d+)\/(\d+)$/);$('netKind').value=m[1];$('netStart').value=m[2];$('netStep').value=m[3];$('netCount').value=m[4];cfgMark()});
   $('hmBtn').setAttribute('aria-pressed',hmOn);
   try{vpOn=localStorage.getItem('btcVp')!=='0'}catch(e){}$('vpBtn').setAttribute('aria-pressed',vpOn);
   chart.timeScale().subscribeVisibleLogicalRangeChange(vpSchedule);
