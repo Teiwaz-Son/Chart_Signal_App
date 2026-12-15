@@ -222,7 +222,7 @@ function cfgSave(){const o={};CFG.forEach(c=>o[c.k]=$('cfg_'+c.k).value);
 let cfgLeave=false;
 function cfgOpen(on,fromPop){const was=!$('setPage').hidden;
   if(!on&&was&&cfgDirty&&!cfgLeave){cfgLeave=true;cfgSaveUi();if(fromPop)ovPush('set',()=>cfgOpen(false,true));return}
-  if(on||cfgDirty)cfgFill();cfgLeave=false;cfgSaveUi();$('setPage').hidden=!on;document.body.classList.toggle('setOn',on);if(on)$('setPage').scrollTop=0;
+  if(on||cfgDirty)cfgFill();cfgLeave=false;cfgSaveUi();$('setPage').hidden=!on;document.body.classList.toggle('setOn',on||!$('anPage').hidden);if(on)$('setPage').scrollTop=0;
   if(on&&!was)ovPush('set',()=>cfgOpen(false,true));if(!on&&was&&!fromPop)ovPop('set')}
 function adxLayout(){if(!chart)return;$('ind').hidden=!adxOn;[adxS,pdiS,mdiS].forEach(x=>x&&x.applyOptions({visible:adxOn}))}
 function adxDraw(){if(!adxS)return;if(!adxOn||bars.length<30){[adxS,pdiS,mdiS].forEach(x=>x.setData([]));return}
@@ -709,7 +709,7 @@ function setFs(on,fromPop){const w=$('chartWrap');if(!w)return;const was=w.class
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('chartWrap').classList.contains('fs'))setFs(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('chartWrap').classList.contains('fs'))setFs(false)});
 function setMode(day){if(day===dayOn)return;dayOn=day;alarmLast=null;setTimeout(()=>{alarmTick();alarmDraw()},0);try{localStorage.setItem('btcDay',dayOn?'1':'0')}catch(e){}dayUi();setSymbol(symbol)}
-function nav(a){if(a==='bt'){if($('chartWrap').classList.contains('fs'))setFs(false);if(!$('btRun').disabled)backtest();setTimeout(()=>document.querySelector('section.bt').scrollIntoView({behavior:'smooth',block:'start'}),50);return}if(a==='alarm'){alarmSet(!alarmOn);return}if(a==='split'){sideSet(!splitOn);return}if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{localStorage.setItem('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='ma30'){maSet(dayOn,!maOnNow());return}if(a==='top'){topOn=!topOn;$('topBtn').setAttribute('aria-pressed',topOn);$('topCfg').hidden=!topOn;if(topOn)topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{localStorage.setItem('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){myOn=!myOn;$('maBtn').setAttribute('aria-pressed',myOn);try{localStorage.setItem('btcMyOn',myOn?'1':'0')}catch(e){}myApply(false);return}if(a==='now')goLatest();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+function nav(a){if(a==='bt'){if($('chartWrap').classList.contains('fs'))setFs(false);anOpen(true);if(!$('btRun').disabled)backtest();return}if(a==='alarm'){alarmSet(!alarmOn);return}if(a==='split'){sideSet(!splitOn);return}if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{localStorage.setItem('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='ma30'){maSet(dayOn,!maOnNow());return}if(a==='top'){topOn=!topOn;$('topBtn').setAttribute('aria-pressed',topOn);$('topCfg').hidden=!topOn;if(topOn)topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{localStorage.setItem('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){myOn=!myOn;$('maBtn').setAttribute('aria-pressed',myOn);try{localStorage.setItem('btcMyOn',myOn?'1':'0')}catch(e){}myApply(false);return}if(a==='now')goLatest();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);try{localStorage.setItem('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{localStorage.setItem('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{localStorage.setItem('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
@@ -916,10 +916,11 @@ function riskStats(a){
 }
 const fR=x=>`<span style="color:${x>=0?'var(--up)':'var(--dn)'}">${x>=0?'+':''}${x.toFixed(1)}R</span>`;
 // 연도별 성적 (신호가 난 해·달 기준, 한국 시각). 연도 줄 → 월별, 월 줄 → 그달 거래 내역
-let monthText='',compG=new Map(),compA=new Map(),yrOpen=null,moOpen=new Set();
+let anList=[],anHtml=[],monthText='',compG=new Map(),compA=new Map(),yrOpen=null,moOpen=new Set();
 const fmtDT=t=>{const d=new Date(t*1000),p=n=>String(n).padStart(2,'0');return `${d.getUTCFullYear()}.${p(d.getUTCMonth()+1)}.${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`};
 const fU=v=>`${v>=0?'+':'−'}${Math.abs(v).toLocaleString('en-US',{maximumFractionDigits:Math.abs(v)<10?2:0})}`;
 function yearTable(a){
+  anList=a.trades.filter(x=>x.res);anHtml=[];const nOf=new Map(anList.map((x,k)=>[x,k]));
   const iv=ivSec(dayOn?'15m':'4h'),sigT=x=>x.t+iv; // 신호는 봉이 마감될 때 확정 → 그 시각에 진입
   const Y={},add=(o,x,r,g,c)=>{o.n++;if(r>0)o.w++;o.s+=r;o.g*=1+g;o.u+=c?c.pnl:0;o.t.push(x)},mk=()=>({n:0,w:0,s:0,g:1,u:0,t:[]});
   a.trades.filter(x=>x.res).forEach(x=>{const d=new Date(sigT(x)*1000),y=d.getUTCFullYear(),m=d.getUTCMonth()+1,r=rOf(x),c=compA.get(x);
@@ -942,12 +943,12 @@ function yearTable(a){
       if(!q){html+=`<tr class="mo" data-y="${y}" hidden><td>${m}월</td><td colspan="4"><small>거래 없음</small></td></tr>`;monthText+=`\n${m}월 | 거래 없음`;continue}
       html+=`<tr class="mo" data-y="${y}" data-k="${k}" tabindex="0" role="button" aria-expanded="false" hidden><td><span class="tw">▸</span> ${m}월</td><td>${q.n}회</td><td>${pct(q)}</td><td${cls}>${fR(q.s)}</td><td>${fP(q)}</td></tr>`;
       monthText+=`\n${m}월 | ${q.n}회 | ${pct(q)} | ${q.s>=0?'+':''}${q.s.toFixed(1)}R | ${gP(q)}${money?' | '+fU(q.u)+' USDT':''}`;
-      q.t.forEach(x=>{const z=tr1(x);html+=`<tr class="td" data-y="${y}" data-k="${k}" hidden><td colspan="5">${z.html}</td></tr>`;monthText+='\n'+z.text})}});
+      q.t.forEach(x=>{const z=tr1(x),n=nOf.get(x);anHtml[n]=z.html;html+=`<tr class="td" data-n="${n}" data-y="${y}" data-k="${k}" hidden><td colspan="5">${z.html}</td></tr>`;monthText+='\n'+z.text})}});
   tab.innerHTML=html+'</tbody>';tab.hidden=false;
   const setM=(k,on,y)=>{on?moOpen.add(k):moOpen.delete(k);tab.querySelectorAll(`tr.td[data-k="${k}"]`).forEach(r=>r.hidden=!on);const h=tab.querySelector(`tr.mo[data-k="${k}"]`);if(h){h.setAttribute('aria-expanded',on);h.querySelector('.tw').textContent=on?'▾':'▸'}};
   const set=(y,on)=>{on?open.add(y):open.delete(y);tab.querySelectorAll(`tr.mo[data-y="${y}"]`).forEach(r=>{r.hidden=!on;if(r.dataset.k)setM(r.dataset.k,on&&moOpen.has(r.dataset.k))});const h=tab.querySelector(`tr.yr[data-y="${y}"]`);h.setAttribute('aria-expanded',on);h.querySelector('.tw').textContent=on?'▾':'▸'};
   ys.forEach(y=>set(y,open.has(y)));
-  tab.onclick=e=>{const h=e.target.closest('tr.yr');if(h){set(h.dataset.y,h.getAttribute('aria-expanded')!=='true');return}
+  tab.onclick=e=>{const tdr=e.target.closest('tr.td');if(tdr){trOpen(+tdr.dataset.n);return}const h=e.target.closest('tr.yr');if(h){set(h.dataset.y,h.getAttribute('aria-expanded')!=='true');return}
     const mo=e.target.closest('tr.mo[data-k]');if(mo)setM(mo.dataset.k,mo.getAttribute('aria-expanded')!=='true')};
   tab.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr.yr,tr.mo[data-k]')){e.preventDefault();e.target.click()}};
   $('btAll').hidden=false;$('btAll').textContent=open.size===ys.length?'월별 모두 접기':'월별 모두 펼치기';
@@ -988,9 +989,9 @@ function compTable(){
     lsMin=Math.min(lsMin,rf);lsMax=Math.max(lsMax,rf);lsSum+=rf;
     const pos=rf/sp,mv=(x.d==='up'?1:-1)*(x.exit-x.en)/x.en;marMax=Math.max(marMax,pos/L);
     const g=L>1&&mv<=-liqD?(nLiq++,-pos/L):rf*rOf(x); // 청산가까지 밀렸으면 증거금 전부 잃음
-    compG.set(x,Math.max(-1,g));compA.set(x,{seed,pnl:seed*eq*Math.max(-1,g),pos:seed*eq*pos,liq:L>1&&mv<=-liqD,liqP:L>1?x.en*(x.d==='up'?1-liqD:1+liqD):null});eq*=Math.max(0,1+g);peak=Math.max(peak,eq);mdd=Math.max(mdd,1-eq/peak);mddA=Math.max(mddA,peak-eq)});
+    compG.set(x,Math.max(-1,g));compA.set(x,{seed,after:eq*Math.max(0,1+g),pnl:seed*eq*Math.max(-1,g),pos:seed*eq*pos,liq:L>1&&mv<=-liqD,liqP:L>1?x.en*(x.d==='up'?1-liqD:1+liqD):null});eq*=Math.max(0,1+g);peak=Math.max(peak,eq);mdd=Math.max(mdd,1-eq/peak);mddA=Math.max(mddA,peak-eq)});
   $('compTab').innerHTML=`<thead><tr><th>최종 금액</th><th>최대 낙폭</th><th>청산</th></tr></thead><tbody><tr><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${seed?f(seed*eq)+' USDT<br><small>':''}${eq.toFixed(2)}배${seed?'</small>':''}</td><td style="color:var(--dn)">−${(mdd*100).toFixed(1)}%${seed?`<br><small>−${f(seed*mddA)} USDT</small>`:''}</td><td style="color:${nLiq?'var(--dn)':''}">${nLiq}회</td></tr></tbody>`;
-  yearTable(lastData.a);
+  yearTable(lastData.a);anCharts();
   const pc=x=>(x*100).toFixed(x<0.1?2:1)+'%';
   $('compInfo').textContent=`거래 ${t.length}회 · ${L}배 기준 · 증거금은 계좌의 ${mode==='size'?pc(marMax):'최대 '+Math.round(marMax*100)+'%'}${mode==='size'&&t.length?` · 한 번 손절될 때 잃는 돈은 계좌의 ${pc(lsMin)}~${pc(lsMax)} (평균 ${pc(lsSum/t.length)})`:''}${nCut?` · 레버리지가 모자라 물량을 줄인 거래 ${nCut}회`:''}${nLiq?` · 청산 거래 ${nLiq}회 (레버리지를 낮추면 줄어요)`:''}`;
 }
@@ -1001,6 +1002,61 @@ function riskTable(){
   $('rk').hidden=false;compTable();
 }
 const fmtD=t=>{const d=new Date(t*1000);return `${d.getUTCFullYear()}.${String(d.getUTCMonth()+1).padStart(2,'0')}.${String(d.getUTCDate()).padStart(2,'0')}`};
+// 분석 페이지: 차트 페이지와 따로 열리는 전체 화면. 자산 곡선 · 월별 수익 · 거래별 캔들 차트
+let anEqC=null,anEqS=null,anDdS=null,anMoC=null,anMoS=null,trC=null,trCur=-1;
+const AN_OPT=()=>({...CH_OPT,autoSize:true,localization:{locale:'ko-KR',timeFormatter:t=>koTime(t,true)},rightPriceScale:{borderColor:'#2b3139'},timeScale:{borderColor:'#2b3139',timeVisible:true,tickMarkFormatter:koTick},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}});
+function anOpen(on,fromPop){const pg=$('anPage'),was=!pg.hidden;pg.hidden=!on;document.body.classList.toggle('setOn',on||!$('setPage').hidden||!$('symPage').hidden);
+  if(on&&!was){pg.scrollTop=0;anSub();ovPush('an',()=>anOpen(false,true));requestAnimationFrame(anCharts)}
+  if(!on&&was){if(!$('trPage').hidden)trOpen(-1);if(!fromPop)ovPop('an')}}
+function anSub(){const el=$('anSub');if(el)el.textContent=`${base()} · ${dayOn?'단타 15분봉':'스윙 4시간봉'} · ${ruleOf()}`}
+function anClear(){[anEqS,anDdS,anMoS].forEach(x=>x&&x.setData([]));if(!$('trPage').hidden)trOpen(-1)}
+function anCharts(){
+  if($('anPage').hidden||!lastData||!lastData.a||!window.LightweightCharts)return;anSub();
+  const iv=ivSec(dayOn?'15m':'4h'),t=anList,first=t.length&&compA.get(t[0]),seed=first?first.seed:0,money=seed>0;
+  if(!anEqC){anEqC=LightweightCharts.createChart($('anEq'),AN_OPT());
+    anEqS=anEqC.addAreaSeries({lineColor:'#fcd535',topColor:'rgba(252,213,53,.25)',bottomColor:'rgba(252,213,53,0)',lineWidth:2,priceLineVisible:false,priceFormat:{type:'custom',formatter:v=>Math.round(v).toLocaleString('en-US')}});
+    anDdS=anEqC.addHistogramSeries({priceScaleId:'dd',color:'rgba(246,70,93,.55)',priceLineVisible:false,lastValueVisible:false,priceFormat:{type:'custom',formatter:v=>v.toFixed(1)+'%'}});
+    anEqC.priceScale('dd').applyOptions({scaleMargins:{top:0.78,bottom:0}});
+    anMoC=LightweightCharts.createChart($('anMo'),{...AN_OPT(),localization:{locale:'ko-KR',timeFormatter:t=>{const d=new Date(t*1000);return `${d.getUTCFullYear()}년 ${d.getUTCMonth()+1}월`}},timeScale:{borderColor:'#2b3139',tickMarkFormatter:koTick}});
+    anMoS=anMoC.addHistogramSeries({priceLineVisible:false,lastValueVisible:false,priceFormat:{type:'custom',formatter:v=>money?Math.round(v).toLocaleString('en-US'):v.toFixed(1)+'%'}})}
+  anEqS.applyOptions({priceFormat:{type:'custom',formatter:v=>money?Math.round(v).toLocaleString('en-US'):v.toFixed(2)+'배'}});
+  anMoS.applyOptions({priceFormat:{type:'custom',formatter:v=>money?Math.round(v).toLocaleString('en-US'):v.toFixed(1)+'%'}});
+  const eq=[],dd=[],M=new Map();let last=0,peak=1;
+  if(t.length){const t0=t[0].t;eq.push({time:t0,value:money?seed:1});dd.push({time:t0,value:0});last=t0}
+  t.forEach(x=>{const c=compA.get(x);if(!c)return;let tm=(x.xt!=null?x.xt:x.t)+iv;if(tm<=last)tm=last+1;last=tm;peak=Math.max(peak,c.after);
+    eq.push({time:tm,value:money?seed*c.after:c.after});dd.push({time:tm,value:-(1-c.after/peak)*100});
+    const d=new Date((x.t+iv)*1000),k=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1000,o=M.get(k)||{u:0,g:1};o.u+=c.pnl;o.g*=1+(compG.get(x)||0);M.set(k,o)});
+  anEqS.setData(eq);anDdS.setData(dd);
+  anMoS.setData([...M.keys()].sort((a,b)=>a-b).map(k=>{const o=M.get(k),v=money?o.u:(o.g-1)*100;return{time:k,value:v,color:v>=0?'#0ecb81':'#f6465d'}}));
+  anEqC.timeScale().fitContent();anMoC.timeScale().fitContent();
+}
+function trOpen(n,keep){const pg=$('trPage'),was=!pg.hidden;
+  if(n<0||!anList[n]){if(was){pg.hidden=true;ovPop('tr')}trCur=-1;return}
+  trCur=n;const x=anList[n];pg.hidden=false;if(!was){ovPush('tr',()=>{pg.hidden=true;trCur=-1});pg.scrollTop=0}
+  $('trTitle').textContent=`${n+1}번째 거래 / ${anList.length}`;$('trInfo').innerHTML=anHtml[n]||'';$('trPrev').disabled=n<=0;$('trNext').disabled=n>=anList.length-1;
+  requestAnimationFrame(()=>trDraw(x));
+}
+function trDraw(x){
+  const B=lastData&&lastData['4h'];if(!B||!B.length)return;
+  const find=t=>{let lo=0,hi=B.length-1;while(lo<hi){const m=(lo+hi)>>1;if(B[m].t<t)lo=m+1;else hi=m}return lo};
+  const i=find(x.t),xi=x.xt!=null?find(x.xt):Math.min(B.length-1,i+1),from=Math.max(0,i-60),to=Math.min(B.length-1,xi+30);
+  if(trC){trC.remove();trC=null}
+  trC=LightweightCharts.createChart($('trChart'),AN_OPT());
+  const cs=trC.addCandlestickSeries({upColor:'#0ecb81',downColor:'#f6465d',borderVisible:false,wickUpColor:'#0ecb81',wickDownColor:'#f6465d',priceLineVisible:false,lastValueVisible:false,priceFormat:{type:'price',precision:PD,minMove:1/10**PD}});
+  cs.setData(B.slice(from,to+1).map(b=>({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})));
+  const up=x.d==='up',c=compA.get(x)||{};
+  const sl=trC.addLineSeries({color:'#f6465d',lineWidth:2,lineType:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+  const pts=x.stl?Object.keys(x.stl).map(Number).sort((a,b)=>a-b).filter(t=>t>=B[i].t&&t<=B[xi].t).map(t=>({time:t,value:x.stl[t]})):[];
+  if(!pts.length)pts.push({time:B[i].t,value:x.st});if(pts[pts.length-1].time<B[xi].t)pts.push({time:B[xi].t,value:pts[pts.length-1].value});sl.setData(pts);
+  cs.createPriceLine({price:x.en,color:'#fcd535',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'진입'});
+  cs.createPriceLine({price:x.exit,color:'#eaecef',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'종료'});
+  if(c.liqP){const lo=Math.min(...B.slice(from,to+1).map(b=>b.l)),hi=Math.max(...B.slice(from,to+1).map(b=>b.h));
+    if(c.liqP>lo-(hi-lo)*.5&&c.liqP<hi+(hi-lo)*.5)cs.createPriceLine({price:c.liqP,color:'#ff9f43',lineWidth:1,lineStyle:1,axisLabelVisible:true,title:'청산가'})}
+  const mk=[{time:B[i].t,position:up?'belowBar':'aboveBar',color:'#fcd535',shape:up?'arrowUp':'arrowDown',text:(up?'롱 ':'숏 ')+'진입'}];
+  if(x.xt!=null)mk.push({time:B[xi].t,position:up?'aboveBar':'belowBar',color:'#eaecef',shape:'circle',text:'종료'});
+  cs.setMarkers(mk.sort((a,b)=>a.time-b.time));
+  trC.timeScale().fitContent();
+}
 // 불러온 과거 봉은 종목·봉 단위별로 보관 → 설정을 바꾸거나 다시 실행할 때 새 봉만 받아서 붙임
 let btCache={},btTok=0;
 async function backtest(){
@@ -1102,7 +1158,7 @@ function setSymbol(v){
   $('symBtnT').textContent=(NAMES[base()]?NAMES[base()]+' ':'')+base();symRecent(v);
   $('symName').textContent=NAMES[base()]||base();
   document.title=(NAMES[base()]||base())+' · Chart Signal';
-  btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];sbars=[];daily=[];vpMap=new Map();sigVp=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
+  btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];sbars=[];daily=[];vpMap=new Map();sigVp=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);anClear();$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
   $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);$('ohlc').innerHTML='';stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   if(topList.length)topDraw();
@@ -1223,7 +1279,7 @@ function symDraw(){const el=$('symList'),q=$('symQ').value.trim().toUpperCase(),
     const ch=document.createElement('span');ch.className='ch';if(t){const i=document.createElement('i');i.textContent=(t.c>=0?'+':'')+t.c.toFixed(2)+'%';i.style.background=t.c>=0?'var(--up)':'var(--dn)';ch.append(i)}
     go.append(nm,px,ch);row.append(st,go);el.append(row)});
   $('symInfo').textContent=!list.length?(symTab==='all'&&!q?'불러오는 중…':'찾는 종목이 없어요'):(symTab==='fav'&&!q?'☆를 누르면 즐겨찾기에 넣고 빼요 · 최근 본 종목도 여기 보여요':'')}
-function symOpen(on,fromPop){const pg=$('symPage'),was=!pg.hidden;pg.hidden=!on;document.body.classList.toggle('setOn',on||!$('setPage').hidden);
+function symOpen(on,fromPop){const pg=$('symPage'),was=!pg.hidden;pg.hidden=!on;document.body.classList.toggle('setOn',on||!$('setPage').hidden||!$('anPage').hidden);
   if(on&&!was){$('symQ').value='';symDraw();pg.scrollTop=0;ovPush('sym',()=>symOpen(false,true));symTickers().then(()=>{if(!pg.hidden)symDraw()})}
   if(!on&&was&&!fromPop)ovPop('sym')}
 
@@ -1293,7 +1349,10 @@ function init(){
   try{earlyOn=localStorage.getItem('btcEarly')!=='0'}catch(e){}$('earlyBtn').setAttribute('aria-pressed',earlyOn);setInterval(earlyReq,20e3);
   chart.timeScale().subscribeVisibleLogicalRangeChange(()=>placeCd());
   uxInit();
-  $('btRun').addEventListener('click',backtest);
+  $('btRun').addEventListener('click',backtest);$('anOpenBtn').addEventListener('click',()=>nav('bt'));$('anClose').addEventListener('click',()=>anOpen(false));
+  $('trClose').addEventListener('click',()=>trOpen(-1));$('trPrev').addEventListener('click',()=>trOpen(trCur-1,true));$('trNext').addEventListener('click',()=>trOpen(trCur+1,true));
+  $('trPage').addEventListener('click',e=>{if(e.target===e.currentTarget)trOpen(-1)});
+  document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('trPage').hidden)trOpen(-1);else if(!$('anPage').hidden&&$('setPage').hidden&&$('symPage').hidden)anOpen(false)});
   $('topRe').addEventListener('click',()=>topLoad(true));
   $('topList').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b&&b.dataset.s){setSymbol(b.dataset.s);$('chart').scrollIntoView({block:'nearest',behavior:'smooth'})}});
   try{const cp=localStorage.getItem('btcComp');if(cp)$('compPct').value=cp;const cs=localStorage.getItem('btcCompSeed');if(cs)$('compSeed').value=cs;const cm=localStorage.getItem('btcCompMode');if(cm)$('compMode').value=cm;const cz=localStorage.getItem('btcCompSize');if(cz)$('compSize').value=cz;const cl=localStorage.getItem('btcCompLev');if(cl)$('compLev').value=cl}catch(e){}
