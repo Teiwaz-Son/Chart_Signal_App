@@ -1092,7 +1092,7 @@ function anCharts(){
     const d=new Date((x.t+iv)*1000),k=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1000,o=M.get(k)||{u:0,g:1};o.u+=c.pnl;o.g*=1+(compG.get(x)||0);M.set(k,o)});
   anEqS.setData(eq);anDdS.setData(dd);
   anMoS.setData([...M.keys()].sort((a,b)=>a-b).map(k=>{const o=M.get(k),v=money?o.u:(o.g-1)*100;return{time:k,value:v,color:v>=0?'#0ecb81':'#f6465d'}}));
-  anEqC.timeScale().fitContent();anMoC.timeScale().fitContent();wlDraw();
+  anEqC.timeScale().fitContent();anMoC.timeScale().fitContent();wlDraw();trendDraw();
 }
 // 이전/다음 거래: 거래 목록의 이익·손실 탭에서 열었으면 그 탭 안에서(정렬 순서 그대로), 아니면 전체를 시간순으로
 let trSeq=null,trLab='';
@@ -1273,6 +1273,32 @@ function anExport(){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${base().toLowerCase()}-analysis-${dayOn?'day':'swing'}-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`;
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   $('anSaveMsg').textContent=`저장했어요 (${(blob.size/1024).toFixed(0)}KB, 거래 ${M.length}개). 이 파일을 Claude 채팅에 올리면 신호 개선에 쓸 수 있어요.`;
+}
+// 성과 추세: 거래가 끝난 순서대로 직전 N개 거래의 승률·기대값, 누적 R, 진행 중 최대 수익·손실 평균
+let tdC=null,tdCumS=null,tdRC=null,tdWinS=null,tdExpS=null,tdMC=null,tdMfeS=null,tdMaeS=null,tdRealS=null;
+function trendDraw(){
+  if($('anPage').hidden||!lastData||!lastData.a||!$('tdCum'))return;const M=anMetrics(),N=+$('tdN').value||20,iv=ivSec(dayOn?'15m':'4h');
+  const mk=(el,o)=>LightweightCharts.createChart(el,{...AN_OPT(),...o});
+  if(!tdC){tdC=mk($('tdCum'));tdCumS=tdC.addLineSeries({color:'#fcd535',lineWidth:2,priceLineVisible:false,priceFormat:{type:'custom',formatter:v=>(v>=0?'+':'')+v.toFixed(1)+'R'}});
+    tdRC=mk($('tdRoll'));tdExpS=tdRC.addHistogramSeries({priceScaleId:'left',priceLineVisible:false,lastValueVisible:true,priceFormat:{type:'custom',formatter:v=>(v>=0?'+':'')+v.toFixed(2)+'R'}});
+    tdWinS=tdRC.addLineSeries({color:'#4dabf7',lineWidth:2,priceLineVisible:false,priceFormat:{type:'custom',formatter:v=>v.toFixed(0)+'%'}});
+    tdRC.applyOptions({leftPriceScale:{visible:true,borderColor:'#2b3139'}});
+    tdMC=mk($('tdMfe'));const f={type:'custom',formatter:v=>(v>=0?'+':'')+v.toFixed(2)+'R'};
+    tdMfeS=tdMC.addLineSeries({color:'#0ecb81',lineWidth:2,priceLineVisible:false,priceFormat:f});tdMaeS=tdMC.addLineSeries({color:'#f6465d',lineWidth:2,priceLineVisible:false,priceFormat:f});tdRealS=tdMC.addLineSeries({color:'#eaecef',lineWidth:2,priceLineVisible:false,priceFormat:f})}
+  const P=M.map(m=>({m,et:(m.x.xt!=null?m.x.xt:m.x.t)+iv})).sort((a,b)=>a.et-b.et);let last=0,cum=0;
+  const cu=[],wr=[],ex=[],mf=[],ma=[],re=[];
+  P.forEach((p,k)=>{let t=p.et;if(t<=last)t=last+1;last=t;cum+=p.m.r;cu.push({time:t,value:cum});
+    if(k+1>=N){const w=P.slice(k+1-N,k+1).map(q=>q.m),e=w.reduce((s,q)=>s+q.r,0)/N;
+      wr.push({time:t,value:w.filter(q=>q.win).length/N*100});ex.push({time:t,value:e,color:e>=0?'rgba(14,203,129,.6)':'rgba(246,70,93,.6)'});
+      mf.push({time:t,value:w.reduce((s,q)=>s+q.mfe,0)/N});ma.push({time:t,value:-w.reduce((s,q)=>s+q.mae,0)/N});re.push({time:t,value:e})}});
+  tdCumS.setData(cu);tdWinS.setData(wr);tdExpS.setData(ex);tdMfeS.setData(mf);tdMaeS.setData(ma);tdRealS.setData(re);
+  [tdC,tdRC,tdMC].forEach(c=>c.timeScale().fitContent());
+  // 요약: 최근 N개 vs 전체, 가장 좋았던·나빴던 구간
+  const all=M.length?M.filter(m=>m.win).length/M.length*100:0,ae=M.length?M.reduce((s,m)=>s+m.r,0)/M.length:0;
+  if(wr.length){const lw=wr[wr.length-1].value,le=ex[ex.length-1].value;let bi=0,wi=0;ex.forEach((v,k)=>{if(v.value>ex[bi].value)bi=k;if(v.value<ex[wi].value)wi=k});
+    const d=t=>fmtDT(t).slice(0,10),tr=le>ae+0.1?'평균보다 좋아요':le<ae-0.1?'평균보다 나빠요':'평균과 비슷해요';
+    $('tdSum').textContent=`최근 ${N}거래: 승률 ${lw.toFixed(0)}% · 기대값 ${fS(le,2,'R')} (전체 ${all.toFixed(0)}% · ${fS(ae,2,'R')}) → 지금 ${tr}. 가장 좋았던 구간은 ${d(ex[bi].time)}까지 ${N}거래(${fS(ex[bi].value,2,'R')}), 가장 나빴던 구간은 ${d(ex[wi].time)}까지 ${N}거래(${fS(ex[wi].value,2,'R')})예요.`}
+  else $('tdSum').textContent=`거래가 ${N}개보다 적어서 추세를 그릴 수 없어요.`;
 }
 // 불러온 과거 봉은 종목·봉 단위별로 보관 → 설정을 바꾸거나 다시 실행할 때 새 봉만 받아서 붙임
 let btCache={},btTok=0;
@@ -1716,7 +1742,7 @@ function init(){
   $('trClose').addEventListener('click',()=>trOpen(-1));$('trPrev').addEventListener('click',()=>trStep(-1));$('trNext').addEventListener('click',()=>trStep(1));
   $('trPage').addEventListener('click',e=>{if(e.target===e.currentTarget)trOpen(-1)});
   $('wlTabs').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;wlF=b.dataset.f;wlN=40;document.querySelectorAll('#wlTabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));wlList()});
-  $('wlSort').addEventListener('change',()=>{wlN=40;wlList()});$('wlMore').addEventListener('click',()=>{wlN+=40;wlList()});$('anSave').addEventListener('click',anExport);
+  $('tdN').addEventListener('change',trendDraw);$('wlSort').addEventListener('change',()=>{wlN=40;wlList()});$('wlMore').addEventListener('click',()=>{wlN+=40;wlList()});$('anSave').addEventListener('click',anExport);
   $('wlList').addEventListener('click',e=>{const b=e.target.closest('.wlrow');if(b)trOpen(+b.dataset.n,false,wlF==='all'?null:wlSeq,wlF==='win'?'이익 거래':wlF==='loss'?'손실 거래':'')});
   document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('trPage').hidden)trOpen(-1);else if(!$('anPage').hidden&&$('setPage').hidden&&$('symPage').hidden)anOpen(false)});
   $('topRe').addEventListener('click',()=>topLoad(true));
