@@ -107,15 +107,15 @@ function adxDi(B,n=14,sm=n){
   return{ad,p,q};
 }
 let adxOn=true,adxS=null,pdiS=null,mdiS=null,adxLine=null,ichart=null;
-const CH_OPT={autoSize:true,layout:{background:{color:'#151a21'},textColor:'#8a93a0',fontFamily:'Noto Sans KR, system-ui'},grid:{vertLines:{color:'#1d232b'},horzLines:{color:'#1d232b'}}};
+const CH_OPT={autoSize:true,layout:{background:{color:'#0b0e11'},textColor:'#848e9c',fontFamily:'Noto Sans KR, system-ui'},grid:{vertLines:{color:'#161a1e'},horzLines:{color:'#161a1e'}}};
 // 메인 차트와 보조지표 칸: 같은 봉 순서라 보이는 구간(논리 범위)과 십자선을 서로 맞춰 움직임
 function paneSync(a,b){let busy=false;const link=(x,y)=>x.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(busy||!r)return;busy=true;y.timeScale().setVisibleLogicalRange(r);busy=false});link(a,b);link(b,a)}
 // ── 화면 분할: 지금 모드의 반대 봉(스윙이면 15분봉, 단타면 4시간봉)을 옆(좁은 화면은 아래)에 같이 보기 ──
 let splitOn=false,sideChart=null,sideC=null,sideMa=null,sideTok=0,sideTimer=null,sideBars=[];
 function sideIv(){return dayOn?'4h':'15m'}
 function sideInit(){if(sideChart||!window.LightweightCharts)return;
-  sideChart=LightweightCharts.createChart($('chart2'),{...CH_OPT,rightPriceScale:{borderColor:'#262d36',minimumWidth:90},timeScale:{borderColor:'#262d36',timeVisible:true,rightOffset:6,barSpacing:6},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:false}});
-  sideC=sideChart.addCandlestickSeries({upColor:'#16c784',downColor:'#ea3943',borderVisible:false,wickUpColor:'#16c784',wickDownColor:'#ea3943'});
+  sideChart=LightweightCharts.createChart($('chart2'),{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:90},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:6},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:false}});
+  sideC=sideChart.addCandlestickSeries({upColor:'#0ecb81',downColor:'#f6465d',borderVisible:false,wickUpColor:'#0ecb81',wickDownColor:'#f6465d'});
   sideMa=sideChart.addLineSeries({color:'#ffd166',lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false})}
 function sideDraw(){if(!sideC)return;const iv=sideIv();
   sideC.setData(sideBars.map(b=>({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})));
@@ -1056,7 +1056,7 @@ async function load(){
 // 실시간: 바이낸스 선물은 2026년부터 시세 스트림 주소가 /market 아래로 옮겨짐 (예전 /ws 주소는 캔들 데이터를 안 보냄)
 let wsSeen=0,wsDog=null,wsTok=-1,liveKind='';
 // 상태 동그라미: 초록=실시간 시세가 들어오는 중, 노랑=10초마다 직접 갱신, 회색=기다리는 중, 빨강=끊김
-function setLive(kind,text){liveKind=kind;const e=$('live'),d=document.createElement('span');d.textContent='● ';d.style.color={on:'#16c784',poll:'#f0b90b',wait:'#8a93a0',off:'#ea3943'}[kind];e.replaceChildren(d,text)}
+function setLive(kind,text){liveKind=kind;const e=$('live'),d=document.createElement('span');d.textContent='● ';d.style.color={on:'#0ecb81',poll:'#f0b90b',wait:'#848e9c',off:'#f6465d'}[kind];e.replaceChildren(d,text)}
 function applyBar(my,b){
   if(my!==token)return;
   const last=bars[bars.length-1];if(last&&b.t<last.t)return;
@@ -1087,12 +1087,12 @@ function connect(my){
 function init(){
   if(!window.LightweightCharts){$('msg').textContent='차트 라이브러리를 불러오지 못했습니다.';return}
   const el=$('chart');
-  chart=LightweightCharts.createChart(el,{...CH_OPT,rightPriceScale:{borderColor:'#262d36',minimumWidth:90},timeScale:{borderColor:'#262d36',timeVisible:true,rightOffset:6,barSpacing:8},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:false}});
-  stopS=chart.addLineSeries({title:'손절',color:'#ea3943',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+  chart=LightweightCharts.createChart(el,{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:90},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:8},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:false}});
+  stopS=chart.addLineSeries({title:'손절',color:'#f6465d',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   entS=chart.addLineSeries({title:'진입',color:'rgba(234,236,239,.7)',lineWidth:1,lineStyle:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   maS=chart.addLineSeries({title:'200일',color:'rgba(79,140,255,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   d180S=chart.addLineSeries({title:'180선',color:'#ffd166',lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
-  ichart=LightweightCharts.createChart($('ind'),{...CH_OPT,rightPriceScale:{borderColor:'#262d36',minimumWidth:90,scaleMargins:{top:0.1,bottom:0.05}},timeScale:{borderColor:'#262d36',timeVisible:true,rightOffset:6,barSpacing:8,visible:false},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:false},axisDoubleClickReset:true}});
+  ichart=LightweightCharts.createChart($('ind'),{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:90,scaleMargins:{top:0.1,bottom:0.05}},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:8,visible:false},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:false},axisDoubleClickReset:true}});
   {const o={lineType:2,priceLineVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'price',precision:1,minMove:0.1}};
    adxS=ichart.addLineSeries({...o,title:'ADX',color:'#ffffff',lineWidth:2,lastValueVisible:true});
    pdiS=ichart.addLineSeries({...o,title:'+DI',color:'rgba(22,199,132,.8)',lineWidth:1,lastValueVisible:false});
