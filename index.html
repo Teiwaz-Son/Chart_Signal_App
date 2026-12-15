@@ -57,6 +57,34 @@ h1{font-size:13px;line-height:1.3;margin:0 0 6px 2px;font-weight:400;color:var(-
 .vpwhy{margin:8px 0 0;padding:10px 12px;background:var(--panel);border-radius:10px;font-size:13px;line-height:1.55;color:var(--mute)}.vpwhy b{color:var(--ink);display:block;margin-bottom:4px}
 .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
 
+/* 트레이딩뷰 보조지표 */
+#taPanes{display:flex;flex-direction:column}
+#taPanes[hidden]{display:none}
+.tapane{position:relative;height:120px;background:var(--bg);border-bottom:1px solid var(--hair);overflow:hidden;touch-action:pan-y}
+@media(max-width:900px){.tapane{height:105px}}
+#chartWrap.fs #taPanes{flex:0 1 auto;min-height:0}
+#chartWrap.fs .tapane{height:13vh;touch-action:none}
+.talab{position:absolute;left:6px;top:2px;z-index:4;display:flex;gap:6px;align-items:center;font-size:11px;max-width:calc(100% - 100px);font-variant-numeric:tabular-nums;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg);pointer-events:none}
+.talab button,.taleg button{pointer-events:auto;font:inherit;font-size:11px;color:var(--ink);background:none;border:0;padding:2px 0;cursor:pointer;white-space:nowrap}
+.talab button[data-off],.taleg button[data-off]{color:var(--mute);padding:2px 4px}
+.taval,.taleg div{display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden}
+.taleg div{max-width:100%}
+.taval span,.taleg div>*{flex:none}
+.taleg{position:absolute;left:6px;z-index:4;font-size:11px;line-height:1.3;font-variant-numeric:tabular-nums;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg);pointer-events:none;max-width:calc(100% - 100px)}
+.taleg[hidden]{display:none}
+.tabox #taQ{display:block;width:100%;margin:6px 0;font:inherit;font-size:16px;color:var(--ink);background:var(--in);border:1px solid transparent;border-radius:10px;min-height:40px;padding:0 12px;text-align:left}
+.tatabs{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px}
+.tatabs button{font-size:13px;min-height:32px;padding:0 10px}
+#taList{max-height:min(60vh,520px);overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--hair)}
+.tarow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--hair)}
+.tarow label{flex:1;display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer;min-width:0}
+.tarow .nm{display:flex;flex-direction:column;min-width:0}
+.tarow .nm b{font-size:15px;font-weight:500}.tarow .nm small{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tarow .tagear{min-height:36px;padding:0 10px;flex:none;font-size:16px}
+.tarow .tagear[aria-expanded=true]{color:var(--brand)}
+.tarow .tagear:disabled{opacity:.3}
+.taedit{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 4px 10px 30px;border-bottom:1px solid var(--hair);background:var(--panel)}
+.taedit label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
 /* ── 차트 ── */
 #chartWrap{display:flex;flex-direction:column;min-width:0}
 #chart{touch-action:pan-y;-webkit-user-select:none;user-select:none;position:relative;height:min(58vh,560px);min-height:320px;background:var(--bg);border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);overflow:hidden}
@@ -430,6 +458,13 @@ body.fsOn .stick{visibility:hidden}
       <button data-a="net" id="netBtn" aria-pressed="false" title="고른 이동평균들을 겹쳐 그린 그물망">그물망</button>
       <button data-a="hm" id="hmBtn" aria-pressed="false" title="캔들 안에서 가격대별 거래량을 색으로">히트맵</button>
     </div>
+    <h3 id="taHd">트레이딩뷰 보조지표</h3>
+    <div class="netcfg tabox">
+      <div class="np"><span class="live">체크하면 바로 차트에 올라가요 · ⚙ 로 설정값 바꾸기 (바로 반영)</span> <b id="taCnt" class="live"></b></div>
+      <input id="taQ" type="search" placeholder="지표 검색 (예: RSI, 볼린저, 일목)" autocomplete="off" spellcheck="false">
+      <div class="tabs tatabs" id="taTabs" role="group" aria-label="지표 묶음"></div>
+      <div id="taList"></div>
+    </div>
     <div id="cfgI"></div>
     <h3>이평선</h3>
     <div id="maCfg" class="netcfg">
@@ -503,8 +538,9 @@ body.fsOn .stick{visibility:hidden}
       <div class="ivbar" id="ivBar" role="group" aria-label="차트 시간대 (노란 점 = 지금 모드의 신호를 계산하는 봉)"></div>
       <div id="panes">
         <div id="mainPane">
-          <div id="chart"><div id="cd" hidden></div><div class="fab" id="fab"><button id="fabAuto" hidden title="가격 눈금 자동 맞춤 (차트 두 번 탭해도 돼요)">자동</button><button id="fabNow" hidden title="최신 봉으로" aria-label="최신 봉으로">»</button></div><div id="ohlc" class="ohlc"></div><div id="msg">바이낸스에서 시세를 불러오는 중…</div></div>
+          <div id="chart"><div id="cd" hidden></div><div class="fab" id="fab"><button id="fabAuto" hidden title="가격 눈금 자동 맞춤 (차트 두 번 탭해도 돼요)">자동</button><button id="fabNow" hidden title="최신 봉으로" aria-label="최신 봉으로">»</button></div><div id="ohlc" class="ohlc"></div><div id="msg">바이낸스에서 시세를 불러오는 중…</div><div id="taLeg" class="taleg" hidden></div></div>
           <div id="ind"></div>
+          <div id="taPanes" hidden></div>
         </div>
         <div id="sidePane" hidden><div id="sideTitle" class="ptitle"></div><div id="chart2"><div id="ohlc2" class="ohlc"></div></div></div>
       </div>
@@ -522,6 +558,7 @@ body.fsOn .stick{visibility:hidden}
 </div>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="app.js?v=93"></script>
+<script src="ta.js?v=1"></script>
+<script src="app.js?v=94"></script>
 
 </html>
