@@ -931,7 +931,7 @@ function yearTable(a){
     return {html:`<b style="color:${up?'var(--up)':'var(--dn)'}">${up?'롱':'숏'}</b> ${fmtDT(sigT(x))} <span style="float:right">${fR(r)}${money&&c.pnl!=null?` · <span style="color:${col(c.pnl)}">${fU(c.pnl)} USDT</span>`:''}</span>`
       +`<br><small>진입 ${fmt(x.en)} · 손절 ${fmt(st0)}${Math.abs(x.st-st0)>1e-12?` → 종료 때 ${fmt(x.st)}`:''}${c.liqP?` · 청산가 ${fmt(c.liqP)}`:''}</small>`
       +`<br><small>종료 ${fmt(x.exit)} · ${x.xt!=null?fmtDT(x.xt+iv):''} · ${why}${money&&c.pos?` · 진입 금액 ${Math.round(c.pos).toLocaleString('en-US')} USDT`:''}</small>`,
-      text:`  ${up?'롱':'숏'} ${fmtDT(sigT(x))} | 진입 ${fmt(x.en)} | 손절 ${fmt(st0)}${Math.abs(x.st-st0)>1e-12?'→'+fmt(x.st):''}${c.liqP?' | 청산가 '+fmt(c.liqP):''} | 종료 ${fmt(x.exit)} ${x.xt!=null?fmtDT(x.xt+iv):''} ${why} | ${r>=0?'+':''}${r.toFixed(2)}R${money&&c.pnl!=null?' | '+fU(c.pnl)+' USDT':''}`}};
+      text:`  ${up?'롱':'숏'} ${fmtDT(sigT(x))} | 진입 ${fmt(x.en)} | 손절 ${fmt(st0)}${Math.abs(x.st-st0)>1e-12?'→'+fmt(x.st):''}${c.liqP?' | 청산가 '+fmt(c.liqP):''} | 종료 ${fmt(x.exit)} ${x.xt!=null?fmtDT(x.xt+iv):''} ${why} | ${r>=0?'+':''}${r.toFixed(2)}R${money&&c.pnl!=null?' | '+fU(c.pnl)+' USDT':''}${money&&c.pos?' | 진입 금액 '+Math.round(c.pos).toLocaleString('en-US')+' USDT':''}`}};
   let html=`<thead><tr><th>연도·월</th><th>거래</th><th>승률</th><th>누적</th><th>${money?'수익<br><small>USDT · %</small>':'수익률'}</th></tr></thead><tbody>`;monthText='';
   ys.forEach(y=>{const o=Y[y],ms=Object.keys(o.m).map(Number),rs=ms.map(m=>o.m[m].s),pos=rs.filter(r=>r>0).length;
     const best=rs.length?Math.max(...rs):0,worst=rs.length?Math.min(...rs):0;
@@ -956,7 +956,7 @@ function yearTable(a){
 function tableText(id,raw){return [...document.querySelectorAll(raw?'#'+id:'#'+id+' tr')].map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join(' | ')).join('\n')}
 function summaryText(){
   const d=lastData&&lastData['4h'],from=d&&d.length?fmtD(d[0].t):'—';
-  return `[${base()} ${dayOn?'15분봉 단타':'4시간봉'} 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 복리 계산 (시작 시드 ${$('compSeed').value} USDT · ${$('compMode').value==='size'?'진입 비율 '+$('compSize').value+'%':'1회 위험 '+$('compPct').value+'%'} · 레버리지 ${$('compLev').value}배)\n${$('compInfo').textContent}\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab tr:not(.mo)',1).replace(/[▸▾] /g,'')}\n\n## 월별 (신호가 난 달 기준·한국 시각, 거래 | 승률 | 누적 | 수익률 | 수익금, 아래 줄은 그달 거래: 방향 신호 시각 | 진입 | 손절 | 청산가 | 종료가 종료 시각 사유 | R | 수익금)${monthText}`;
+  return `[${base()} ${dayOn?'15분봉 단타':'4시간봉'} 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 복리 계산 (시작 시드 ${$('compSeed').value} USDT · ${$('compMode').value==='size'?'진입 비율 '+$('compSize').value+'%':'1회 위험 '+$('compPct').value+'%'} · 레버리지 ${$('compLev').value}배)\n${$('compInfo').textContent}\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab tr:not(.mo):not(.td)',1).replace(/[▸▾] /g,'')}\n\n## 월별 (신호가 난 달 기준·한국 시각, 거래 | 승률 | 누적 | 수익률 | 수익금, 아래 줄은 그달 거래: 방향 신호 시각 | 진입 | 손절 | 청산가 | 종료가 종료 시각 사유 | R | 수익금 | 진입 금액)${monthText}`;
 }
 function saveData(){
   if(!lastData)return;
