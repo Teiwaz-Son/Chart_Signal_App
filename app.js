@@ -220,6 +220,7 @@ const F4='4시간 필터 (스윙)',F15='15분 필터 (단타)',FV='변동성 돌
 const DAY_W={buf:23.4,adx:11,di:3,trix:7.2,vol:10.4,side:14.2,dev:14.1,s100:11.8};
 // 설정 화면에 보여 줄 배점 (100점 만점으로 반올림, 합이 100이 되게)
 const DAY_WN={buf:'0.3% 돌파',side:'일봉 이평 방향',dev:'일봉 이평 거리',adx:'ADX',s100:'숏 100일선',vol:'거래량',trix:'TRIX',di:'DI 방향'};
+const dayMiss=(ch,bo,noVol)=>[...(bo?[]:[`${+(DAY_BUF*100).toFixed(2)}% 돌파`]),...ch.filter(x=>!x.ok&&!(noVol&&x.id==='vol')).map(x=>DAY_WN[x.id==='m30'?'side':x.id]||x.lab)]; // 확정까지 안 맞은 조건 이름
 function dayWtxt(ks){const tot=ks.reduce((a,k)=>a+DAY_W[k],0),raw=ks.map(k=>DAY_W[k]/tot*100),fl=raw.map(Math.floor);let left=100-fl.reduce((a,b)=>a+b,0);
   raw.map((v,i)=>[v-fl[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0){fl[i]++;left--}});return ks.map((k,i)=>[k,fl[i]]).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${DAY_WN[k]} ${v}`).join(' · ')}
 const CFG=[
@@ -535,7 +536,7 @@ function dayAnalyse(B,opt){
       if(DAY_SC>=100)go=ch.every(x=>x.ok||x.id==='vol'); // 거래량은 봉이 닫혀야 알 수 있어서 통과한다고 봄
       else{sc=dayScore(ch,true,false);if(dayScore(ch,false,true)>=DAY_SC-1e-9){tp=trig(j,up,true);nb=true;go=true}else go=dayScore(ch,true,true)>=DAY_SC-1e-9} // 0.3% 돌파 없이도 점수가 되면 180선 자체가 진입가
       const dist=up?(tp-px)/px:(px-tp)/px;
-      out.push({d:up?'up':'down',tp,dist,fresh,checks:ch,pass:ch.filter(x=>x.ok).length,sc,go,nb})}
+      out.push({d:up?'up':'down',tp,dist,fresh,checks:ch,pass:ch.filter(x=>x.ok).length,sc,go,nb,miss:DAY_SC<100?dayMiss(ch,!nb,true):[]})}
     return out};
   const NL=opt.live?N-1:N,nearEv=[],nearSt={up:false,down:false};
   for(let i=R_E180?DAY_N+20:30;i<NL;i++){
@@ -561,6 +562,10 @@ function dayAnalyse(B,opt){
       if(cur.k==='vb'&&eod(i)){done(cur,i,c[i],'일봉 마감 청산');continue}
       if(R_MADD&&cur.adds.length<PYR_MAX){const lv=cur.en+(u?1:-1)*(cur.adds.length+1)*PYR_R*cur.r0;
         if(u?c[i]>=lv:c[i]<=lv){cur.adds.push({t,en:c[i],st:cur.st,rk:cur.r0,sz:PYR_SZ,res:null});log.push({t,ok:true,d:cur.d,why:`수익 ${+(cur.adds.length*PYR_R).toFixed(1)}R · 추가 진입 ${cur.adds.length}번째 (${PYR_SZ}배)`,p:c[i]})}}}
+    // 확정: 선진입한 180선 포지션을 들고 있는 동안 0.3% 돌파와 켜 둔 조건이 처음 모두 맞은 봉. 알림만 하고 새로 진입하지 않음
+    {const q=P['180'];if(q&&!q.full&&!q.cf&&q.i<i&&hm){const u=q.d==='up';if((u?c[i]>m*U:c[i]<m*L)&&chk(i,u,'180',c[i]).every(x=>x.ok)){q.cf=t;q.cfp=c[i];
+      marks.push({time:t,position:u?'belowBar':'aboveBar',color:'#0ecb81',shape:'circle',size:1.2,text:(u?'롱':'숏')+' 확정'});
+      log.push({t,ok:true,cf:true,d:q.d,why:`확정 · 모든 조건 충족 · ${fmtT(q.t).slice(-5)} 선진입 포지션 그대로 (새 진입 아님)`,p:c[i]})}}}
     const S=[];
     // 점수 진입(DAY_SC<100)이면 180선을 넘는 것부터 후보, 0.3% 돌파는 점수 하나로 셈
     if(R_E180&&hm&&!P['180']){const sU=DAY_SC<100?1:U,sL=DAY_SC<100?1:L,d=c[i]>m*sU&&c[i-1]<=ma[i-1]*U?'up':c[i]<m*sL&&c[i-1]>=ma[i-1]*L?'down':null;if(d)S.push({d,k:'180',why:d==='up'?`${DAY_N}선 위로 ${+(DAY_BUF*100).toFixed(2)}% 돌파`:`${DAY_N}선 아래로 ${+(DAY_BUF*100).toFixed(2)}% 이탈`})}
@@ -573,13 +578,13 @@ function dayAnalyse(B,opt){
       else blk=(fb?fb.blk:'')+` · 점수 ${Math.round(sc)}`}
     const ok=!blk;
     if(ok){const en=c[i],hs0=R_XSTOP&&kind==='180'?HS_K*1.5*atr[i]:null,st=kind==='vb'?en-VB_SL*dR[i]:up?(hs0?Math.max(m*L,en-hs0):m*L):(hs0?Math.min(m*U,en+hs0):m*U),side=sideOf(sig,en,m200[i],vw[i]);
-      P[kind]={t,i,d:sig,k:kind,en,st,r0:kind==='vb'?en-st:1.5*atr[i],ma:false,stl:{[t]:st},side,al:side==='순방향',res:null,adds:[],used:new Set(),pyr:R_MADD};trades.push(P[kind])}
-    const tx=kind==='vb'?'롱 돌파':(up?'롱':'숏')+' 단타';
-    marks.push(ok?{time:t,position:up?'belowBar':'aboveBar',color:up?'#00e5ff':'#c13cff',shape:up?'arrowUp':'arrowDown',size:2,text:tx}:{time:t,position:up?'belowBar':'aboveBar',color:'#6b7480',shape:up?'arrowUp':'arrowDown',size:1,text:blk});
+      P[kind]={t,i,d:sig,k:kind,en,st,r0:kind==='vb'?en-st:1.5*atr[i],ma:false,stl:{[t]:st},side,al:side==='순방향',res:null,adds:[],used:new Set(),pyr:R_MADD};if(kind==='180'){const bo=up?c[i]>m*U:c[i]<m*L;P[kind].full=DAY_SC>=100||(!fb&&bo);if(DAY_SC<100){P[kind].sc=Math.round(dayScore(ch,bo,false));P[kind].miss=dayMiss(ch,bo)}}trades.push(P[kind])}
+    const pe=P[kind]&&P[kind].t===t?P[kind]:null,sm=kind==='180'&&DAY_SC<100&&pe,tx=kind==='vb'?'롱 돌파':sm?(up?'롱':'숏')+(pe.full?' 확정 진입':` 선진입 ${pe.sc}점`):(up?'롱':'숏')+' 단타';
+    marks.push(ok?{time:t,position:up?'belowBar':'aboveBar',color:up?'#00e5ff':'#c13cff',shape:up?'arrowUp':'arrowDown',size:sm&&pe.full?2.4:2,text:tx}:{time:t,position:up?'belowBar':'aboveBar',color:'#6b7480',shape:up?'arrowUp':'arrowDown',size:1,text:blk});
     log.push({t,ok,d:sig,why:why+(blk?' · '+(blk==='추세 약함'?'ADX '+Math.round(ad[i]||0)+', ':'')+blk+', 진입 안 함':''),p:c[i]})});
     if(opt.near&&i+1<=N)for(const x of prepOf(i+1,i,c[i])){const r=nearStep(nearSt[x.d],x,!!P['180'],opt.near);nearSt[x.d]=r.fired;if(r.fire)nearEv.push({t,d:x.d,tp:x.tp,px:c[i]})}
   }
-  const prep=opt.live&&N>DAY_N+1?{pos:P['180']?{d:P['180'].d,en:P['180'].en}:null,px:c[N-1],t:B[N-1].t,sides:prepOf(N-1,N-1,c[N-1])}:null;
+  const prep=opt.live&&N>DAY_N+1?{pos:P['180']?(()=>{const q=P['180'],u=q.d==='up',j=N-1,ch=ma[j]!=null?chk(j,u,'180',c[j]):[],bo=ma[j]!=null&&(u?c[j]>ma[j]*U:c[j]<ma[j]*L);return{d:q.d,en:q.en,t:q.t,full:!!q.full,cf:q.cf||null,sc:q.sc,score:DAY_SC<100,miss:q.full||q.cf?[]:[...(bo?[]:[`${+(DAY_BUF*100).toFixed(2)}% 돌파`]),...ch.filter(x=>!x.ok&&x.id!=='vol').map(x=>(DAY_WN[x.id==='m30'?'side':x.id]||x.lab)+` (지금 ${x.val})`)]}})():null,px:c[N-1],t:B[N-1].t,sides:prepOf(N-1,N-1,c[N-1])}:null;
   const cur=[P['180'],P.vb].filter(Boolean).sort((x,y)=>y.t-x.t)[0]||null; // 지금 들고 있는 포지션 (둘 다면 나중에 들어간 것)
   trades.forEach(x=>{if(x.res)marks.push({time:x.xt,position:x.d==='up'?'aboveBar':'belowBar',color:'#ffd166',shape:'square',size:0.6,text:'청산'})});
   marks.sort((a,b)=>a.time-b.time);
@@ -663,7 +668,7 @@ function render(){
   $('pstat').textContent=done.length?`${done.length}번 중 이익 ${win} · 손실 ${done.length-win} · ${sumR>=0?'+':''}${sumR.toFixed(1)}R`:'—';
   const s=$('state');s.textContent=a.state==='up'?'상승 추세':'하락 추세';s.style.color=a.state==='up'?'var(--up)':'var(--dn)';
   const L=a.log.slice(-12).reverse();
-  $('log').innerHTML=L.length?L.map(x=>{const col=x.ok?(x.d==='up'?'#00e5ff':'#c13cff'):'#6b7480';return `<li><span class="tag" style="background:${col};color:#0b0e11">${x.d==='up'?'▲ 롱':'▼ 숏'}${x.ok?'':' 패스'}</span><span>${fmtT(x.t)} · ${x.why}</span><span>${fmt(x.p)}</span></li>`}).join(''):'<li><span></span><span style="color:var(--mute)">이 구간엔 신호 없음</span><span></span></li>';
+  $('log').innerHTML=L.length?L.map(x=>{const col=x.cf?'#0ecb81':x.ok?(x.d==='up'?'#00e5ff':'#c13cff'):'#6b7480';return `<li><span class="tag" style="background:${col};color:#0b0e11">${x.cf?(x.d==='up'?'● 롱 확정':'● 숏 확정'):(x.d==='up'?'▲ 롱':'▼ 숏')+(x.ok?'':' 패스')}</span><span>${fmtT(x.t)} · ${x.why}</span><span>${fmt(x.p)}</span></li>`}).join(''):'<li><span></span><span style="color:var(--mute)">이 구간엔 신호 없음</span><span></span></li>';
 }
 
 // ── 지금 상황 분석: 마감된 봉 기준으로 추세·필터·돌파 힘·보유 중 거래 상태를 한눈에 (봉이 닫힐 때마다 갱신) ──
@@ -731,7 +736,7 @@ function nowCard(a,B){
 // 마지막 마감 봉에서 새 진입(·청산) 신호가 나오면 알림 + 소리 + 알람 기록. 앱(탭)이 열려 있는 동안만 동작.
 // 다른 종목은 펀딩 필터 데이터가 없어 펀딩·금 필터 없이 계산(지금 보고 있는 종목은 그대로 적용)
 const ALARM_SYMS=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT'];
-let alarmOn=false,alarmCfg={syms:['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT'],exit:true,sound:true},alarmLast=null,alarmBusy=false,alarmSeen=new Set(),alarmLog=[],alarmCtx=null,alarmTimer=null;
+let alarmOn=false,alarmCfg={syms:['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT'],exit:true,sound:true,early:true,conf:true},alarmLast=null,alarmBusy=false,alarmSeen=new Set(),alarmLog=[],alarmCtx=null,alarmTimer=null;
 try{const c=JSON.parse(lsGet('btcAlarmCfg')||'null');if(c)alarmCfg={...alarmCfg,...c,syms:Array.isArray(c.syms)?c.syms.filter(x=>/^[A-Z0-9]+USDT$/.test(x)).slice(0,20):alarmCfg.syms};alarmLog=JSON.parse(lsGet('btcAlarmLog')||'[]').slice(0,30)}catch(e){}
 const alarmSave=()=>{try{lsSet('btcAlarmCfg',JSON.stringify(alarmCfg));lsSet('btcAlarmLog',JSON.stringify(alarmLog.slice(0,30)))}catch(e){}};
 const nm=s=>{const b=s.replace(/USDT$/,'');return (NAMES[b]||b)+' '+b};
@@ -767,7 +772,7 @@ function alarmDraw(){const ul=$('alarmLog'),inf=$('alarmInfo');if(!ul)return;
   if(inf)inf.textContent=alarmOn?`켜짐 · ${dayOn?'단타 15분봉':'스윙 4시간봉'} · ${alarmCfg.syms.length}종목 감시${alarmLast?' · 마지막 검사 '+fmtT(alarmLast+KST):''}`:'꺼짐 (위 알람 켜기 버튼)';
   ul.replaceChildren();if(!alarmLog.length){const li=document.createElement('li');li.innerHTML='<span></span><span style="color:var(--mute)">아직 없음</span><span></span>';ul.append(li);return}
   alarmLog.slice(0,12).forEach(x=>{const li=document.createElement('li');li.style.cursor='pointer';const a=document.createElement('span'),b=document.createElement('span'),c=document.createElement('span');
-    a.className='tag';a.textContent=x.kind==='exit'?'청산':x.kind==='near'?(x.d==='up'?'롱 임박':'숏 임박'):x.d==='up'?'▲ 롱':'▼ 숏';a.style.background=x.kind==='exit'?'#ffd166':x.kind==='near'?'#f0b90b':x.d==='up'?'#00e5ff':'#c13cff';a.style.color='#0b0e11';
+    a.className='tag';const nd=x.d==='up'?'롱':'숏';a.textContent=x.kind==='exit'?'청산':x.kind==='near'?nd+' 임박':x.kind==='conf'?'● '+nd+' 확정':(x.d==='up'?'▲ ':'▼ ')+nd+(x.early?' 선진입':x.full?' 확정 진입':'');a.style.background=x.kind==='exit'?'#ffd166':x.kind==='near'?'#f0b90b':x.kind==='conf'?'#0ecb81':x.d==='up'?'#00e5ff':'#c13cff';a.style.color='#0b0e11';
     b.textContent=`${fmtT(x.t)} · ${nm(x.sym)} · ${x.mode}`;c.textContent=pfmt(x.p);li.append(a,b,c);li.addEventListener('click',()=>{if(x.day!==dayOn)setMode(x.day);setSymbol(x.sym)});ul.append(li)})}
 async function scanOne(sym,day,exit,back){ // 한 종목의 최근 닫힌 봉 신호 (back초 이내 봉까지)
   const iv=day?'15m':'4h',[k,dd]=await Promise.all([klinesOf(sym,iv,1000),klinesOf(sym,'1d',300)]);if(!k||!dd||k.length<300)return [];
@@ -775,10 +780,12 @@ async function scanOne(sym,day,exit,back){ // 한 종목의 최근 닫힌 봉 �
   const g={symbol,daily,fundT,fundR};let a;
   try{symbol=sym;daily=D;if(sym!==g.symbol){fundT=[];fundR=[]}a=day?dayAnalyse(B):analyse(B)}catch(e){a=null}finally{symbol=g.symbol;daily=g.daily;fundT=g.fundT;fundR=g.fundR}
   if(!a)return [];const lt=B[B.length-1].t,t0=lt-(back||0),mode=day?'단타':'스윙',ev=[];
-  a.trades.filter(x=>x.t>=t0).forEach(x=>ev.push({kind:'in',t:x.t,d:x.d,p:x.en}));
+  a.trades.filter(x=>x.t>=t0).forEach(x=>ev.push({kind:'in',t:x.t,d:x.d,p:x.en,early:x.sc!=null&&!x.full,full:x.sc!=null&&x.full,sc:x.sc,miss:x.miss}));
+  a.trades.filter(x=>x.cf&&x.cf>=t0).forEach(x=>ev.push({kind:'conf',t:x.cf,d:x.d,p:x.cfp,et:x.t}));
   if(exit)a.trades.filter(x=>x.res&&x.xt>=t0).forEach(x=>ev.push({kind:'exit',t:x.xt,d:x.d,p:x.exit,why:x.res}));
   return ev.map(e=>({...e,sym,day,mode,key:`${sym}|${day}|${e.t}|${e.kind}|${e.d}`,
-    title:`${nm(sym)} ${e.d==='up'?'롱':'숏'} ${e.kind==='exit'?'청산':'진입'} 신호`,body:`${mode} · ${fmtT(e.t)} 봉 · ${pfmt(e.p)}${e.why?' · '+e.why:''}`}))}
+    title:`${nm(sym)} ${e.d==='up'?'롱':'숏'} ${e.kind==='exit'?'청산':e.kind==='conf'?'확정':e.early?'선진입':e.full?'확정 진입':'진입'} 신호`,
+    body:`${mode} · ${fmtT(e.t)} 봉 · ${pfmt(e.p)}${e.why?' · '+e.why:''}${e.early?` · ${e.sc}점 (기준 ${DAY_SC})${e.miss&&e.miss.length?' · 아직 안 맞음: '+e.miss.join(', '):''}`:''}${e.full?' · 처음부터 모든 조건 충족':''}${e.kind==='conf'?` · 모든 조건 충족 · ${fmtT(e.et).slice(-5)} 선진입 포지션 그대로, 새 진입 아님`:''}`}))}
 window.chartScan=scanOne;
 // 신호 준비 상태: 한 종목의 15분봉(만들어지는 봉 포함)으로 진입 조건을 계산
 async function prepOne(sym){
@@ -816,11 +823,16 @@ function prepDraw(force){if($('pgAlarm').hidden)return;const now=Date.now();
   let a=null;try{a=dayAnalyse(B,{live:true})}catch(e){}const pr=a&&a.prep;if(!pr)return say('계산할 봉이 모자라요.');
   const left=Math.max(0,Math.ceil((f.t-KST+DAY_IV-Date.now()/1000)/60)),l=document.createElement('span'),r=document.createElement('small');
   l.textContent=pr.pos?`${pr.pos.d==='up'?'롱':'숏'} 보유 중 · 정리된 뒤에 새 180선 신호가 나요`:'포지션 없음 · 신호 기다리는 중';r.textContent=`봉 마감까지 ${left}분`;st.replaceChildren(l,r);
+  if(pr.pos&&pr.pos.score){const q=pr.pos,up=q.d==='up',w=document.createElement('div');w.className='prepside';w.style.setProperty('--c',up?'#00e5ff':'#c13cff');
+    const h=document.createElement('div');h.className='preph';const hb=document.createElement('b');hb.textContent=`${up?'롱':'숏'} 보유 중`;const hs=document.createElement('small');
+    hs.textContent=q.full?'확정 진입':q.cf?`선진입 · ${fmtT(q.cf).slice(-5)} 확정됨`:'선진입 · 확정 기다림';hs.className=q.full||q.cf?'go':'';h.append(hb,hs);w.append(h);
+    const n=document.createElement('div');n.className='prepck soft';n.innerHTML='<span></span>';n.firstChild.textContent=q.full||q.cf?`${fmtT(q.t)} 진입 · ${fmt(q.en)}`:`남은 조건: ${q.miss.length?q.miss.join(', '):'거래량 (봉이 닫힐 때 확인)'}`;w.append(n);box.append(w)}
   pr.sides.forEach(x=>{const up=x.d==='up',w=document.createElement('div');w.className='prepside';w.style.setProperty('--c',up?'#00e5ff':'#c13cff');
-    const h=document.createElement('div');h.className='preph';const hb=document.createElement('b');hb.textContent=up?'롱':'숏';const hs=document.createElement('small');hs.textContent=x.sc!=null?`점수 ${Math.round(x.sc)} · 기준 ${DAY_SC}`:`조건 ${x.pass}/${x.checks.length} 통과`;h.append(hb,hs);
+    const h=document.createElement('div');h.className='preph';const hb=document.createElement('b');hb.textContent=up?'롱':'숏';const hs=document.createElement('small');hs.textContent=x.sc!=null?(x.go?(x.miss.length?`선진입 가능 · ${Math.round(x.sc)}점 / 기준 ${DAY_SC}`:'확정 진입 가능 · 거래량은 봉 마감 때 확인'):`점수 ${Math.round(x.sc)} · 기준 ${DAY_SC}`):`조건 ${x.pass}/${x.checks.length} 통과`;if(x.sc!=null&&x.go)hs.className='go';h.append(hb,hs);
     const tg=document.createElement('div');tg.className='preptg';const tl=document.createElement('b');tl.textContent=`진입가 ${fmt(x.tp)} ${up?'위로':'아래로'} 마감`;const ts=document.createElement('small');ts.textContent=x.nb?`${DAY_N}선 (점수가 돼서 ${+(DAY_BUF*100).toFixed(2)}% 돌파 없이도 진입)`:`${DAY_N}선보다 ${+(DAY_BUF*100).toFixed(2)}% ${up?'위':'아래'}`;tl.append(ts);
     const tr=document.createElement('span');tr.className='pd';tr.textContent=x.dist>=0?`${up?'+':'−'}${(x.dist*100).toFixed(2)}% 남음`:'진입가 넘음';const tn=document.createElement('small');tn.textContent=`지금 ${fmt(px)}`;tr.append(tn);tg.append(tl,tr);
     const bar=document.createElement('div');bar.className='prepbar';const bi=document.createElement('i');bi.style.width=Math.round(Math.max(0,Math.min(1,1-x.dist/0.02))*100)+'%';bar.append(bi);w.append(h,tg,bar);
+    if(x.sc!=null&&x.go&&x.miss.length){const n=document.createElement('div');n.className='prepck soft';n.innerHTML='<span></span>';n.firstChild.textContent=`확정까지 남은 조건: ${x.miss.join(', ')}`;n.firstChild.style.color='var(--up)';w.append(n)}
     if(!x.fresh){const n=document.createElement('div');n.className='prepck soft';n.innerHTML='<span></span>';n.firstChild.textContent=`직전 봉이 이미 진입가 ${up?'위':'아래'}에서 닫혔어요. 한 번 ${up?'아래로':'위로'} 돌아왔다가 다시 ${up?'올라야':'내려야'} 신호가 나요`;n.firstChild.style.color='var(--warn)';w.append(n)}
     const wt=DAY_W.buf+x.checks.reduce((a,c)=>a+(DAY_W[c.id==='m30'?'side':c.id]||0),0),pts=c=>x.sc!=null?` · ${Math.round((DAY_W[c.id==='m30'?'side':c.id]||0)/wt*100)}점`:'';
     x.checks.forEach(c=>{const row=document.createElement('div');row.className='prepck '+(c.ok?'ok':'no');const a1=document.createElement('span'),a2=document.createElement('span');a1.textContent=c.lab+pts(c);a2.textContent=c.val;
@@ -835,7 +847,8 @@ async function alarmScan(){
   try{for(const sym of alarmCfg.syms){
       if(!alarmOn||day!==dayOn)break;
       for(const e of await scanOne(sym,day,alarmCfg.exit,0)){if(alarmSeen.has(e.key))continue;alarmSeen.add(e.key);
-        alarmLog.unshift({sym,day,mode:e.mode,t:e.t,kind:e.kind,d:e.d,p:e.p});alarmLog=alarmLog.slice(0,30);
+        if((e.early&&alarmCfg.early===false)||(e.kind==='conf'&&alarmCfg.conf===false))continue; // 선진입·확정 알림을 꺼 두면 건너뜀
+        alarmLog.unshift({sym,day,mode:e.mode,t:e.t,kind:e.kind,d:e.d,p:e.p,early:!!e.early,full:!!e.full});alarmLog=alarmLog.slice(0,30);
         alarmNotify(e.title,e.body,e.key)}
     }}finally{alarmBusy=false;alarmSave();alarmDraw()}}
 function alarmTick(){if(!alarmOn)return;const P=dayOn?900:14400,now=Date.now()/1000,lc=Math.floor(now/P)*P;
@@ -850,8 +863,8 @@ function alarmSet(on){alarmOn=on;$('alarmBtn').setAttribute('aria-pressed',on);$
 function alarmPanel(){const box=$('alarmSyms');if(!box)return;box.replaceChildren();
   const list=[...new Set([...ALARM_SYMS,...alarmCfg.syms])];
   list.forEach(sym=>{const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.value=sym;i.checked=alarmCfg.syms.includes(sym);l.append(i,' '+nm(sym));box.append(l)});
-  $('alarmExit').checked=alarmCfg.exit;$('alarmSound').checked=alarmCfg.sound}
-function alarmCfgRead(){alarmCfg.syms=[...document.querySelectorAll('#alarmSyms input:checked')].map(i=>i.value);alarmCfg.exit=$('alarmExit').checked;alarmCfg.sound=$('alarmSound').checked;alarmSave();alarmDraw()}
+  $('alarmExit').checked=alarmCfg.exit;$('alarmSound').checked=alarmCfg.sound;$('alarmEarly').checked=alarmCfg.early!==false;$('alarmConf').checked=alarmCfg.conf!==false}
+function alarmCfgRead(){alarmCfg.syms=[...document.querySelectorAll('#alarmSyms input:checked')].map(i=>i.value);alarmCfg.exit=$('alarmExit').checked;alarmCfg.sound=$('alarmSound').checked;alarmCfg.early=$('alarmEarly').checked;alarmCfg.conf=$('alarmConf').checked;alarmSave();alarmDraw()}
 
 function head(){
   const b=bars[bars.length-1];if(!b)return;
