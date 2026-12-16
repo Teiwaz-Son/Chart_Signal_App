@@ -698,15 +698,20 @@ const alarmStand=()=>matchMedia('(display-mode: standalone)').matches||navigator
 function alarmPerm(){return new Promise(res=>{try{const r=Notification.requestPermission(res);if(r&&r.then)r.then(res,()=>res(Notification.permission))}catch(e){res(Notification.permission)}})}
 function alarmStat(t,bad){const e=$('alarmStat');if(e){e.textContent=t;e.style.color=bad?'#f6465d':'#0ecb81'}}
 async function alarmTestRun(){
+  alarmStat('확인 중…');
   try{alarmCtx=alarmCtx||new (window.AudioContext||window.webkitAudioContext)();alarmCtx.resume&&alarmCtx.resume()}catch(e){}
+  const wait=(pr,ms)=>Promise.race([pr,new Promise(z=>setTimeout(()=>z('timeout'),ms))]); // 권한 창·알림이 끝내 응답이 없어도 멈추지 않게
   if(!('Notification' in window)||!('serviceWorker' in navigator)){
     alarmNotify('알람 시험','앱 안에서는 이렇게 알려 드려요','test');
     return alarmStat(alarmIOS()&&!alarmStand()?'아이폰은 사파리 공유 버튼 > 홈 화면에 추가 한 뒤, 홈 화면 아이콘으로 열어야 휴대폰 알림이 와요':'이 브라우저는 휴대폰 알림을 지원하지 않아요. 앱 안 알림만 떠요',true)}
-  let p=Notification.permission;if(p==='default')p=await alarmPerm();
+  let p=Notification.permission;
+  if(p==='default'){alarmStat('알림 허용 창이 뜨면 허용을 눌러 주세요');p=await wait(alarmPerm(),10000)}
+  if(p==='timeout'){alarmNotify('알람 시험','앱 안에서는 이렇게 알려 드려요','test');
+    return alarmStat(alarmIOS()?'알림 허용 창이 뜨지 않았어요. 아이폰 설정 > 알림 > 이 앱에서 알림 허용을 켠 뒤 다시 눌러 주세요':'알림 허용 창이 뜨지 않았어요. 휴대폰 설정 > 애플리케이션 > 이 앱(또는 Chrome) > 알림을 켠 뒤 다시 눌러 주세요',true)}
   if(p!=='granted'){alarmNotify('알람 시험','앱 안에서는 이렇게 알려 드려요','test');
-    return alarmStat(alarmIOS()?'알림이 꺼져 있어요. 아이폰 설정 > 알림 > 이 앱에서 알림 허용을 켜 주세요':'알림이 차단돼 있어요. 주소창 옆 자물쇠(사이트 설정) > 알림 > 허용으로 바꿔 주세요',true)}
-  const err=await alarmNotify('알람 시험','이렇게 알려 드려요','test');
-  alarmStat(err?'알림을 보내지 못했어요: '+err:'알림을 보냈어요. 안 오면 휴대폰 방해금지 모드와 앱 알림 설정을 확인해 주세요',!!err)}
+    return alarmStat(alarmIOS()?'알림이 꺼져 있어요. 아이폰 설정 > 알림 > 이 앱에서 알림 허용을 켜 주세요':'알림이 차단돼 있어요. 휴대폰 설정 > 애플리케이션 > 이 앱(또는 Chrome) > 알림 허용, 또는 주소창 옆 자물쇠(사이트 설정) > 알림 > 허용으로 바꿔 주세요',true)}
+  const err=await wait(alarmNotify('알람 시험','이렇게 알려 드려요','test'),8000);
+  alarmStat(err==='timeout'?'휴대폰이 알림 요청에 답하지 않아요. 휴대폰 설정 > 애플리케이션 > 이 앱(또는 Chrome) > 알림이 켜져 있는지 확인해 주세요':err?'알림을 보내지 못했어요: '+err:'알림을 보냈어요. 안 오면 휴대폰 방해금지 모드와 앱 알림 설정을 확인해 주세요',!!err)}
 async function alarmNotify(title,body,tag){
   const t=$('toast');if(t){t.textContent=title+' · '+body;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,8000)}
   alarmBeep();
