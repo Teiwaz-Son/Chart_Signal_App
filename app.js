@@ -288,7 +288,7 @@ function cfgApply(vals,save){
   $('cfgInfo').textContent=diff.length?`기본값과 다른 항목 ${diff.length}개 · 백테스트 성적은 기본값 기준으로 검증했어요`:'모두 기본값이에요';$('cfgInfo').style.color=diff.length?'var(--warn)':'';
   $('setDot').hidden=!diff.length;
   CFG.forEach(c=>{const e=$('cfg_'+c.k);if(e)cfgPut(c,e,cfgV[c.k]);const r=e&&e.closest('.cfgrow');if(r)r.classList.toggle('chg',cfgV[c.k]!==c.d)});
-  if(save&&bars.length){render();head();if(lastData&&!$('btRun').disabled)backtest()}}
+  if(save&&bars.length){render();head();btStale()}}
 // 설정 화면: 스윙·단타 두 페이지. 페이지마다 규칙(켜고 끄기) 바로 아래에 그 규칙의 숫자 값을 붙여 둠
 // '@maSw'·'@maDay' = 이평 필터 켜기 칸 (차트 아래 이평 필터 버튼과 같은 값). 저장 이름(k)은 그대로라 저장된 설정·종목 전용 설정이 그대로 쓰여요
 const LAY={ // 두 페이지 모두 거래 순서대로: 진입 신호 → 진입 필터 → 손절 → 청산·수익 보호 → 추가 진입·재진입 (빈 묶음은 뺌)
@@ -349,7 +349,7 @@ function cfgTab(t){document.querySelectorAll('#setTabs button').forEach(b=>b.set
 function maUi(){const on=maOnNow();$('ma30Btn').setAttribute('aria-pressed',on);$('ma30Btn').textContent='이평 필터';
   const a=$('maTog_sw'),b=$('maTog_day');if(a)a.checked=maOn;if(b)b.checked=maOnD;adxLineSet()}
 function maSet(day,on){if(day)maOnD=on;else maOn=on;try{lsSet(day?'btcMa30d':'btcMa30',on?'1':'0')}catch(e){}maUi();
-  if(day===dayOn&&bars.length){render();head();if(lastData&&!$('btRun').disabled)backtest()}}
+  if(day===dayOn&&bars.length){render();head();btStale()}}
 // 설정 화면의 값은 저장을 눌러야 차트에 반영. 닫기만 하면 고친 값은 버리고 지금 쓰는 값으로 되돌림 (알람 탭은 바로 반영)
 let cfgDirty=false;
 function cfgMark(){cfgDirty=true;cfgSaveUi()}
@@ -896,7 +896,7 @@ function setFs(on,fromPop){const w=$('chartWrap');if(!w)return;const was=w.class
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('chartWrap').classList.contains('fs'))setFs(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('chartWrap').classList.contains('fs'))setFs(false)});
 function setMode(day){if(day===dayOn)return;dayOn=day;alarmLast=null;setTimeout(()=>{alarmTick();alarmDraw()},0);try{lsSet('btcDay',dayOn?'1':'0')}catch(e){}dayUi();setSymbol(symbol)}
-function nav(a){if(a==='bt'){if($('chartWrap').classList.contains('fs'))setFs(false);anOpen(true);if(!$('btRun').disabled)backtest();return}if(a==='alarm'){alarmSet(!alarmOn);return}if(a==='split'){sideSet(!splitOn);return}if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{lsSet('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='ma30'){maSet(dayOn,!maOnNow());return}if(a==='top'){if(pgCur==='pgTop'){pgOpen(null);return}topOn=true;$('topCfg').hidden=false;pgOpen('pgTop');topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{lsSet('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){myOn=!myOn;$('maBtn').setAttribute('aria-pressed',myOn);try{lsSet('btcMyOn',myOn?'1':'0')}catch(e){}myApply(false);return}if(a==='now')goLatest();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);try{lsSet('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{lsSet('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{lsSet('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+function nav(a){if(a==='bt'){if($('chartWrap').classList.contains('fs'))setFs(false);anOpen(true);if(!lastData&&!$('btRun').disabled&&!$('btMsg').textContent)$('btMsg').textContent='설정을 고른 뒤 과거 데이터 분석을 눌러 주세요.';return}if(a==='alarm'){alarmSet(!alarmOn);return}if(a==='split'){sideSet(!splitOn);return}if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{lsSet('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='ma30'){maSet(dayOn,!maOnNow());return}if(a==='top'){if(pgCur==='pgTop'){pgOpen(null);return}topOn=true;$('topCfg').hidden=false;pgOpen('pgTop');topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{lsSet('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){myOn=!myOn;$('maBtn').setAttribute('aria-pressed',myOn);try{lsSet('btcMyOn',myOn?'1':'0')}catch(e){}myApply(false);return}if(a==='now')goLatest();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);try{lsSet('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{lsSet('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{lsSet('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
@@ -1219,6 +1219,9 @@ function anOpen(on,fromPop){const pg=$('anPage'),was=!pg.hidden;pg.hidden=!on;do
   if(on&&!was){pg.scrollTop=0;anSub();ovPush('an',()=>anOpen(false,true));requestAnimationFrame(anCharts)}
   if(!on&&was){if(!$('trPage').hidden)trOpen(-1);if(!fromPop)ovPop('an')}}
 function anSub(){const el=$('anSub');if(el)el.textContent=`${base()} · ${dayOn?'단타 15분봉':'스윙 4시간봉'} · ${ruleOf()}`}
+// 규칙·필터가 바뀌면 지난 분석 결과는 지금 설정과 맞지 않으니 지우고, 버튼을 다시 누르라고 알림 (분석은 버튼으로만)
+function btStale(){if(!lastData)return;lastData=null;anList=[];['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);anClear();compUi();
+  $('btMsg').textContent='규칙 설정이 바뀌었어요. 과거 데이터 분석을 눌러 다시 계산해 주세요.';$('btRun').textContent='과거 데이터 분석'}
 function anClear(){[anEqS,anDdS,anMoS].forEach(x=>x&&x.setData([]));if(!$('trPage').hidden)trOpen(-1)}
 function anCharts(){
   if($('anPage').hidden||!lastData||!lastData.a||!window.LightweightCharts)return;anSub();
