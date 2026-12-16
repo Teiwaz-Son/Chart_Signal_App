@@ -223,7 +223,7 @@ const CFG=[
   {k:'frS',t:'f',g:F4,l:'펀딩·금 필터 · 숏 건너뜀: 펀딩이 이보다 낮고',d:0,lo:-1,hi:1,st:0.005,u:'%',set:v=>FR_SHORT=v/100},
   {k:'goldN',t:'f',g:F4,l:'펀딩·금 필터 · 금(PAXG) 흐름 판단 기간',d:20,lo:2,hi:200,st:1,u:'일',set:v=>GOLD_N=v},
   {k:'piv',t:'f',g:'4시간 진입·손절 (스윙)',l:'스윙 고점·저점 판정 (앞뒤 봉)',d:5,lo:1,hi:20,st:1,u:'봉',set:v=>PIV=v},
-  {k:'atrK',t:'f',g:'4시간 진입·손절 (스윙)',l:'ATR 손절 배수 (이평 필터 끌 때)',d:1.5,lo:0.5,hi:10,st:0.1,u:'배',set:v=>ATR_K=v},
+  {k:'atrK',t:'f',g:'4시간 진입·손절 (스윙)',l:'ATR 손절 배수 (이평 필터를 끌 때만)',d:1.5,lo:0.5,hi:10,st:0.1,u:'배',set:v=>ATR_K=v},
   {k:'reMin',t:'f',g:'4시간 진입·손절 (스윙)',l:'재진입은 원래 진입가보다 이만큼 유리할 때',d:2,lo:0,hi:20,st:0.5,u:'%',set:v=>RE_MIN=v/100},
   {k:'addMax',t:'f',g:'4시간 진입·손절 (스윙)',l:'추가 진입 최대 횟수',d:3,lo:0,hi:10,st:1,u:'번',set:v=>ADD_MAX=v},
   {k:'addSz',t:'f',g:'4시간 진입·손절 (스윙)',l:'추가 1번 최대 물량 (첫 진입 대비)',d:0.5,lo:0.05,hi:2,st:0.05,u:'배',set:v=>ADD_SZ=v},
@@ -252,32 +252,32 @@ const CFG=[
   {k:'pyrR',t:'f',g:FV,l:'수익 중 추가 진입 · 수익이 이만큼 늘 때마다',d:3,lo:0.5,hi:20,st:0.5,u:'R',set:v=>PYR_R=v},
   {k:'pyrSz',t:'f',g:FV,l:'수익 중 추가 진입 · 1번 물량 (첫 진입 대비)',d:0.5,lo:0.05,hi:2,st:0.05,u:'배',set:v=>PYR_SZ=v},
   {k:'pyrMax',t:'f',g:FV,l:'수익 중 추가 진입 · 최대 횟수',d:2,lo:1,hi:10,st:1,u:'번',set:v=>PYR_MAX=v},
-  // 규칙 탭 (단타): 체크한 규칙끼리 조합. 진입은 하나 이상, 필터·청산·자금관리는 체크한 것만 더해짐
+  // 단타 규칙 (설정 > 단타 탭): 체크한 규칙끼리 조합. 진입은 하나 이상, 필터·청산·자금관리는 체크한 것만 더해짐
   {k:'rE180',t:'r',b:1,g:RG.e,l:'180선 돌파 (롱·숏)',x:'종가가 기준 이평(180봉)을 0.3% 넘게 돌파하면 진입, 반대로 0.3% 넘게 벗어나면 청산 (고정 손절 없음). 승률 약 30%, 큰 추세에서 크게 버는 방식',d:1,set:v=>R_E180=!!v},
   {k:'rEvb',t:'r',b:1,g:RG.e,l:'변동성 돌파 (롱만)',x:'15분봉 종가가 오늘 시가 + 어제 일봉 폭 × 0.5를 넘으면 롱 (오전 9시부터 16시간 안). 손절은 진입가 − 어제 폭 × 0.75, 다음날 오전 9시 일봉 마감 때 청산. 승률 약 54%',d:0,set:v=>R_EVB=!!v},
-  {k:'rFadx',t:'r',b:1,g:RG.f,post:'maDay',l:'ADX 기준선 이상일 때만',x:'추세 힘(ADX)이 약하면 진입 안 함. 기준선은 단타 필터 탭',d:1,set:v=>R_FADX=!!v},
-  {k:'rFdev',t:'r',b:1,g:RG.f,l:'일봉 이평에서 너무 멀면 건너뜀',x:'일봉 이평에서 5% 넘게 떨어져 있으면 진입 안 함. 거리는 단타 필터 탭',d:1,set:v=>R_FDEV=!!v},
+  {k:'rFadx',t:'r',b:1,g:RG.f,post:'maDay',l:'ADX 기준선 이상일 때만',x:'추세 힘(ADX)이 약하면 진입 안 함',d:1,set:v=>R_FADX=!!v},
+  {k:'rFdev',t:'r',b:1,g:RG.f,l:'일봉 이평에서 너무 멀면 건너뜀',x:'일봉 이평에서 5% 넘게 떨어져 있으면 진입 안 함',d:1,set:v=>R_FDEV=!!v},
   {k:'rFdi',t:'r',b:1,g:RG.f,l:'+DI·−DI 방향이 맞을 때만',x:'롱은 +DI가 −DI 이상, 숏은 −DI가 +DI 이상일 때만 진입. BTC 백테스트: 2025년 이후 +109R → +117R, 낙폭 −36R → −30R. 2020년부터 전체로는 +619R → +532R로 줄어요',d:0,set:v=>R_FDI=!!v},
-  {k:'rFtrix',t:'r',b:1,g:RG.f,l:'TRIX 방향이 맞을 때만',x:'15분봉 TRIX(18)가 0 위면 롱만, 0 아래면 숏만 진입. BTC 백테스트(DI 필터와 함께): 2025년 이후 +117R → +153R, 낙폭 −30R → −26R. 2020년부터 전체로는 +532R → +497R. 기간은 단타 필터 탭',d:0,set:v=>R_FTRIX=!!v},
-  {k:'rFvol',t:'r',b:1,g:RG.f,l:'돌파 봉 거래량이 클 때만',x:'180선을 넘은 15분봉의 거래량이 직전 20봉 평균의 1.5배 이상일 때만 진입. BTC 백테스트(DI·TRIX·2R 손절과 함께, 2025년 이후): +156R → +176R, 낙폭 −22R → −16R. 배수는 단타 필터 탭',d:0,set:v=>R_FVOL=!!v},
-  {k:'rFs100',t:'r',b:1,g:RG.f,l:'숏은 일봉 100일선 아래에서만',x:'전날 일봉 종가가 100일선(전날까지) 아래일 때만 숏 진입. 롱은 그대로. BTC 백테스트(두 청산 규칙과 함께, 2024년까지로 고르고 2025년 이후로 확인): 낙폭 −31R → −17R, 승률 51% → 53%, 2025년 이후 수익은 +285R → +251R. 피라미딩(+2R·0.5배·1번)과 같이 쓰면 2020년부터 +560R → +766R, 낙폭 −24R. 기간은 단타 필터 탭',d:0,set:v=>R_FS100=!!v},
+  {k:'rFtrix',t:'r',b:1,g:RG.f,l:'TRIX 방향이 맞을 때만',x:'15분봉 TRIX(18)가 0 위면 롱만, 0 아래면 숏만 진입. BTC 백테스트(DI 필터와 함께): 2025년 이후 +117R → +153R, 낙폭 −30R → −26R. 2020년부터 전체로는 +532R → +497R',d:0,set:v=>R_FTRIX=!!v},
+  {k:'rFvol',t:'r',b:1,g:RG.f,l:'돌파 봉 거래량이 클 때만',x:'180선을 넘은 15분봉의 거래량이 직전 20봉 평균의 1.5배 이상일 때만 진입. BTC 백테스트(DI·TRIX·2R 손절과 함께, 2025년 이후): +156R → +176R, 낙폭 −22R → −16R',d:0,set:v=>R_FVOL=!!v},
+  {k:'rFs100',t:'r',b:1,g:RG.f,l:'숏은 일봉 100일선 아래에서만',x:'전날 일봉 종가가 100일선(전날까지) 아래일 때만 숏 진입. 롱은 그대로. BTC 백테스트(두 청산 규칙과 함께, 2024년까지로 고르고 2025년 이후로 확인): 낙폭 −31R → −17R, 승률 51% → 53%, 2025년 이후 수익은 +285R → +251R. 피라미딩(+2R·0.5배·1번)과 같이 쓰면 2020년부터 +560R → +766R, 낙폭 −24R',d:0,set:v=>R_FS100=!!v},
   {k:'rFcool',t:'r',b:1,g:RG.f,l:'손실 뒤 쉬기',x:'손실로 끝난 거래 뒤 8시간 동안 새로 진입 안 함 (2019–26 백테스트에서 낙폭이 줄었어요)',d:0,set:v=>R_FCOOL=!!v},
-  {k:'rXsar',t:'r',b:1,g:RG.x,l:'파라볼릭 SAR 추적 익절',x:'수익이 기준(R)을 넘은 뒤 종가가 SAR을 깨면 청산. 값은 단타 필터 탭',d:0,set:v=>R_XSAR=!!v},
-  {k:'rXstop',t:'r',b:1,g:RG.x,l:'고정 손절 (180선 거래)',x:'진입가에서 손실이 2R(1R = 15분봉 ATR×1.5)에 닿으면 바로 정리. BTC 백테스트(DI·TRIX 필터와 함께): 2025년 이후 +153R → +156R, 최근 1년 낙폭 −23R → −19R, 가장 큰 손실 −11R → −3R. 2020년부터 전체로는 +497R → +400R. 몇 R인지는 단타 필터 탭',d:0,set:v=>R_XSTOP=!!v},
-  {k:'rXhold',t:'r',b:1,g:RG.x,l:'손절 보류 (DI가 진입 방향이면 버팀)',x:'180선 거래가 손절선(고정 손절·180선 이탈)에 닿아도, 반대 DI가 진입 봉의 순방향 DI 값을 넘기 전이면 손절을 미룸. 넘는 봉 종가에 정리. 진입가에서 4R 밀리면 비상 손절로 바로 정리. BTC 백테스트(4개 조합·2R 손절과 함께): 2025년 이후 +176R → +261R, 2020년부터 +416R → +581R. 대신 평균 손실 −2.2R → −3.2R, 최악 −4.9R. 비상 손절 R은 단타 필터 탭',d:0,set:v=>R_XHOLD=!!v},
-  {k:'rXhr',t:'r',b:1,g:RG.x,l:'고가 되돌림 청산 (DI 약하면)',x:'롱은 진입 봉 고가를 돌파한 뒤 다시 그 고가까지 내려온 첫 봉에서 DI 차이(+DI − −DI)가 5보다 작으면 그 봉 종가에 정리. 숏은 저가 기준 반대. BTC 백테스트(4개 조합·2R 손절·손절 보류와 함께): 2025년 이후 +261R → +277R, 낙폭 −46R → −39R. 값은 단타 필터 탭',d:0,set:v=>R_XHR=!!v},
-  {k:'rXav',t:'r',b:1,g:RG.x,l:'ADX 꺾임 때 수익 30% 지키기',x:'ADX가 35를 넘었다가 2 꺾이면, 최대 수익이 3R 이상인 거래는 최대 수익의 30% 아래로 종가가 내려올 때 정리. BTC 백테스트(같은 조합): 2025년 이후 +261R → +281R, 낙폭 −46R → −31R, 승률 39% → 51%. 값은 단타 필터 탭',d:0,set:v=>R_XAV=!!v},
+  {k:'rXsar',t:'r',b:1,g:RG.x,l:'파라볼릭 SAR 추적 익절',x:'수익이 기준(R)을 넘은 뒤 종가가 SAR을 깨면 청산',d:0,set:v=>R_XSAR=!!v},
+  {k:'rXstop',t:'r',b:1,g:RG.x,l:'고정 손절 (180선 거래)',x:'진입가에서 손실이 2R(1R = 15분봉 ATR×1.5)에 닿으면 바로 정리. BTC 백테스트(DI·TRIX 필터와 함께): 2025년 이후 +153R → +156R, 최근 1년 낙폭 −23R → −19R, 가장 큰 손실 −11R → −3R. 2020년부터 전체로는 +497R → +400R',d:0,set:v=>R_XSTOP=!!v},
+  {k:'rXhold',t:'r',b:1,g:RG.x,l:'손절 보류 (DI가 진입 방향이면 버팀)',x:'180선 거래가 손절선(고정 손절·180선 이탈)에 닿아도, 반대 DI가 진입 봉의 순방향 DI 값을 넘기 전이면 손절을 미룸. 넘는 봉 종가에 정리. 진입가에서 4R 밀리면 비상 손절로 바로 정리. BTC 백테스트(4개 조합·2R 손절과 함께): 2025년 이후 +176R → +261R, 2020년부터 +416R → +581R. 대신 평균 손실 −2.2R → −3.2R, 최악 −4.9R',d:0,set:v=>R_XHOLD=!!v},
+  {k:'rXhr',t:'r',b:1,g:RG.x,l:'고가 되돌림 청산 (DI 약하면)',x:'롱은 진입 봉 고가를 돌파한 뒤 다시 그 고가까지 내려온 첫 봉에서 DI 차이(+DI − −DI)가 5보다 작으면 그 봉 종가에 정리. 숏은 저가 기준 반대. BTC 백테스트(4개 조합·2R 손절·손절 보류와 함께): 2025년 이후 +261R → +277R, 낙폭 −46R → −39R',d:0,set:v=>R_XHR=!!v},
+  {k:'rXav',t:'r',b:1,g:RG.x,l:'ADX 꺾임 때 수익 30% 지키기',x:'ADX가 35를 넘었다가 2 꺾이면, 최대 수익이 3R 이상인 거래는 최대 수익의 30% 아래로 종가가 내려올 때 정리. BTC 백테스트(같은 조합): 2025년 이후 +261R → +281R, 낙폭 −46R → −31R, 승률 39% → 51%',d:0,set:v=>R_XAV=!!v},
   {k:'rXeod',t:'r',b:1,g:RG.x,l:'오전 9시 일봉 마감 때 모두 정리',x:'180선 돌파 거래도 하루를 넘기지 않음 (변동성 돌파는 원래 이렇게 청산)',d:0,set:v=>R_XEOD=!!v},
   {k:'rMadd',t:'r',b:1,g:RG.m,l:'수익 중 추가 진입 (피라미딩)',x:'수익이 +3R, +6R이 될 때마다 처음 물량의 절반씩 추가 (최대 2번). 추가분도 원래 청산 때 함께 정리. 성적과 복리 계산에 포함',d:0,set:v=>R_MADD=!!v},
-  // 규칙 탭 (스윙 4시간): 진입은 스윙 고점·저점 돌파 하나. 기본값 = 예전 스윙 동작 그대로
-  {k:'sFadx',t:'r',b:1,g:SG.f,l:'ADX 기준선 이상일 때만',x:'4시간 ADX가 기준선(스윙 필터 탭, 기본 20)보다 약하면 진입·추가 진입 안 함',d:1,set:v=>S_FADX=!!v},
+  // 스윙 규칙 (설정 > 스윙 탭, 4시간): 진입은 스윙 고점·저점 돌파 하나. 기본값 = 예전 스윙 동작 그대로
+  {k:'sFadx',t:'r',b:1,g:SG.f,l:'ADX 기준선 이상일 때만',x:'4시간 ADX가 기준선(기본 20)보다 약하면 진입·추가 진입 안 함',d:1,set:v=>S_FADX=!!v},
   {k:'sFvol',t:'r',b:1,g:SG.f,l:'거래량이 20봉 평균 이상일 때만',x:'돌파 봉 거래량이 직전 20봉 평균보다 적으면 진입 안 함 (XRP는 원래 안 씀)',d:1,set:v=>S_FVOL=!!v},
-  {k:'sFdev',t:'r',b:1,g:SG.f,l:'이평에서 너무 멀면 건너뜀',x:'이평(기본 30일선)에서 5% 넘게 떨어져 있으면 진입 안 함. 이평 필터를 켰을 때만. 거리는 스윙 필터 탭',d:1,set:v=>S_FDEV=!!v},
+  {k:'sFdev',t:'r',b:1,g:SG.f,l:'이평에서 너무 멀면 건너뜀',x:'이평(기본 30일선)에서 5% 넘게 떨어져 있으면 진입 안 함. 위의 이평 필터를 켰을 때만',d:1,set:v=>S_FDEV=!!v},
   {k:'sFmac',t:'r',b:1,g:SG.f,l:'펀딩 과열에 금까지 반대면 건너뜀',x:'펀딩비가 과열된 쪽인데 금(PAXG) 흐름도 반대면 진입 안 함 (XRP는 원래 안 씀)',d:1,set:v=>S_FMAC=!!v},
   {k:'sFdi',t:'r',b:1,g:SG.f,l:'+DI·−DI 방향이 맞을 때만',x:'4시간 기준. 롱은 +DI ≥ −DI, 숏은 −DI ≥ +DI일 때만. BTC 백테스트: 2025년 이후 그대로(+33R), 2020년부터 전체는 +114R → +102R',d:0,set:v=>S_FDI=!!v},
-  {k:'sFtrix',t:'r',b:1,g:SG.f,l:'TRIX 방향이 맞을 때만',x:'4시간 TRIX가 0 위면 롱만, 아래면 숏만 (기간은 단타 필터 탭의 TRIX 기간). BTC 백테스트: 거래 51 → 19회, 전체 +114R → +43R로 줄어요',d:0,set:v=>S_FTRIX=!!v},
+  {k:'sFtrix',t:'r',b:1,g:SG.f,l:'TRIX 방향이 맞을 때만',x:'4시간 TRIX가 0 위면 롱만, 아래면 숏만 (기간은 단타 페이지 TRIX 필터의 기간을 같이 써요). BTC 백테스트: 거래 51 → 19회, 전체 +114R → +43R로 줄어요',d:0,set:v=>S_FTRIX=!!v},
   {k:'sRe',t:'r',b:1,g:SG.m,l:'손절 뒤 재진입',x:'손절로 끝났는데 추세가 그대로면 새 스윙 고점(숏은 저점)을 다시 넘을 때 같은 방향으로 진입. 원래 진입가보다 2% 앞에서만',d:1,set:v=>S_RE=!!v},
-  {k:'sAdd',t:'r',b:1,g:SG.m,l:'수익 중 추가 진입',x:'진입 뒤 새 스윙 고점(숏은 저점)을 넘으면 벌어 둔 수익만큼 추가 (최대 3번). 횟수·물량은 스윙 필터 탭',d:1,set:v=>S_ADD=!!v},
+  {k:'sAdd',t:'r',b:1,g:SG.m,l:'수익 중 추가 진입',x:'진입 뒤 새 스윙 고점(숏은 저점)을 넘으면 벌어 둔 수익만큼 추가 (최대 3번)',d:1,set:v=>S_ADD=!!v},
   {k:'adxN',t:'i',g:'ADX',l:'+DI·−DI 기간',d:14,lo:2,hi:100,st:1,u:'봉',set:v=>ADX_N=v},
   {k:'adxS',t:'i',g:'ADX',l:'ADX 평활 기간',d:14,lo:1,hi:100,st:1,u:'봉',set:v=>ADX_S=v},
   {k:'diSm',t:'i',g:'ADX',l:'+DI·−DI 선 부드럽게 (화면 표시만, 1 = 안 함)',d:1,lo:1,hi:50,st:1,u:'봉',disp:1,set:v=>DI_SM=v}];
@@ -297,19 +297,47 @@ function cfgApply(vals,save){
   $('setDot').hidden=!diff.length;
   CFG.forEach(c=>{const e=$('cfg_'+c.k);if(e)cfgPut(c,e,cfgV[c.k]);const r=e&&e.closest('.cfgrow');if(r)r.classList.toggle('chg',cfgV[c.k]!==c.d)});
   if(save&&bars.length){render();head();if(lastData&&!$('btRun').disabled)backtest()}}
-const SW_G=new Set([F4,'4시간 진입·손절 (스윙)']); // 필터 탭을 스윙·단타 두 쪽으로 나눔
-function cfgBuild(){const boxes={fs:$('cfgFs'),fd:$('cfgFd'),i:$('cfgI'),r:$('cfgR')};Object.values(boxes).forEach(b=>b.replaceChildren());let g='';
+// 설정 화면: 스윙·단타 두 페이지. 페이지마다 규칙(켜고 끄기) 바로 아래에 그 규칙의 숫자 값을 붙여 둠
+// '@maSw'·'@maDay' = 이평 필터 켜기 칸 (차트 아래 이평 필터 버튼과 같은 값). 저장 이름(k)은 그대로라 저장된 설정·종목 전용 설정이 그대로 쓰여요
+const LAY={ // 두 페이지 모두 거래 순서대로: 진입 신호 → 진입 필터 → 손절 → 청산·수익 보호 → 추가 진입·재진입 (빈 묶음은 뺌)
+  sw:[['진입 신호',[['piv']]],
+    ['진입 필터 (이럴 땐 안 들어감)',[['@maSw','maD'],['sFdev','maDev'],['sFadx','adxMin'],['sFvol'],['sFmac','frL','frS','goldN'],['sFdi'],['sFtrix']]],
+    ['손절',[['atrK']]],
+    ['추가 진입·재진입',[['sRe','reMin'],['sAdd','addMax','addSz']]]],
+  day:[['진입 신호 (하나 이상)',[['rE180','dayN','dayBuf'],['rEvb','vbK','vbSl','vbWin']]],
+    ['진입 필터 (이럴 땐 안 들어감)',[['rFadx','dayAdxMin'],['@maDay','dayMaD'],['rFdev','dayDev'],['rFdi'],['rFtrix','trixN'],['rFvol','volK'],['rFs100','s100N'],['rFcool','coolH']]],
+    ['손절',[['rXstop','hsK'],['rXhold','holdE']]],
+    ['청산·수익 보호',[['rXhr','hrGap'],['rXav','avT','avD','avF','avMin'],['rXsar','sarArm','sarAf','sarMx'],['rXeod']]],
+    ['추가 진입 (피라미딩)',[['rMadd','pyrR','pyrSz','pyrMax']]]]};
+const MA_TOG={'@maSw':['maTog_sw','이평 필터 켜기','4시간 이평(기본 30일선) 위면 롱만, 아래면 숏만. 손절은 종가가 이평을 벗어날 때. 끄면 ATR 손절을 써요. 차트 아래 이평 필터 버튼과 같아요'],
+  '@maDay':['maTog_day','일봉 이평 방향 (위 롱만·아래 숏만)','일봉 이평(기본 30일선, 전날까지) 위면 롱만, 아래면 숏만. 차트 아래 이평 필터 버튼과 같아요']};
+function cfgBuild(){const boxes={sw:$('cfgSw'),day:$('cfgDay'),i:$('cfgI')};Object.values(boxes).forEach(b=>b.replaceChildren());
+  const by=Object.fromEntries(CFG.map(c=>[c.k,c])),used=new Set();
   const chk=(id,nm,ex)=>{const r=document.createElement('label');r.className='cfgrow cfgchk';const n=document.createElement('span');const b=document.createElement('b');b.textContent=nm;n.append(b);
     if(ex){const s=document.createElement('small');s.textContent=ex;n.append(s)}const i=document.createElement('input');i.type='checkbox';i.id=id;r.append(n,i);return r};
-  CFG.forEach(c=>{const box=boxes[c.t==='f'?(SW_G.has(c.g)?'fs':'fd'):c.t];if(c.g!==g){g=c.g;const h=document.createElement('h3');h.textContent=g;box.append(h)}
-    if(c.tog){const r=document.createElement('label');r.className='cfgrow';const n=document.createElement('span');n.textContent='이평 필터 켜기 (차트 아래 이평 필터 버튼과 같아요)';
-      const i=document.createElement('input');i.type='checkbox';i.id='maTog_'+c.tog;r.append(n,i);box.append(r)}
-    if(c.b){box.append(chk('cfg_'+c.k,c.l,c.x));if(c.post==='maDay')box.append(chk('maTog_day','일봉 이평 방향 (위 롱만·아래 숏만)','일봉 30일선(전날까지) 위면 롱만, 아래면 숏만. 차트 아래 이평 필터 버튼과 같아요. 기간은 단타 필터 탭'));return}
-    const r=document.createElement('label');r.className='cfgrow';const n=document.createElement('span');n.textContent=c.l;
+  const num=(c,sub)=>{const r=document.createElement('label');r.className='cfgrow'+(sub?' cfgsub':'');const n=document.createElement('span');n.textContent=sub?c.l.replace(/^.*? · /,''):c.l;
     const w=document.createElement('span');w.className='cfgin';const i=document.createElement('input');i.type='number';i.id='cfg_'+c.k;i.min=c.lo;i.max=c.hi;i.step=c.st;i.inputMode='decimal';
-    const u=document.createElement('small');u.textContent=`${c.u} · 기본 ${c.d}`;w.append(i,u);r.append(n,w);box.append(r)});
-  Object.values(boxes).forEach(box=>box.addEventListener('change',cfgMark));
-  document.querySelectorAll('#setTabs button').forEach(b=>b.addEventListener('click',()=>cfgTab(b.dataset.t)));cfgTab('r')}
+    const u=document.createElement('small');u.textContent=`${c.u} · 기본 ${c.d}`;w.append(i,u);r.append(n,w);return r};
+  let fold={};try{fold=JSON.parse(lsGet('btcCfgFold')||'{}')||{}}catch(e){}
+  for(const pg of ['sw','day'])for(const [sec,items] of LAY[pg]){const key=pg+':'+sec.replace(/ \(.*$/,''),wrap=document.createElement('section');wrap.className='cfgsec';
+    const h=document.createElement('button');h.type='button';h.className='cfgsech';const nm=document.createElement('b');nm.textContent=sec;const cnt=document.createElement('small');const ar=document.createElement('i');ar.setAttribute('aria-hidden','true');h.append(ar,nm,cnt);
+    const body=document.createElement('div');body.className='cfgsecb';wrap.append(h,body);boxes[pg].append(wrap);
+    const setF=c=>{wrap.classList.toggle('fold',c);h.setAttribute('aria-expanded',!c);ar.textContent=c?'▸':'▾'};setF(!!fold[key]);
+    h.addEventListener('click',()=>{const c=!wrap.classList.contains('fold');setF(c);fold[key]=c?1:0;try{lsSet('btcCfgFold',JSON.stringify(fold))}catch(e){}});
+    const box=body;
+    for(const [head,...subs] of items){const grp=document.createElement('div');grp.className='cfggrp';let pid=null;
+      if(MA_TOG[head]){const [id,nm,ex]=MA_TOG[head];grp.append(chk(id,nm,ex));pid=id}
+      else{const c=by[head];used.add(head);if(c.b){grp.append(chk('cfg_'+c.k,c.l,c.x));pid='cfg_'+c.k}else grp.append(num(c,false))}
+      subs.forEach(k=>{used.add(k);grp.append(num(by[k],true))});if(pid)grp.dataset.p=pid;box.append(grp)}}
+  let g='';CFG.forEach(c=>{if(c.t!=='i'&&used.has(c.k))return;const box=c.t==='i'?boxes.i:boxes.day; // 자리를 못 정한 값은 단타 페이지 끝에라도 보여 줌
+    if(c.t!=='i'&&g!=='기타'){g='기타';const h=document.createElement('h3');h.textContent=g;box.append(h)}
+    else if(c.t==='i'&&c.g!==g){g=c.g;const h=document.createElement('h3');h.textContent=g;box.append(h)}
+    box.append(c.b?chk('cfg_'+c.k,c.l,c.x):num(c,false))});
+  Object.values(boxes).forEach(box=>box.addEventListener('change',()=>{cfgMark();cfgSubUi()}));
+  document.querySelectorAll('#setTabs button').forEach(b=>b.addEventListener('click',()=>cfgTab(b.dataset.t)));cfgTab(dayOn?'day':'sw')}
+// 규칙을 끄면 그 아래 숫자 값은 흐리게 (값은 그대로 고칠 수 있음)
+function cfgSubUi(){document.querySelectorAll('#setPage .cfggrp[data-p]').forEach(g=>{const e=$(g.dataset.p);g.classList.toggle('off',!!e&&!e.checked)});
+  document.querySelectorAll('#setPage .cfgsec').forEach(w=>{const b=[...w.querySelectorAll('.cfgsecb .cfgchk input[type=checkbox]')],n=b.filter(x=>x.checked).length;w.querySelector('.cfgsech small').textContent=b.length?`켜짐 ${n}/${b.length}`:`값 ${w.querySelectorAll('.cfgsecb input').length}개`})}
 function cfgTab(t){document.querySelectorAll('#setTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));document.querySelectorAll('#setPage [data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);$('setPage').scrollTop=0}
 // 이평 필터: 4시간(스윙)과 15분(단타) 따로 켜고 끔. 차트 아래 버튼은 지금 보는 쪽을 바꿈
 function maUi(){const on=maOnNow();$('ma30Btn').setAttribute('aria-pressed',on);$('ma30Btn').textContent='이평 필터';
@@ -321,9 +349,9 @@ let cfgDirty=false;
 function cfgMark(){cfgDirty=true;cfgSaveUi()}
 function cfgSaveUi(){const b=$('cfgSave');if(!b)return;b.disabled=!cfgDirty;const m=$('cfgSaveMsg');m.textContent=cfgLeave&&cfgDirty?'저장 안 한 변경이 있어요. 저장하거나, 위의 버리고 닫기를 누르세요':cfgDirty?'저장하지 않은 변경이 있어요':'바꾼 값은 저장을 눌러야 차트에 반영돼요';m.style.color=cfgLeave&&cfgDirty?'var(--warn)':'';$('setClose').textContent=cfgLeave&&cfgDirty?'버리고 닫기':'닫기'}
 function cfgFill(){CFG.forEach(c=>{const e=$('cfg_'+c.k);if(e)cfgPut(c,e,cfgV[c.k])});const a=$('maTog_sw'),b=$('maTog_day');if(a)a.checked=maOn;if(b)b.checked=maOnD;
-  myEd=null;myPanel();netApply(netCfg,false);cfgDirty=false;cfgLeave=false;cfgSaveUi()}
+  cfgSubUi();myEd=null;myPanel();netApply(netCfg,false);cfgDirty=false;cfgLeave=false;cfgSaveUi()}
 function cfgSave(){const o={};CFG.forEach(c=>o[c.k]=cfgGet(c,$('cfg_'+c.k)));
-  if(!o.rE180&&!o.rEvb){cfgTab('r');const m=$('cfgSaveMsg');m.textContent='진입 규칙을 하나 이상 골라 주세요';m.style.color='var(--warn)';return}
+  if(!o.rE180&&!o.rEvb){cfgTab('day');const m=$('cfgSaveMsg');m.textContent='진입 규칙을 하나 이상 골라 주세요';m.style.color='var(--warn)';return}
   maOn=$('maTog_sw').checked;maOnD=$('maTog_day').checked;try{lsSet('btcMa30',maOn?'1':'0');lsSet('btcMa30d',maOnD?'1':'0')}catch(e){}maUi();
   if(myEd){myMA=myEd.l.map(d=>({...d}));show200=myEd.s200;showVw=myEd.vw}myApply(true);
   netApply({kind:$('netKind').value,start:$('netStart').value,step:$('netStep').value,count:$('netCount').value},true);
@@ -1827,7 +1855,7 @@ function init(){
   try{adxOn=lsGet('btcAdx')!=='0'}catch(e){}$('adxBtn').setAttribute('aria-pressed',adxOn);adxLayout();$('mcAdd').addEventListener('click',()=>{mcPick='new';symOpen(true)});try{if(lsGet('btcSplit')==='1')sideSet(true)}catch(e){}alarmPanel();$('alarmCfg').addEventListener('change',alarmCfgRead);$('alarmAdd').addEventListener('click',()=>{const v=String($('alarmIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;const sym=/USDT$/.test(v)?v:v+'USDT';if(!alarmCfg.syms.includes(sym))alarmCfg.syms.push(sym);$('alarmIn').value='';alarmSave();alarmPanel();alarmDraw()});$('alarmTest').addEventListener('click',alarmTestRun);try{if(lsGet('btcAlarm')==='1')alarmSet(true);else alarmDraw()}catch(e){}
   cfgBuild();{let c=null;try{c=JSON.parse(lsGet('btcCfg')||'null');const a=JSON.parse(lsGet('btcAdxCfg')||'null');if(a&&!c)c={adxN:a.n,adxMin:a.min};if(c){if(c.dayMaD==null&&c.maD!=null)c.dayMaD=c.maD;if(c.dayAdxMin==null&&c.adxMin!=null)c.dayAdxMin=c.adxMin}}catch(e){}cfgApply(c||{},false);maUi()} // 예전 공통값은 15분 필터에도 그대로 이어받음
   $('setBtn').addEventListener('click',()=>cfgOpen(true));menuInit();$('setClose').addEventListener('click',()=>cfgOpen(false));
-  $('cfgReset').addEventListener('click',()=>{CFG.forEach(c=>cfgPut(c,$('cfg_'+c.k),c.d));['sw','day'].forEach(k=>$('maTog_'+k).checked=true);cfgMark()});$('cfgSave').addEventListener('click',cfgSave);
+  $('cfgReset').addEventListener('click',()=>{CFG.forEach(c=>cfgPut(c,$('cfg_'+c.k),c.d));['sw','day'].forEach(k=>$('maTog_'+k).checked=true);cfgSubUi();cfgMark()});$('cfgSave').addEventListener('click',cfgSave);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('setPage').hidden)cfgOpen(false)});
   try{earlyOn=lsGet('btcEarly')!=='0'}catch(e){}$('earlyBtn').setAttribute('aria-pressed',earlyOn);setInterval(earlyReq,20e3);
   chart.timeScale().subscribeVisibleLogicalRangeChange(()=>placeCd());
