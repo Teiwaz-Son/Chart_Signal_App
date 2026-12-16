@@ -1979,20 +1979,43 @@ function taSeries(o,x,pl,k){const host=o.pc||chart,ov=!o.pc,common={priceLineVis
   else s=host.addLineSeries({...common,priceFormat:fmt,color:pl.c,lineWidth:pl.w||1,lastValueVisible:!ov&&k<3});
   if(x.vol)chart.priceScale('taVol').applyOptions({scaleMargins:{top:0.8,bottom:0},visible:false});
   return s}
+// 코인베이스 프리미엄 = 코인베이스 현물(USD) 종가 - 이 차트 종가. 코인베이스 공개 시세(키 필요 없음)를 받아 봉 시각에 맞춤
+// 코인베이스는 1분·5분·15분·1시간·6시간·1일 봉만 있어서, 차트 봉 간격을 나누는 가장 큰 간격으로 받아 각 봉이 끝나는 순간의 값을 씀
+const CB_G=[86400,21600,3600,900,300,60],CB={key:'',raw:new Map(),err:'',busy:false,at:0,stop:false,mk:'',mp:null};
+const cbProd=()=>{const b=symbol.replace(/(USDT|USDC|FDUSD|BUSD|USD)$/,'');return b?b+'-USD':''};
+const cbG=iv=>iv==='1M'?0:CB_G.find(g=>ivSec(iv)%g===0)||0;
+async function cbPage(p,g,end){const st=end-299*g,u=`https://api.exchange.coinbase.com/products/${p}/candles?granularity=${g}&start=${new Date(st*1000).toISOString()}&end=${new Date(end*1000).toISOString()}`;
+  const r=await fetch(u);if(r.status===404||r.status===400)throw new Error('nf');if(!r.ok)throw new Error('http');const a=await r.json();if(!Array.isArray(a))throw new Error('http');return a} // [시작 시각, 저가, 고가, 시가, 종가, 거래량]
+async function cbEnsure(){const p=cbProd(),g=cbG(interval),key=p+'|'+g+'|'+interval;
+  if(key!==CB.key){CB.key=key;CB.raw=new Map();CB.err='';CB.at=0;CB.stop=false;CB.mp=null}
+  if(!g){CB.err='이 봉 간격은 코인베이스에 없어요';return}
+  if(CB.busy||CB.stop||Date.now()-CB.at<60000||!bars.length)return;CB.busy=true;
+  try{const first=!CB.raw.size,from=bars[0].t-KST;let end=Math.floor(Date.now()/1000);
+    for(let k=0;k<(first?6:1);k++){const a=await cbPage(p,g,end);if(CB.key!==key)return;a.forEach(x=>CB.raw.set(+x[0],+x[4]));
+      if(a.length<200)break;end=Math.min(...a.map(x=>+x[0]))-g;if(end<from)break}
+    CB.err='';CB.mp=null}
+  catch(e){if(CB.key!==key)return;if(e.message==='nf'){CB.stop=true;CB.err=`코인베이스에 ${p}가 없어요`}else CB.err='코인베이스 시세를 못 받았어요'}
+  finally{if(CB.key===key){CB.at=Date.now();CB.busy=false;taSoon()}else CB.busy=false}}
+// 봉 시각(차트 시각) → 그 봉이 끝나는 순간의 코인베이스 종가. 아직 안 끝난 마지막 봉은 지금까지 나온 가장 최근 값
+function cbMap(){const g=cbG(interval),iv=ivSec(interval);if(!g||!CB.raw.size||!bars.length)return null;const mk=CB.raw.size+'|'+bars.length+'|'+bars[0].t+'|'+bars[bars.length-1].t;
+  if(CB.mp&&CB.mk===mk)return CB.mp;const m=new Map(),last=bars.length-1;let latest=-1;CB.raw.forEach((v,k)=>{if(k>latest)latest=k});
+  bars.forEach((b,i)=>{const s=b.t-KST;let v=CB.raw.get(s+iv-g);if(v==null&&i===last&&latest>=s&&latest<s+iv)v=CB.raw.get(latest);if(v!=null)m.set(b.t,v)});CB.mp=m;CB.mk=mk;return m}
 function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||!window.TA)return;
-  const on=taSt.filter(s=>s.on);[...taObj.keys()].forEach(id=>{if(!on.some(s=>s.id===id))taDrop(id)});
+  const on=taSt.filter(s=>s.on);if(on.some(s=>s.id==='cbp'))cbEnsure();[...taObj.keys()].forEach(id=>{if(!on.some(s=>s.id===id))taDrop(id)});
   on.forEach(st=>{const x=TA.byId(st.id);let o=taObj.get(st.id);
     if(!o){o={ser:[],hl:null,res:null};if(!x.ov)Object.assign(o,taPane(x));taObj.set(st.id,o)}
-    const r=bars.length?TA.calc(x,bars,st.p,{tz:KST}):{plots:[]};o.res=r;
+    const r=bars.length?TA.calc(x,bars,st.p,{tz:KST,cb:x.id==='cbp'?cbMap():null}):{plots:[]};o.res=r;
     if(o.ser.length!==r.plots.length&&bars.length){if(o.pc)o.ser.forEach(s=>o.pc.removeSeries(s));else o.ser.forEach(s=>chart.removeSeries(s));o.ser=r.plots.map((pl,k)=>taSeries(o,x,pl,k));o.hl=null}
     r.plots.forEach((pl,k)=>{const s=o.ser[k];if(!s)return;s.setData(bars.map((b,i)=>{const v=pl.d[i];return v==null||(typeof v==='object'?!isFinite(v.v):!isFinite(v))?{time:b.t}:typeof v==='object'?{time:b.t,value:v.v,color:v.c}:{time:b.t,value:v}}))});
     if(!bars.length)o.ser.forEach(s=>s.setData([]));
     if(o.ser.length&&!o.hl&&r.hl){o.hl=r.hl.map(h=>o.ser[0].createPriceLine({price:h,color:'rgba(132,142,156,.45)',lineWidth:1,lineStyle:2,axisLabelVisible:false}))}
     if(!o.pc&&!x.vol&&o.pd!==PD&&o.ser.length){o.pd=PD;o.ser.forEach(z=>z.applyOptions({priceFormat:{type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)}}))}
-    if(o.pc){o.nm.textContent=TA.label(x,st.p);const rg=chart.timeScale().getVisibleLogicalRange();if(rg){taBusy=true;try{o.pc.timeScale().setVisibleLogicalRange(rg)}catch(e){}taBusy=false}}});
+    if(o.pc){o.nm.textContent=TA.label(x,st.p)+(x.id==='cbp'?cbNote(r):'');const rg=chart.timeScale().getVisibleLogicalRange();if(rg){taBusy=true;try{o.pc.timeScale().setVisibleLogicalRange(rg)}catch(e){}taBusy=false}}});
   // 지표 칸 순서 = 켠 순서
   const box=$('taPanes');on.forEach(st=>{const o=taObj.get(st.id);if(o&&o.el)box.append(o.el)});box.hidden=!on.some(s=>!TA.byId(s.id).ov);
   taLegend()}
+// 프리미엄 칸 이름 옆: 지금 값(USD · %) 또는 못 받은 이유
+function cbNote(r){if(CB.err)return' · '+CB.err;const d=r.plots[0]&&r.plots[0].d;if(!d)return'';for(let i=d.length-1;i>=Math.max(0,d.length-3);i--){const v=d[i];if(v){const p=v.v/bars[i].c*100;return` · 지금 ${v.v>=0?'+':''}${taFmt(v.v)} USD (${p>=0?'+':''}${p.toFixed(3)}%)`}}return CB.busy||!CB.at?' · 코인베이스 시세 받는 중':''}
 // 실시간 시세는 1초에 한 번만 다시 계산
 function taSoon(){if(!taSt.some(s=>s.on)&&!taObj.size)return;if(taTimer)return;const w=Math.max(0,1000-(Date.now()-taAt));taTimer=setTimeout(taDraw,w)}
 // 지표 이름 옆에 십자선 자리(없으면 마지막 봉) 값

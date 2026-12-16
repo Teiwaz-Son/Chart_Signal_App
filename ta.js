@@ -42,7 +42,7 @@ const updn=(v,i,d)=>v>=0?(i&&d[i-1]!=null&&v<d[i-1]?'#B2DFDB':'#26A69A'):(i&&d[i
 const P=(k,l,d,lo=1,hi=500,st=1)=>({k,l,d,lo,hi,st});
 const len=(d,l='기간')=>P('n',l,d);
 // ── 지표 목록 ──
-const G={ma:'이동평균',band:'밴드·채널',trend:'추세',osc:'오실레이터',vol:'거래량',vola:'변동성'};
+const G={ma:'이동평균',band:'밴드·채널',trend:'추세',osc:'오실레이터',vol:'거래량',vola:'변동성',mkt:'거래소 비교'};
 const L1=(f,c)=>(B,p)=>({plots:[L('',f(S(B).c,p.n,B),c)]});
 const X=[
 // 이동평균 (가격 위)
@@ -205,6 +205,9 @@ const X=[
  f:(B,p)=>{const c=S(B).c,sd=stdev(c,p.s),d=chg(c),u=ema(z((x,s)=>x<=0?0:s,d,sd),p.n),w=ema(z((x,s)=>x>0?0:s,d,sd),p.n);return{plots:[L('RVI',z((a,b)=>a+b?100*a/(a+b):50,u,w),'#7E57C2')],hl:[80,50,20]}}},
 {id:'sd',n:'표준편차',e:'Standard Deviation',g:'vola',p:[len(20)],f:(B,p)=>({plots:[L('',stdev(S(B).c,p.n),C.b)]})},
 {id:'ui',n:'궤양 지수',e:'Ulcer Index',g:'vola',p:[len(14)],f:(B,p)=>{const c=S(B).c,dd=z((x,h)=>100*(x-h)/h,c,hh(c,p.n));return{plots:[L('',sum(dd.map(v=>N(v)?null:v*v),p.n).map(v=>N(v)?null:Math.sqrt(v/p.n)),C.b)]}}},
+// 코인베이스 프리미엄: 코인베이스 현물(USD) 종가 - 이 차트 종가. 코인베이스 시세는 app.js가 받아 ctx.cb(봉 시각 → 종가)로 넘겨줌
+{id:'cbp',n:'코인베이스 프리미엄',e:'Coinbase Premium',g:'mkt',p:[],
+ f:(B,p,ctx)=>{const m=ctx&&ctx.cb;return{plots:[{n:'프리미엄',t:'hist',d:B.map(b=>{const v=m?m.get(b.t):null;return N(v)?null:{v:v-b.c,c:v-b.c>=0?'#0ecb81':'#f6465d'}})}],hl:[0]}}},
 ];
 X.forEach(x=>{if(x.ov==null)x.ov=0});
 // 기본값 채워서 계산 (잘못된 값은 범위 안으로)
