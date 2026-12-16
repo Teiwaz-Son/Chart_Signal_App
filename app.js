@@ -248,25 +248,25 @@ const CFG=[
   // 규칙 탭 (단타): 체크한 규칙끼리 조합. 진입은 하나 이상, 필터·청산·자금관리는 체크한 것만 더해짐
   {k:'rE180',t:'r',b:1,g:RG.e,l:'180선 돌파 (롱·숏)',x:'종가가 기준 이평(180봉)을 0.3% 넘게 돌파하면 진입, 반대로 0.3% 넘게 벗어나면 청산 (고정 손절 없음). 승률 약 30%, 큰 추세에서 크게 버는 방식',d:1,set:v=>R_E180=!!v},
   {k:'rEvb',t:'r',b:1,g:RG.e,l:'변동성 돌파 (롱만)',x:'15분봉 종가가 오늘 시가 + 어제 일봉 폭 × 0.5를 넘으면 롱 (오전 9시부터 16시간 안). 손절은 진입가 − 어제 폭 × 0.75, 다음날 오전 9시 일봉 마감 때 청산. 승률 약 54%',d:0,set:v=>R_EVB=!!v},
-  {k:'rFadx',t:'r',b:1,g:RG.f,post:'maDay',l:'ADX 기준선 이상일 때만',x:'추세 힘(ADX)이 약하면 진입 안 함. 기준선은 필터 탭',d:1,set:v=>R_FADX=!!v},
-  {k:'rFdev',t:'r',b:1,g:RG.f,l:'일봉 이평에서 너무 멀면 건너뜀',x:'일봉 이평에서 5% 넘게 떨어져 있으면 진입 안 함. 거리는 필터 탭',d:1,set:v=>R_FDEV=!!v},
+  {k:'rFadx',t:'r',b:1,g:RG.f,post:'maDay',l:'ADX 기준선 이상일 때만',x:'추세 힘(ADX)이 약하면 진입 안 함. 기준선은 단타 필터 탭',d:1,set:v=>R_FADX=!!v},
+  {k:'rFdev',t:'r',b:1,g:RG.f,l:'일봉 이평에서 너무 멀면 건너뜀',x:'일봉 이평에서 5% 넘게 떨어져 있으면 진입 안 함. 거리는 단타 필터 탭',d:1,set:v=>R_FDEV=!!v},
   {k:'rFdi',t:'r',b:1,g:RG.f,l:'+DI·−DI 방향이 맞을 때만',x:'롱은 +DI가 −DI 이상, 숏은 −DI가 +DI 이상일 때만 진입. BTC 백테스트: 2025년 이후 +109R → +117R, 낙폭 −36R → −30R. 2020년부터 전체로는 +619R → +532R로 줄어요',d:0,set:v=>R_FDI=!!v},
-  {k:'rFtrix',t:'r',b:1,g:RG.f,l:'TRIX 방향이 맞을 때만',x:'15분봉 TRIX(18)가 0 위면 롱만, 0 아래면 숏만 진입. BTC 백테스트(DI 필터와 함께): 2025년 이후 +117R → +153R, 낙폭 −30R → −26R. 2020년부터 전체로는 +532R → +497R. 기간은 필터 탭',d:0,set:v=>R_FTRIX=!!v},
-  {k:'rFvol',t:'r',b:1,g:RG.f,l:'돌파 봉 거래량이 클 때만',x:'180선을 넘은 15분봉의 거래량이 직전 20봉 평균의 1.5배 이상일 때만 진입. BTC 백테스트(DI·TRIX·2R 손절과 함께, 2025년 이후): +156R → +176R, 낙폭 −22R → −16R. 배수는 필터 탭',d:0,set:v=>R_FVOL=!!v},
+  {k:'rFtrix',t:'r',b:1,g:RG.f,l:'TRIX 방향이 맞을 때만',x:'15분봉 TRIX(18)가 0 위면 롱만, 0 아래면 숏만 진입. BTC 백테스트(DI 필터와 함께): 2025년 이후 +117R → +153R, 낙폭 −30R → −26R. 2020년부터 전체로는 +532R → +497R. 기간은 단타 필터 탭',d:0,set:v=>R_FTRIX=!!v},
+  {k:'rFvol',t:'r',b:1,g:RG.f,l:'돌파 봉 거래량이 클 때만',x:'180선을 넘은 15분봉의 거래량이 직전 20봉 평균의 1.5배 이상일 때만 진입. BTC 백테스트(DI·TRIX·2R 손절과 함께, 2025년 이후): +156R → +176R, 낙폭 −22R → −16R. 배수는 단타 필터 탭',d:0,set:v=>R_FVOL=!!v},
   {k:'rFcool',t:'r',b:1,g:RG.f,l:'손실 뒤 쉬기',x:'손실로 끝난 거래 뒤 8시간 동안 새로 진입 안 함 (2019–26 백테스트에서 낙폭이 줄었어요)',d:0,set:v=>R_FCOOL=!!v},
-  {k:'rXsar',t:'r',b:1,g:RG.x,l:'파라볼릭 SAR 추적 익절',x:'수익이 기준(R)을 넘은 뒤 종가가 SAR을 깨면 청산. 값은 필터 탭',d:0,set:v=>R_XSAR=!!v},
-  {k:'rXstop',t:'r',b:1,g:RG.x,l:'고정 손절 (180선 거래)',x:'진입가에서 손실이 2R(1R = 15분봉 ATR×1.5)에 닿으면 바로 정리. BTC 백테스트(DI·TRIX 필터와 함께): 2025년 이후 +153R → +156R, 최근 1년 낙폭 −23R → −19R, 가장 큰 손실 −11R → −3R. 2020년부터 전체로는 +497R → +400R. 몇 R인지는 필터 탭',d:0,set:v=>R_XSTOP=!!v},
+  {k:'rXsar',t:'r',b:1,g:RG.x,l:'파라볼릭 SAR 추적 익절',x:'수익이 기준(R)을 넘은 뒤 종가가 SAR을 깨면 청산. 값은 단타 필터 탭',d:0,set:v=>R_XSAR=!!v},
+  {k:'rXstop',t:'r',b:1,g:RG.x,l:'고정 손절 (180선 거래)',x:'진입가에서 손실이 2R(1R = 15분봉 ATR×1.5)에 닿으면 바로 정리. BTC 백테스트(DI·TRIX 필터와 함께): 2025년 이후 +153R → +156R, 최근 1년 낙폭 −23R → −19R, 가장 큰 손실 −11R → −3R. 2020년부터 전체로는 +497R → +400R. 몇 R인지는 단타 필터 탭',d:0,set:v=>R_XSTOP=!!v},
   {k:'rXeod',t:'r',b:1,g:RG.x,l:'오전 9시 일봉 마감 때 모두 정리',x:'180선 돌파 거래도 하루를 넘기지 않음 (변동성 돌파는 원래 이렇게 청산)',d:0,set:v=>R_XEOD=!!v},
   {k:'rMadd',t:'r',b:1,g:RG.m,l:'수익 중 추가 진입 (피라미딩)',x:'수익이 +3R, +6R이 될 때마다 처음 물량의 절반씩 추가 (최대 2번). 추가분도 원래 청산 때 함께 정리. 성적과 복리 계산에 포함',d:0,set:v=>R_MADD=!!v},
   // 규칙 탭 (스윙 4시간): 진입은 스윙 고점·저점 돌파 하나. 기본값 = 예전 스윙 동작 그대로
-  {k:'sFadx',t:'r',b:1,g:SG.f,l:'ADX 기준선 이상일 때만',x:'4시간 ADX가 기준선(필터 탭, 기본 20)보다 약하면 진입·추가 진입 안 함',d:1,set:v=>S_FADX=!!v},
+  {k:'sFadx',t:'r',b:1,g:SG.f,l:'ADX 기준선 이상일 때만',x:'4시간 ADX가 기준선(스윙 필터 탭, 기본 20)보다 약하면 진입·추가 진입 안 함',d:1,set:v=>S_FADX=!!v},
   {k:'sFvol',t:'r',b:1,g:SG.f,l:'거래량이 20봉 평균 이상일 때만',x:'돌파 봉 거래량이 직전 20봉 평균보다 적으면 진입 안 함 (XRP는 원래 안 씀)',d:1,set:v=>S_FVOL=!!v},
-  {k:'sFdev',t:'r',b:1,g:SG.f,l:'이평에서 너무 멀면 건너뜀',x:'이평(기본 30일선)에서 5% 넘게 떨어져 있으면 진입 안 함. 이평 필터를 켰을 때만. 거리는 필터 탭',d:1,set:v=>S_FDEV=!!v},
+  {k:'sFdev',t:'r',b:1,g:SG.f,l:'이평에서 너무 멀면 건너뜀',x:'이평(기본 30일선)에서 5% 넘게 떨어져 있으면 진입 안 함. 이평 필터를 켰을 때만. 거리는 스윙 필터 탭',d:1,set:v=>S_FDEV=!!v},
   {k:'sFmac',t:'r',b:1,g:SG.f,l:'펀딩 과열에 금까지 반대면 건너뜀',x:'펀딩비가 과열된 쪽인데 금(PAXG) 흐름도 반대면 진입 안 함 (XRP는 원래 안 씀)',d:1,set:v=>S_FMAC=!!v},
   {k:'sFdi',t:'r',b:1,g:SG.f,l:'+DI·−DI 방향이 맞을 때만',x:'4시간 기준. 롱은 +DI ≥ −DI, 숏은 −DI ≥ +DI일 때만. BTC 백테스트: 2025년 이후 그대로(+33R), 2020년부터 전체는 +114R → +102R',d:0,set:v=>S_FDI=!!v},
-  {k:'sFtrix',t:'r',b:1,g:SG.f,l:'TRIX 방향이 맞을 때만',x:'4시간 TRIX가 0 위면 롱만, 아래면 숏만 (기간은 필터 탭의 TRIX 기간). BTC 백테스트: 거래 51 → 19회, 전체 +114R → +43R로 줄어요',d:0,set:v=>S_FTRIX=!!v},
+  {k:'sFtrix',t:'r',b:1,g:SG.f,l:'TRIX 방향이 맞을 때만',x:'4시간 TRIX가 0 위면 롱만, 아래면 숏만 (기간은 단타 필터 탭의 TRIX 기간). BTC 백테스트: 거래 51 → 19회, 전체 +114R → +43R로 줄어요',d:0,set:v=>S_FTRIX=!!v},
   {k:'sRe',t:'r',b:1,g:SG.m,l:'손절 뒤 재진입',x:'손절로 끝났는데 추세가 그대로면 새 스윙 고점(숏은 저점)을 다시 넘을 때 같은 방향으로 진입. 원래 진입가보다 2% 앞에서만',d:1,set:v=>S_RE=!!v},
-  {k:'sAdd',t:'r',b:1,g:SG.m,l:'수익 중 추가 진입',x:'진입 뒤 새 스윙 고점(숏은 저점)을 넘으면 벌어 둔 수익만큼 추가 (최대 3번). 횟수·물량은 필터 탭',d:1,set:v=>S_ADD=!!v},
+  {k:'sAdd',t:'r',b:1,g:SG.m,l:'수익 중 추가 진입',x:'진입 뒤 새 스윙 고점(숏은 저점)을 넘으면 벌어 둔 수익만큼 추가 (최대 3번). 횟수·물량은 스윙 필터 탭',d:1,set:v=>S_ADD=!!v},
   {k:'adxN',t:'i',g:'ADX',l:'+DI·−DI 기간',d:14,lo:2,hi:100,st:1,u:'봉',set:v=>ADX_N=v},
   {k:'adxS',t:'i',g:'ADX',l:'ADX 평활 기간',d:14,lo:1,hi:100,st:1,u:'봉',set:v=>ADX_S=v},
   {k:'diSm',t:'i',g:'ADX',l:'+DI·−DI 선 부드럽게 (화면 표시만, 1 = 안 함)',d:1,lo:1,hi:50,st:1,u:'봉',disp:1,set:v=>DI_SM=v}];
@@ -286,13 +286,14 @@ function cfgApply(vals,save){
   $('setDot').hidden=!diff.length;
   CFG.forEach(c=>{const e=$('cfg_'+c.k);if(e)cfgPut(c,e,cfgV[c.k]);const r=e&&e.closest('.cfgrow');if(r)r.classList.toggle('chg',cfgV[c.k]!==c.d)});
   if(save&&bars.length){render();head();if(lastData&&!$('btRun').disabled)backtest()}}
-function cfgBuild(){const boxes={f:$('cfgF'),i:$('cfgI'),r:$('cfgR')};Object.values(boxes).forEach(b=>b.replaceChildren());let g='';
+const SW_G=new Set([F4,'4시간 진입·손절 (스윙)']); // 필터 탭을 스윙·단타 두 쪽으로 나눔
+function cfgBuild(){const boxes={fs:$('cfgFs'),fd:$('cfgFd'),i:$('cfgI'),r:$('cfgR')};Object.values(boxes).forEach(b=>b.replaceChildren());let g='';
   const chk=(id,nm,ex)=>{const r=document.createElement('label');r.className='cfgrow cfgchk';const n=document.createElement('span');const b=document.createElement('b');b.textContent=nm;n.append(b);
     if(ex){const s=document.createElement('small');s.textContent=ex;n.append(s)}const i=document.createElement('input');i.type='checkbox';i.id=id;r.append(n,i);return r};
-  CFG.forEach(c=>{const box=boxes[c.t];if(c.g!==g){g=c.g;const h=document.createElement('h3');h.textContent=g;box.append(h)}
+  CFG.forEach(c=>{const box=boxes[c.t==='f'?(SW_G.has(c.g)?'fs':'fd'):c.t];if(c.g!==g){g=c.g;const h=document.createElement('h3');h.textContent=g;box.append(h)}
     if(c.tog){const r=document.createElement('label');r.className='cfgrow';const n=document.createElement('span');n.textContent='이평 필터 켜기 (차트 아래 이평 필터 버튼과 같아요)';
       const i=document.createElement('input');i.type='checkbox';i.id='maTog_'+c.tog;r.append(n,i);box.append(r)}
-    if(c.b){box.append(chk('cfg_'+c.k,c.l,c.x));if(c.post==='maDay')box.append(chk('maTog_day','일봉 이평 방향 (위 롱만·아래 숏만)','일봉 30일선(전날까지) 위면 롱만, 아래면 숏만. 차트 아래 이평 필터 버튼과 같아요. 기간은 필터 탭'));return}
+    if(c.b){box.append(chk('cfg_'+c.k,c.l,c.x));if(c.post==='maDay')box.append(chk('maTog_day','일봉 이평 방향 (위 롱만·아래 숏만)','일봉 30일선(전날까지) 위면 롱만, 아래면 숏만. 차트 아래 이평 필터 버튼과 같아요. 기간은 단타 필터 탭'));return}
     const r=document.createElement('label');r.className='cfgrow';const n=document.createElement('span');n.textContent=c.l;
     const w=document.createElement('span');w.className='cfgin';const i=document.createElement('input');i.type='number';i.id='cfg_'+c.k;i.min=c.lo;i.max=c.hi;i.step=c.st;i.inputMode='decimal';
     const u=document.createElement('small');u.textContent=`${c.u} · 기본 ${c.d}`;w.append(i,u);r.append(n,w);box.append(r)});
