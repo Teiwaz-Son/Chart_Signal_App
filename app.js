@@ -592,6 +592,9 @@ function dayAnalyse(B,opt){
         else if(u?B[i].l<=lv:B[i].h>=lv){cur.hrDone=true;if((u?DX.p[i]-DX.q[i]:DX.q[i]-DX.p[i])<HR_GAP){done(cur,i,c[i],'고가 되돌림 청산');continue}}}
       if(cur.k==='180'&&hm&&(u?c[i]<m*L:c[i]>m*U)&&!keep){done(cur,i,c[i],'180선 이탈');continue}
       if(cur.k==='vb'&&eod(i)){done(cur,i,c[i],'일봉 마감 청산');continue}
+      // 손절선(직전 봉 값)에 닿았는데 정리 안 한 봉 기록, 거래 상세 설명용: 꼬리만 / 종가가 선 밖이지만 보류 / 고정 손절선에 닿았지만 보류
+      if(cur.k==='180'&&i>cur.i){const pl=cur.stl[B[i-1].t]??cur.st;if(u?B[i].l<=pl:B[i].h>=pl){if(cur.dp0==null)cur.dp0=u?DX.p[cur.i]:DX.q[cur.i];
+        (cur.tch||(cur.tch=[])).push({t,w:hs!=null&&(u?B[i].l<=hs:B[i].h>=hs)?'fix':hm&&(u?c[i]<m*L:c[i]>m*U)?'close':'wick',dq:u?DX.q[i]:DX.p[i]})}}
       if(R_MADD&&cur.adds.length<PYR_MAX){const lv=cur.en+(u?1:-1)*(cur.adds.length+1)*PYR_R*cur.r0;
         if(u?c[i]>=lv:c[i]<=lv){cur.adds.push({t,en:c[i],st:cur.st,rk:cur.r0,sz:PYR_SZ,res:null});log.push({t,ok:true,d:cur.d,why:`수익 ${+(cur.adds.length*PYR_R).toFixed(1)}R · 추가 진입 ${cur.adds.length}번째 (${PYR_SZ}배)`,p:c[i]})}}}
     // 확정: 선진입한 180선 포지션을 들고 있는 동안 0.3% 돌파와 켜 둔 조건이 처음 모두 맞은 봉. 알림만 하고 새로 진입하지 않음
@@ -1410,7 +1413,7 @@ function trOpen(n,keep,seq,lab){const pg=$('trPage'),was=!pg.hidden;
   if(!keep){trSeq=seq||null;trLab=lab||''}
   trCur=n;const x=anList[n];pg.hidden=false;if(!was){ovPush('tr',()=>{pg.hidden=true;trCur=-1});pg.scrollTop=0}
   const S=trSeq||anList.map((_,k)=>k),p=S.indexOf(n);
-  $('trTitle').textContent=trSeq?`${trLab} ${p+1} / ${S.length}`:`${n+1}번째 거래 / ${anList.length}`;$('trInfo').innerHTML=anHtml[n]||'';$('trPrev').disabled=p<=0;$('trNext').disabled=p<0||p>=S.length-1;
+  $('trTitle').textContent=trSeq?`${trLab} ${p+1} / ${S.length}`:`${n+1}번째 거래 / ${anList.length}`;$('trInfo').innerHTML=(anHtml[n]||'')+stopHtml(x,ivSec(dayOn?'15m':'4h'));$('trPrev').disabled=p<=0;$('trNext').disabled=p<0||p>=S.length-1;
   $('trPrev').textContent=`‹ 이전${trLab?' '+trLab:' 거래'}`;$('trNext').textContent=`다음${trLab?' '+trLab:' 거래'} ›`;trAnalysis(n);
   requestAnimationFrame(()=>trDraw(x));
 }
@@ -1433,6 +1436,9 @@ function trDraw(x){
   const mk=[{time:B[i].t,position:up?'belowBar':'aboveBar',color:'#fcd535',shape:up?'arrowUp':'arrowDown',text:(up?'롱 ':'숏 ')+(x.sc==null?'진입':x.full?'확정 진입':`선진입 ${x.sc}점`)}];
   if(x.sc!=null&&!x.full&&x.cf){const ci=find(x.cf);mk.push({time:B[ci].t,position:up?'belowBar':'aboveBar',color:'#0ecb81',shape:'circle',text:`확정 · ${fH((x.cf-x.t)/3600)} 뒤`});cs.createPriceLine({price:x.cfp,color:'#0ecb81',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'확정가'})}
   if(x.xt!=null)mk.push({time:B[xi].t,position:up?'aboveBar':'belowBar',color:'#eaecef',shape:'circle',text:'종료'});
+  if(x.k==='180'&&dayOn){const r0=x.r0||Math.abs(x.en-x.st),sg=up?-1:1;if(R_XSTOP)cs.createPriceLine({price:x.en+sg*HS_K*r0,color:'#f6465d',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:`${HS_K}R 손절`});
+    if(R_XHOLD)cs.createPriceLine({price:x.en+sg*HOLD_E*r0,color:'#ff9f43',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:`비상 ${HOLD_E}R`});
+    tchGroups(x).slice(0,30).forEach((g,k)=>{const j=find(g[0].t);if(j>=from&&j<=to)mk.push({time:B[j].t,position:up?'belowBar':'aboveBar',color:'#ff9f43',shape:'circle',text:String(k+1)})})}
   {const m=anM[trCur];if(m&&m.x===x){if(m.fi!==i&&m.mfe>0)mk.push({time:B[m.fi].t,position:up?'aboveBar':'belowBar',color:'#0ecb81',shape:'square',text:'최대 수익 '+fS(m.mfe,1,'R')});if(m.ai!==i&&m.mae>0)mk.push({time:B[m.ai].t,position:up?'belowBar':'aboveBar',color:'#f6465d',shape:'square',text:'최대 손실 '+fS(-m.mae,1,'R')})}}
   cs.setMarkers(mk.sort((a,b)=>a.time-b.time));
   trC.timeScale().fitContent();
@@ -1461,6 +1467,23 @@ function anMetrics(){
 const avg=a=>{a=a.filter(v=>v!=null&&isFinite(v));return a.length?a.reduce((s,v)=>s+v,0)/a.length:null};
 const med=a=>{a=a.filter(v=>v!=null&&isFinite(v)).sort((p,q)=>p-q);return a.length?a[a.length>>1]:null};
 // 단타 점수 진입 거래의 선진입·확정 정보 (점수 기록이 없는 거래는 null)
+// 손절선에 닿은 봉을 한 시간(4봉) 안쪽끼리 묶음
+function tchGroups(x){const G=[];(x.tch||[]).forEach(z=>{const g=G[G.length-1];if(g&&z.t-g[g.length-1].t<=3600)g.push(z);else G.push([z])});return G}
+// 거래 상세의 손절 칸: 처음 손절가, 손절 규칙, 손절선 움직임, 끝낸 이유, 손절선에 닿고도 정리 안 한 곳과 그 이유
+function stopHtml(x,iv){if(!x)return'';const up=x.d==='up',ks=x.stl?Object.keys(x.stl).map(Number).sort((a,b)=>a-b):[],st=ks.length?ks.map(t=>x.stl[t]):[x.st],s0=st[0],sL=st[st.length-1],r0=x.r0||Math.abs(x.en-x.st)||1,R=rOf(x),sg=up?-1:1;
+  const row=(k,v,c)=>`<div class="sdr"><b>${k}</b><span${c?` style="color:${c}"`:''}>${v}</span></div>`,d180=x.k==='180'&&dayOn;
+  let h='<div class="sdbox"><h4>손절</h4>'+row('처음 손절가',`${fmt(s0)} · 진입가에서 ${(Math.abs(x.en-s0)/x.en*100).toFixed(2)}% (${(Math.abs(x.en-s0)/r0).toFixed(1)}R, 1R = ${fmt(r0)})`);
+  const hs=d180&&R_XSTOP?x.en+sg*HS_K*r0:null,em=d180&&R_XHOLD?x.en+sg*HOLD_E*r0:null;
+  if(d180){const P=[`종가가 ${DAY_N}선 ${+(DAY_BUF*100).toFixed(2)}% ${up?'아래':'위'}로 마감하면 정리`];if(hs!=null)P.push(`${HS_K}R(${fmt(hs)})에 닿으면 정리`);if(em!=null)P.push(`${HOLD_E}R(${fmt(em)})은 닿는 즉시 비상 손절`);
+    h+=row('손절 규칙',P.join(' · ')+(R_XHOLD&&x.dp0!=null?`. 반대 DI가 진입 때 DI(${x.dp0.toFixed(1)})보다 약하면 앞의 ${hs!=null?'둘은':'하나는'} 보류`:''))}
+  h+=row('손절선 움직임',Math.abs(sL-s0)<1e-9?`${fmt(s0)} 그대로`:`${fmt(s0)} → ${fmt(sL)}${d180?` · ${DAY_N}선을 따라 ${sL>s0?'올라':'내려'}가요${hs!=null?`. ${HS_K}R 선(${fmt(hs)})보다 ${up?'아래':'위'}로는 안 가요`:''}`:''}`);
+  h+=row('끝낸 이유',`${x.res||'아직 들고 있음'}${x.res&&x.exit!=null?` · ${fmt(x.exit)} · ${fR(R)}`:''}`,x.res?(R>=0?'var(--up)':'var(--dn)'):'');
+  const G=tchGroups(x);if(G.length){const dp=x.dp0!=null?x.dp0.toFixed(1):'-',W={wick:()=>`꼬리만 닿고 종가는 손절선 ${up?'위':'아래'}에서 마감. ${DAY_N}선 손절은 종가로 봐요`,close:z=>`종가가 손절선 밖이지만 반대 DI ${z} < 진입 때 ${dp}라 손절 보류`,fix:z=>`${HS_K}R 선에 닿았지만 반대 DI ${z} < 진입 때 ${dp}라 손절 보류`};
+    h+=`<p class="sdh">손절선에 닿고도 정리 안 한 곳 ${G.length}곳 (${x.tch.length}봉)</p>`;const MX=30;
+    G.slice(0,MX).forEach((g,k)=>{const a=fmtDT(g[0].t+iv),b=fmtDT(g[g.length-1].t+iv),ws=[...new Set(g.map(z=>z.w))];
+      h+=`<div class="sdt"><i>${k+1}</i><span>${a}${g.length>1?' ~ '+(b.slice(0,10)===a.slice(0,10)?b.slice(11):b):''}${g.length>1?` (${g.length}봉)`:''}${ws.map(w=>'<br><small>· '+W[w](Math.max(...g.filter(z=>z.w===w).map(z=>z.dq)).toFixed(1))+'</small>').join('')}</span></div>`});
+    if(G.length>MX)h+=`<p class="btd">나머지 ${G.length-MX}곳은 줄였어요</p>`}
+  return h+'</div>'}
 function eInfo(x,iv){if(!x||x.sc==null)return null;const up=x.d==='up',cl=up?'#00e5ff':'#c13cff';
   const tag=x.full?'<span class="etag full">확정 진입</span>':`<span class="etag" style="color:${cl};border-color:${cl}">선진입 ${x.sc}점</span>`;
   if(x.full)return{tag,lines:[],text:'확정 진입'};const L=[];if(x.miss&&x.miss.length)L.push(`<small>아직 안 맞음: ${x.miss.join(', ')}</small>`);
