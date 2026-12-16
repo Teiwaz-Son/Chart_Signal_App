@@ -45,7 +45,7 @@ function mockKlines(url) {
 }
 
 async function push(e) {
-  const body = { topic: TOPIC, title: e.title, message: e.body + (usedSpot ? ' (현물 시세 기준)' : ''), tags: [e.kind === 'exit' ? 'checkered_flag' : e.d === 'up' ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'], priority: e.kind === 'exit' ? 3 : 4 };
+  const body = { topic: TOPIC, title: e.title, message: e.body + (usedSpot ? ' (현물 시세 기준)' : ''), tags: [e.kind === 'near' ? 'hourglass_flowing_sand' : e.kind === 'exit' ? 'checkered_flag' : e.d === 'up' ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'], priority: e.kind === 'exit' ? 3 : 4 };
   if (CFG.click) body.click = CFG.click;
   if (DRY || !TOPIC) { console.log('[DRY]', JSON.stringify(body)); return; }
   const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -83,6 +83,18 @@ for (const mode of CFG.modes) {
       await push(e); sent++;
     }
   }
+}
+// 신호 임박: 단타 180선 진입가까지 near% 이내이고 거래량 말고 필터가 모두 통과하면 미리 알림. 같은 쪽은 앱과 같은 규칙으로 다시 켜질 때까지 한 번만
+const NEAR = +CFG.near || 0;
+if (NEAR > 0 && CFG.modes.includes('day')) {
+  const st = seen._near || {};
+  for (const sym of CFG.syms) {
+    let r = null;
+    try { r = await page.evaluate(([s, p, x]) => window.chartNear(s, p, x), [sym, NEAR, st[sym] || null]); } catch (e) { console.log('near fail', sym, e.message); continue; }
+    st[sym] = r.st;
+    for (const e of r.ev) { if (seen[e.key]) continue; seen[e.key] = Math.floor(nowS); await push(e); sent++; }
+  }
+  seen._near = st;
 }
 if (process.env.TEST === '1') await push({ kind: 'test', d: 'up', key: 'test', title: '알람 서버 켜짐', body: `앱이 닫혀 있어도 이렇게 알려 드려요 · ${CFG.syms.length}종목 감시` });
 await browser.close();
