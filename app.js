@@ -346,11 +346,11 @@ function foldHead(w,key,title,sub){const h=document.createElement('button');h.ty
   h.addEventListener('click',()=>{const c=!w.classList.contains('fold');set(c);pgFold[key]=c?1:0;try{lsSet('btcPgFold',JSON.stringify(pgFold))}catch(e){}
     if(!c&&w.querySelector('.anch'))requestAnimationFrame(()=>[anEqC,anMoC,tdC,tdRC,tdMC].forEach(x=>x&&x.timeScale().fitContent()))});return h}
 function foldSec(key,title,nodes,sub){const w=document.createElement('section');w.className='cfgsec';const b=document.createElement('div');b.className='cfgsecb';b.append(...nodes);w.append(foldHead(w,key,title,sub),b);return w}
-// 데이터 분석(제목 h2마다 한 묶음)과 추세 분석(카드마다 한 묶음)을 접히게 바꿈
+// 데이터 분석(제목 h2마다 한 묶음), 추세 분석(카드마다 한 묶음), 알람 탭의 최근 신호를 접히게 바꿈
 function foldPages(){const rk=$('rk');if(rk&&!rk.dataset.fold){rk.dataset.fold=1;const kids=[...rk.children];let cur=null,nodes=[];const out=[];
     const flush=()=>{if(cur)out.push(foldSec('an:'+cur.textContent,cur.textContent,nodes))};
     kids.forEach(e=>{if(e.tagName==='H2'){flush();cur=e;nodes=[]}else if(cur)nodes.push(e);else out.push(e)});flush();rk.replaceChildren(...out)}
-  document.querySelectorAll('#pgTrend .card').forEach(c=>{if(c.dataset.fold)return;c.dataset.fold=1;const h=c.querySelector(':scope>h2');if(!h)return;
+  document.querySelectorAll('#pgTrend .card, #logCard').forEach(c=>{if(c.dataset.fold)return;c.dataset.fold=1;const h=c.querySelector(':scope>h2');if(!h)return;
     const b=document.createElement('div');b.className='cfgsecb';b.append(...[...c.children].filter(e=>e!==h));c.classList.add('cfgsec','pgcard');c.replaceChildren(foldHead(c,'tr:'+h.textContent,h.textContent),b)})}
 function cfgTab(t){document.querySelectorAll('#setTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));document.querySelectorAll('#setPage [data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);$('setPage').scrollTop=0}
 // 이평 필터: 4시간(스윙)과 15분(단타) 따로 켜고 끔. 차트 아래 버튼은 지금 보는 쪽을 바꿈

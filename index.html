@@ -539,10 +539,6 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
         <div class="row"><span>상태</span><span id="pres">—</span></div>
         <div class="row"><span>화면에 불러온 기간 성적</span><span id="pstat">—</span></div>
       </div>
-      <div class="card">
-        <h2>최근 신호</h2>
-        <ul class="log" id="log"><li><span></span><span style="color:var(--mute)">아직 없음</span><span></span></li></ul>
-      </div>
     </aside>
   </div>
 </div>
@@ -576,6 +572,11 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
         <div class="sethead" style="font-size:15px"><h2 style="margin:0">신호 알람</h2><span class="alarmtog" id="alarmTog"><button data-a="alarm" id="alarmBtn" aria-pressed="false" title="감시 종목에 신호가 나면 알림">🔔 알람 켜기</button></span></div>
         <div class="live" id="alarmInfo">꺼짐</div>
         <ul class="log" id="alarmLog"></ul>
+      </div>
+      <div class="card" id="logCard">
+        <h2>최근 신호</h2>
+        <p class="btd" style="margin:6px 0 4px">지금 보고 있는 차트에서 난 신호예요. 필터에 걸려 패스한 신호도 함께 보여요.</p>
+        <ul class="log" id="log"><li><span></span><span style="color:var(--mute)">아직 없음</span><span></span></li></ul>
       </div>
   </div>
 </div>
