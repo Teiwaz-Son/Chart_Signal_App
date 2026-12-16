@@ -287,6 +287,8 @@ body.setOn{overflow:hidden}
 
 /* ── 표 ── */
 .scroll{overflow-x:auto;margin-top:10px;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
+.perbox{margin-top:16px;padding:12px 14px;border:2px solid var(--brand);border-radius:12px;background:rgba(252,213,53,.06)}.perh{display:block}.perh b{font-size:15px;margin-right:8px}.perinfo{margin:8px 0 0;font-size:13px;color:var(--ink)}
+.tab td.pc,#btTab td.pc,#btTab th.pc{background:rgba(252,213,53,.08)}#btTab th.pc{color:var(--brand);font-weight:600}#btTab td.pc{font-weight:600}
 #btTab,.tab{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 .tab th,.tab td,#btTab th,#btTab td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--hair);white-space:nowrap}
 .tab th,#btTab th{color:var(--mute);font-weight:400;font-size:12px}
@@ -457,11 +459,16 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
       <span id="anSaveMsg" class="live"></span>
     </div>
     <div id="rk" hidden>
+      <div class="perbox" id="perBox">
+        <label class="perh" for="compPer"><b>분석 기간</b> <select id="compPer"><option value="all">전체</option><option value="1y">최근 1년</option><option value="ytd">올해</option><option value="y25">2025년 이후</option><option value="cus">직접 고르기</option></select></label>
+        <div class="btd" id="compRange" hidden style="margin:8px 0 0"><input type="date" id="compFrom" aria-label="분석 시작 날짜"> ~ <input type="date" id="compTo" aria-label="분석 끝 날짜"> <small>비우면 처음부터·끝까지</small></div>
+        <p class="perinfo" id="perInfo"></p>
+        <p class="btd" style="margin:2px 0 0">아래 모든 표와 차트가 이 기간의 거래만으로 계산돼요.</p>
+      </div>
       <h2 style="margin-top:18px">전체 성적</h2>
       <div class="scroll"><table id="rkTab" class="tab"></table></div>
-      <h2 style="margin-top:18px">복리 계산</h2>
-      <label class="btd" for="compPer" style="display:block;margin-bottom:6px">기간 <select id="compPer"><option value="all">전체</option><option value="1y">최근 1년</option><option value="ytd">올해</option><option value="y25">2025년 이후</option><option value="cus">직접 고르기</option></select></label>
-      <div class="btd" id="compRange" hidden style="margin-bottom:6px"><input type="date" id="compFrom" aria-label="복리 시작 날짜"> ~ <input type="date" id="compTo" aria-label="복리 끝 날짜"> <small>비우면 처음부터·끝까지</small></div>
+      <h2 style="margin-top:18px">수익금 계산</h2>
+      <label class="btd" for="compKind" style="display:block;margin-bottom:6px">시드 <select id="compKind"><option value="comp">복리 (지금 계좌 기준)</option><option value="simple">단리 (매번 시작 시드 기준)</option></select></label>
       <label class="btd" for="compSeed" style="display:block;margin-bottom:6px">시작 시드 <input id="compSeed" inputmode="numeric" value="10,000"> USDT</label>
       <label class="btd" for="compMode" style="display:block;margin-bottom:6px">물량 정하는 방법 <select id="compMode"><option value="size">진입 비율 (시드×레버리지의 %)</option><option value="risk">손절 비율 (손실을 계좌의 %로 고정)</option></select></label>
       <label class="btd" for="compSize" id="compSizeL" style="display:block;margin-bottom:6px">매번 지금 계좌×레버리지의 <input id="compSize" inputmode="decimal" value="10"> %로 진입</label>
@@ -471,7 +478,7 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
       <p class="btd" id="compInfo" style="color:var(--ink)"></p>
       <h2 style="margin-top:18px">자산 곡선</h2>
       <div id="anEq" class="anch"></div>
-      <p class="btd">위 복리 설정 그대로 거래했을 때 거래가 끝날 때마다의 계좌예요. 아래 빨간 칸은 그때까지 가장 높았던 계좌에서 얼마나 줄어 있었는지(낙폭 %)예요.</p>
+      <p class="btd">위 수익금 계산 설정(복리·단리) 그대로 거래했을 때 거래가 끝날 때마다의 계좌예요. 아래 빨간 칸은 그때까지 가장 높았던 계좌에서 얼마나 줄어 있었는지(낙폭 %)예요.</p>
       <h2 style="margin-top:18px">월별 수익</h2>
       <div id="anMo" class="anch"></div>
       <h2 style="margin-top:18px">성과 추세</h2>
@@ -711,6 +718,6 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=1"></script>
-<script src="app.js?v=101"></script>
+<script src="app.js?v=102"></script>
 
 </html>
