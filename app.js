@@ -378,6 +378,22 @@ function cfgOpen(on,fromPop){const was=!$('setPage').hidden;
   if(!on&&was&&cfgDirty&&!cfgLeave){cfgLeave=true;cfgSaveUi();if(fromPop)ovPush('set',()=>cfgOpen(false,true));return}
   if(on||cfgDirty)cfgFill();cfgLeave=false;cfgSaveUi();$('setPage').hidden=!on;document.body.classList.toggle('setOn',on||!$('anPage').hidden);if(on)$('setPage').scrollTop=0;
   if(on&&!was)ovPush('set',()=>cfgOpen(false,true));if(!on&&was&&!fromPop)ovPop('set')}
+// 점수선: 봉마다의 점수를 그대로 지나는 부드러운 곡선. 단조 3차 보간이라 두 봉 사이에서 두 점수 밖으로 튀지 않음
+// (그래서 0·90·100 선을 실제로 넘지 않았는데 넘은 것처럼 그리지 않음)
+function monoPath(c,P){const n=P.length;if(!n)return;c.moveTo(P[0][0],P[0][1]);if(n===1){c.lineTo(P[0][0]+0.01,P[0][1]);return}
+  const h=[],m=[];for(let i=0;i<n-1;i++){h[i]=P[i+1][0]-P[i][0];m[i]=h[i]?(P[i+1][1]-P[i][1])/h[i]:0}
+  const t=new Array(n);for(let i=1;i<n-1;i++){const a=m[i-1],b=m[i],p=(a*h[i]+b*h[i-1])/(h[i-1]+h[i]||1);t[i]=(Math.sign(a)+Math.sign(b))*Math.min(Math.abs(a),Math.abs(b),0.5*Math.abs(p))||0}
+  if(n===2){t[0]=t[1]=m[0]}else{t[0]=(3*m[0]-t[1])/2;t[n-1]=(3*m[n-2]-t[n-2])/2;if(Math.sign(t[0])!==Math.sign(m[0]))t[0]=0;if(Math.sign(t[n-1])!==Math.sign(m[n-2]))t[n-1]=0}
+  for(let i=0;i<n-1;i++){const d=h[i]/3;c.bezierCurveTo(P[i][0]+d,P[i][1]+d*t[i],P[i+1][0]-d,P[i+1][1]-d*t[i+1],P[i+1][0],P[i+1][1])}}
+function smoothLine(){let D=null,O=null;return{
+  renderer:()=>({draw(tg,pc){if(!D||!D.visibleRange||!O)return;tg.useBitmapCoordinateSpace(sc=>{const c=sc.context,hr=sc.horizontalPixelRatio,vr=sc.verticalPixelRatio;
+    c.save();c.strokeStyle=O.color;c.lineWidth=O.lineWidth*vr;c.lineJoin='round';c.lineCap='round';
+    let P=[];const go=()=>{if(P.length){c.beginPath();monoPath(c,P);c.stroke()}P=[]};
+    for(let i=Math.max(0,D.visibleRange.from-1);i<Math.min(D.bars.length,D.visibleRange.to+1);i++){const b=D.bars[i],v=b.originalData&&b.originalData.value;
+      if(v==null){go();continue}const y=pc(v);if(y==null)continue;P.push([b.x*hr,y*vr])}
+    go();c.restore()})}}),
+  update(d,o){D=d;O=o},priceValueBuilder:r=>[r.value],isWhitespace:r=>r.value==null,
+  defaultOptions:()=>({color:'#00e5ff',lineWidth:2}),destroy(){D=null}}}
 function scpLayout(){if(!schart)return;const on=scpOn&&dayOn;$('scInd').hidden=!on;[scLS,scSS].forEach(x=>x&&x.applyOptions({visible:on}))}
 // 신호 점수 칸: 봉마다 롱·숏 진입 점수, 마지막(만들어지는 봉)은 지금 가격으로 3초마다 다시 계산
 function scpDraw(force){if(!scLS)return;const now=Date.now();
@@ -2012,8 +2028,8 @@ function init(){
    mdiS=ichart.addLineSeries({...o,title:'−DI',color:'rgba(234,57,67,.8)',lineWidth:1,lastValueVisible:false});
   paneSync(chart,ichart);
   schart=LightweightCharts.createChart($('scInd'),{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:0,scaleMargins:{top:0.12,bottom:0.06}},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:8,visible:false},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:false},axisDoubleClickReset:true}});
-  {const o={lineType:0,priceLineVisible:false,crosshairMarkerVisible:false,lineWidth:2,priceFormat:{type:'price',precision:0,minMove:1},autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})};
-   scLS=schart.addLineSeries({...o,title:'롱 점수',color:'#00e5ff',lastValueVisible:true});scSS=schart.addLineSeries({...o,title:'숏 점수',color:'#c13cff',lastValueVisible:true});
+  {const o={priceLineVisible:false,lineWidth:2,priceFormat:{type:'price',precision:0,minMove:1},autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})};
+   scLS=schart.addCustomSeries(smoothLine(),{...o,title:'롱 점수',color:'#00e5ff',lastValueVisible:true});scSS=schart.addCustomSeries(smoothLine(),{...o,title:'숏 점수',color:'#c13cff',lastValueVisible:true});
    scLS.createPriceLine({price:100,color:'#0ecb81',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:'확정 100'})}
   paneSync(chart,schart);
   // 십자선도 두 칸이 같이 움직이게
