@@ -226,10 +226,11 @@ button:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 .cfgfoot .btn[disabled]{opacity:.45;cursor:default}
 .sethead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:18px}
 @media(max-width:600px){#setPage{padding:36px 0 0}.setbox{border-radius:16px 16px 0 0;min-height:calc(100% - 0px);padding-bottom:max(24px,env(safe-area-inset-bottom))}}
-#cfgFs h3,#cfgFd h3,#cfgI h3,.setbox h3{font-size:13px;color:var(--mute);font-weight:500;margin:18px 0 6px;padding-top:0;border-top:0}
+#cfgSw h3,#cfgDay h3,#cfgI h3,.setbox h3{font-size:13px;color:var(--mute);font-weight:500;margin:18px 0 6px;padding-top:0;border-top:0}
 .cfgrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;font-size:14px;border-bottom:1px solid var(--hair)}
 .cfgrow.chg>span:first-child{color:var(--warn)}
 .cfgchk b{font-weight:500}.cfgchk small{display:block;font-size:12px;color:var(--mute);margin-top:3px;line-height:1.45}.cfgchk.chg b{color:var(--warn)}
+.cfgsub{padding:6px 0 6px 14px;font-size:13px;border-bottom:1px dashed var(--hair)}.cfgsub>span:first-child{color:var(--mute)}.cfgsub.chg>span:first-child{color:var(--warn)}.cfgsec{margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.cfgsech{display:flex;align-items:center;gap:8px;width:100%;padding:11px 12px;background:var(--in);border:0;border-left:4px solid var(--brand);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.cfgsech b{flex:1;font-size:15px;font-weight:700}.cfgsech i{font-style:normal;color:var(--brand);width:1em}.cfgsech small{font-size:12px;color:var(--brand);background:rgba(252,213,53,.12);border-radius:10px;padding:2px 8px}.cfgsecb{padding:0 12px}.cfgsec.fold .cfgsecb{display:none}.cfggrp{border-bottom:1px solid var(--hair)}.cfgsecb>.cfggrp:last-child{border-bottom:0}.cfggrp>.cfgrow:last-child{border-bottom:0}.cfggrp.off .cfgsub{opacity:.45}
 .rnote{font-size:12px;color:var(--mute);margin:10px 0 0;line-height:1.5}
 .cfgin{display:flex;align-items:center;gap:6px;flex:none}
 .cfgrow input[type=checkbox]{width:20px;height:20px;accent-color:var(--brand);flex:none}
@@ -581,10 +582,9 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
     <div class="sethead"><b id="setTitle">설정</b><button class="btn2" id="setClose">닫기</button></div>
     <p class="live" id="cfgInfo">모두 기본값이에요</p>
     <label class="profbox" for="profOn"><span><b><span id="profNm">BTC</span> 전용 설정으로 따로 저장</b><small id="profSub">꺼져 있으면 이 종목도 공통 설정을 써요</small><small id="profList"></small></span><input type="checkbox" id="profOn"></label>
-    <div class="tabs" id="setTabs" role="group" aria-label="설정 묶음" style="margin-top:8px"><button data-t="r" aria-pressed="true">규칙</button><button data-t="fs" aria-pressed="false">스윙 필터</button><button data-t="fd" aria-pressed="false">단타 필터</button><button data-t="i" aria-pressed="false">보조지표</button><button data-t="a" aria-pressed="false">알람</button></div>
-    <div data-tab="r"><p class="rnote">단타(15분봉)와 스윙(4시간봉) 규칙을 따로 골라요. 위쪽은 단타, 아래쪽은 스윙이에요. 단타 진입은 하나 이상, 필터·청산·자금관리는 체크한 것이 모든 진입에 더해져요. 진입 규칙을 둘 다 켜면 포지션을 규칙마다 따로 들어요. 스윙 기본값은 예전 스윙 동작 그대로예요. 스윙 이평 필터 켜기(방향·이평 손절)는 스윙 필터 탭에 있어요. 저장하면 차트 신호·알람·과거 데이터 분석에 바로 반영돼요. 숫자 값은 스윙 필터·단타 필터 탭에서 바꿔요.</p><div id="cfgR"></div></div>
-    <div data-tab="fs" hidden><p class="rnote">스윙(4시간봉) 숫자 값이에요. 켜고 끄기는 규칙 탭 아래쪽에서 해요.</p><div id="cfgFs"></div></div>
-    <div data-tab="fd" hidden><p class="rnote">단타(15분봉) 숫자 값이에요. 켜고 끄기는 규칙 탭 위쪽에서 해요.</p><div id="cfgFd"></div></div>
+    <div class="tabs" id="setTabs" role="group" aria-label="설정 묶음" style="margin-top:8px"><button data-t="sw" aria-pressed="true">스윙</button><button data-t="day" aria-pressed="false">단타</button><button data-t="i" aria-pressed="false">보조지표</button><button data-t="a" aria-pressed="false">알람</button></div>
+    <div data-tab="sw"><p class="rnote">스윙(4시간봉) 규칙이에요. 규칙을 켜고 끄는 칸 바로 아래에 그 규칙의 숫자 값이 있어요. 기본값은 예전 스윙 동작 그대로예요. 저장하면 차트 신호·알람·과거 데이터 분석에 바로 반영돼요.</p><div id="cfgSw"></div></div>
+    <div data-tab="day" hidden><p class="rnote">단타(15분봉) 규칙이에요. 진입은 하나 이상 골라요. 필터·청산·자금관리는 켠 것이 모든 진입에 더해져요. 진입 규칙을 둘 다 켜면 포지션을 규칙마다 따로 들어요. 규칙 바로 아래에 그 규칙의 숫자 값이 있어요.</p><div id="cfgDay"></div></div>
     <div data-tab="i" hidden>
     <h3>차트에 표시 <span class="live">누르면 바로 켜지고 꺼져요</span></h3>
     <div class="indtog" id="indTog">
