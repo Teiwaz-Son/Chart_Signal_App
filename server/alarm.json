@@ -19,5 +19,7 @@
   "backMinutes": 45,
   "click": "https://teiwaz-son.github.io/Chart_Signal_App/",
   "cfg": {},
-  "near": 0.3
+  "near": 0.3,
+  "early": true,
+  "conf": true
 }

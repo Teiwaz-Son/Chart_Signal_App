@@ -45,7 +45,7 @@ function mockKlines(url) {
 }
 
 async function push(e) {
-  const body = { topic: TOPIC, title: e.title, message: e.body + (usedSpot ? ' (현물 시세 기준)' : ''), tags: [e.kind === 'near' ? 'hourglass_flowing_sand' : e.kind === 'exit' ? 'checkered_flag' : e.d === 'up' ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'], priority: e.kind === 'exit' ? 3 : 4 };
+  const body = { topic: TOPIC, title: e.title, message: e.body + (usedSpot ? ' (현물 시세 기준)' : ''), tags: [e.kind === 'near' ? 'hourglass_flowing_sand' : e.kind === 'conf' ? 'white_check_mark' : e.kind === 'exit' ? 'checkered_flag' : e.d === 'up' ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'], priority: e.kind === 'exit' ? 3 : 4 };
   if (CFG.click) body.click = CFG.click;
   if (DRY || !TOPIC) { console.log('[DRY]', JSON.stringify(body)); return; }
   const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -80,6 +80,7 @@ for (const mode of CFG.modes) {
     for (const e of ev) {
       if (seen[e.key]) continue;
       seen[e.key] = Math.floor(nowS);
+      if ((e.early && CFG.early === false) || (e.kind === 'conf' && CFG.conf === false)) continue; // 선진입·확정 알림을 꺼 두면 건너뜀
       await push(e); sent++;
     }
   }
