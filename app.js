@@ -124,7 +124,7 @@ function adxDi(B,n=14,sm=n){
     p[i]=tr?100*pd/tr:0;q[i]=tr?100*md/tr:0}
   return{ad,p,q};
 }
-let adxOn=true,adxS=null,pdiS=null,mdiS=null,adxLine=null,ichart=null,scpOn=true,schart=null,scLS=null,scSS=null,scPL=null,scpAt=0,scpTm=null;
+let adxOn=true,adxS=null,pdiS=null,mdiS=null,adxLine=null,ichart=null,scpOn=true,schart=null,scLS=null,scSS=null,scLA=null,scSA=null,scPL=null,scpAt=0,scpTm=null;
 // 메인 차트 가격 눈금: 거래소 앱처럼 천 단위 쉼표 (180,811.5)
 const pxAxis=p=>{const a=Math.abs(p),d=a>=10000?Math.min(1,PD):PD;return p.toLocaleString('en-US',{minimumFractionDigits:a>=1000?Math.min(1,d):d,maximumFractionDigits:d})};
 // 가격 눈금 폭: 고정 90px 대신 글자에 맞춰 좁게, 메인·ADX·보조지표 칸은 가장 넓은 것에 맞춰 세로줄을 맞춤
@@ -387,24 +387,28 @@ function monoPath(c,P){const n=P.length;if(!n)return;c.moveTo(P[0][0],P[0][1]);i
   for(let i=0;i<n-1;i++){const d=h[i]/3;c.bezierCurveTo(P[i][0]+d,P[i][1]+d*t[i],P[i+1][0]-d,P[i+1][1]-d*t[i+1],P[i+1][0],P[i+1][1])}}
 function smoothLine(){let D=null,O=null;return{
   renderer:()=>({draw(tg,pc){if(!D||!D.visibleRange||!O)return;tg.useBitmapCoordinateSpace(sc=>{const c=sc.context,hr=sc.horizontalPixelRatio,vr=sc.verticalPixelRatio;
-    c.save();c.strokeStyle=O.color;c.lineWidth=O.lineWidth*vr;c.lineJoin='round';c.lineCap='round';
-    let P=[];const go=()=>{if(P.length){c.beginPath();monoPath(c,P);c.stroke()}P=[]};
+    c.save();c.globalAlpha=O.alpha;c.strokeStyle=O.color;c.lineWidth=O.lineWidth*vr;c.lineJoin='round';c.lineCap='round';
+    let P=[];const go=()=>{if(P.length){c.beginPath();if(O.curve)monoPath(c,P);else{c.moveTo(P[0][0],P[0][1]);P.forEach(q=>c.lineTo(q[0],q[1]))}c.stroke()}P=[]};
     for(let i=Math.max(0,D.visibleRange.from-1);i<Math.min(D.bars.length,D.visibleRange.to+1);i++){const b=D.bars[i],v=b.originalData&&b.originalData.value;
       if(v==null){go();continue}const y=pc(v);if(y==null)continue;P.push([b.x*hr,y*vr])}
     go();c.restore()})}}),
   update(d,o){D=d;O=o},priceValueBuilder:r=>[r.value],isWhitespace:r=>r.value==null,
-  defaultOptions:()=>({color:'#00e5ff',lineWidth:2}),destroy(){D=null}}}
-function scpLayout(){if(!schart)return;const on=scpOn&&dayOn;$('scInd').hidden=!on;[scLS,scSS].forEach(x=>x&&x.applyOptions({visible:on}))}
+  defaultOptions:()=>({color:'#00e5ff',lineWidth:2,alpha:1,curve:true}),destroy(){D=null}}}
+function scpLayout(){if(!schart)return;const on=scpOn&&dayOn;$('scInd').hidden=!on;[scLS,scSS,scLA,scSA].forEach(x=>x&&x.applyOptions({visible:on}))}
+const SC_AV=5;
 // 신호 점수 칸: 봉마다 롱·숏 진입 점수, 마지막(만들어지는 봉)은 지금 가격으로 3초마다 다시 계산
 function scpDraw(force){if(!scLS)return;const now=Date.now();
   if(!force&&now-scpAt<3000){if(!scpTm)scpTm=setTimeout(()=>{scpTm=null;scpDraw(true)},3000-(now-scpAt));return}scpAt=now;
-  const clr=()=>{scLS.setData([]);scSS.setData([]);scLS.setMarkers([]);scSS.setMarkers([])};
+  const clr=()=>{[scLS,scSS,scLA,scSA].forEach(x=>x.setData([]));scLS.setMarkers([]);scSS.setMarkers([])};
   scpLayout();if(!scpOn||!dayOn||bars.length<30)return clr();
   const LV=liveAn(force),A=LV&&LV.a&&LV.a.score;if(!A)return clr();
   const mp=new Map();LV.B.forEach((b,i)=>{if(A.L[i]==null&&A.S[i]==null)return;const t=dispOf(b.t);if(t!=null)mp.set(t,[A.L[i],A.S[i]])});
-  const f=k=>bars.map(b=>{const v=mp.get(b.t);return v&&v[k]!=null?{time:b.t,value:v[k]}:{time:b.t}});scLS.setData(f(0));scSS.setData(f(1));
+  const f=k=>bars.map(b=>{const v=mp.get(b.t);return v&&v[k]!=null?{time:b.t,value:v[k]}:{time:b.t}});const dL=f(0),dS=f(1);scLS.setData(dL);scSS.setData(dS);
+  // RSI처럼: 5봉 평균(지수 평균)을 굵은 곡선으로. 신호는 실제 점수(옅은 선)로 판단
+  const av=d=>{const k=2/(SC_AV+1);let p=null;return d.map(x=>{if(x.value==null)return{time:x.time};p=p==null?x.value:x.value*k+p*(1-k);return{time:x.time,value:+p.toFixed(1)}})};scLA.setData(av(dL));scSA.setData(av(dS));
   if(scPL)scLS.removePriceLine(scPL);scPL=DAY_SC<100?scLS.createPriceLine({price:DAY_SC,color:'#fcd535',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:`선진입 ${DAY_SC}`}):null;
-  const lt=bars[bars.length-1].t;[[scLS,'#00e5ff'],[scSS,'#c13cff']].forEach(([s,cl])=>s.setMarkers([{time:lt,position:'inBar',color:cl,shape:'circle',size:0.5}]))}
+  // 실제 점수가 선진입 점수(초록은 100점)에 닿은 봉에 점, 마지막 봉은 지금 점수
+  const lt=bars[bars.length-1].t;[[scLS,dL,'#00e5ff'],[scSS,dS,'#c13cff']].forEach(([s,d,cl])=>{const M=[];d.forEach(x=>{if(x.value!=null&&x.time!==lt&&x.value>=Math.min(DAY_SC,100))M.push({time:x.time,position:'inBar',color:x.value>=100?'#0ecb81':'#fcd535',shape:'circle',size:0.4})});M.push({time:lt,position:'inBar',color:cl,shape:'circle',size:0.5});s.setMarkers(M)})}
 function adxLayout(){if(!chart)return;$('ind').hidden=!adxOn;[adxS,pdiS,mdiS].forEach(x=>x&&x.applyOptions({visible:adxOn}))}
 function adxDraw(){if(!adxS)return;if(!adxOn||bars.length<30){[adxS,pdiS,mdiS].forEach(x=>x.setData([]));return}
   const D=adxDi(bars,ADX_N,ADX_S),f=a=>bars.map((b,i)=>a[i]==null?{time:b.t}:{time:b.t,value:+a[i].toFixed(1)});
@@ -2029,7 +2033,8 @@ function init(){
   paneSync(chart,ichart);
   schart=LightweightCharts.createChart($('scInd'),{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:0,scaleMargins:{top:0.12,bottom:0.06}},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:8,visible:false},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:false},axisDoubleClickReset:true}});
   {const o={priceLineVisible:false,lineWidth:2,priceFormat:{type:'price',precision:0,minMove:1},autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})};
-   scLS=schart.addCustomSeries(smoothLine(),{...o,title:'롱 점수',color:'#00e5ff',lastValueVisible:true});scSS=schart.addCustomSeries(smoothLine(),{...o,title:'숏 점수',color:'#c13cff',lastValueVisible:true});
+   scLA=schart.addCustomSeries(smoothLine(),{...o,lineWidth:3,color:'#00e5ff',lastValueVisible:false});scSA=schart.addCustomSeries(smoothLine(),{...o,lineWidth:3,color:'#c13cff',lastValueVisible:false});
+   const raw={...o,lineWidth:1,alpha:.45,curve:false,lastValueVisible:true};scLS=schart.addCustomSeries(smoothLine(),{...raw,title:'롱 점수',color:'#00e5ff'});scSS=schart.addCustomSeries(smoothLine(),{...raw,title:'숏 점수',color:'#c13cff'});
    scLS.createPriceLine({price:100,color:'#0ecb81',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:'확정 100'})}
   paneSync(chart,schart);
   // 십자선도 두 칸이 같이 움직이게
