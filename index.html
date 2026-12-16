@@ -229,7 +229,7 @@ button:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 #cfgSw h3,#cfgDay h3,#cfgI h3,.setbox h3{font-size:13px;color:var(--mute);font-weight:500;margin:18px 0 6px;padding-top:0;border-top:0}
 .cfgrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;font-size:14px;border-bottom:1px solid var(--hair)}
 .cfgrow.chg>span:first-child{color:var(--warn)}
-.cfgchk b{font-weight:500}.cfgchk small{display:block;font-size:12px;color:var(--mute);margin-top:3px;line-height:1.45}.cfgchk.chg b{color:var(--warn)}
+.cfgx{display:block;font-size:12px;color:var(--mute);margin-top:3px;line-height:1.45;white-space:normal}.cfgchk b{font-weight:500}.cfgchk small{display:block;font-size:12px;color:var(--mute);margin-top:3px;line-height:1.45}.cfgchk.chg b{color:var(--warn)}
 .cfgsub{padding:6px 0 6px 14px;font-size:13px;border-bottom:1px dashed var(--hair)}.cfgsub>span:first-child{color:var(--mute)}.cfgsub.chg>span:first-child{color:var(--warn)}.cfgsec{margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.cfgsech{display:flex;align-items:center;gap:8px;width:100%;padding:11px 12px;background:var(--in);border:0;border-left:4px solid var(--brand);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.cfgsech b{flex:1;font-size:15px;font-weight:700}.cfgsech i{font-style:normal;color:var(--brand);width:1em}.cfgsech small{font-size:12px;color:var(--brand);background:rgba(252,213,53,.12);border-radius:10px;padding:2px 8px}.cfgsecb{padding:0 12px}.cfgsec.fold .cfgsecb{display:none}.pgcard{padding:0;overflow:hidden;border:1px solid var(--line)}.pgcard>.cfgsecb{padding:6px 16px 12px}#rk .cfgsecb{padding:2px 12px 12px}#nowRows .cfgsec{margin-top:10px}#nowRows .cfgsecb{padding:4px 12px 8px}.cfggrp{border-bottom:1px solid var(--hair)}.cfgsecb>.cfggrp:last-child{border-bottom:0}.cfggrp>.cfgrow:last-child{border-bottom:0}.cfggrp.off .cfgsub{opacity:.45}
 .rnote{font-size:12px;color:var(--mute);margin:10px 0 0;line-height:1.5}
 .cfgin{display:flex;align-items:center;gap:6px;flex:none}
@@ -594,7 +594,7 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
         <div id="prepSides"></div>
         <div class="nearbox">
           <label class="nearh" for="nearOn"><b>신호 임박 알람</b> <span><input type="checkbox" id="nearOn"> 켜기</span></label>
-          <label class="btd" for="nearPct" style="display:block;margin-top:6px">거래량 말고 필터를 모두 통과하고 진입가까지 <input id="nearPct" inputmode="decimal" value="0.3"> % 이내면 미리 알려요</label>
+          <label class="btd" for="nearPct" style="display:block;margin-top:6px">거래량을 빼고 진입 조건(선진입 점수 기준)이 되고 진입가까지 <input id="nearPct" inputmode="decimal" value="0.3"> % 이내면 미리 알려요</label>
           <p class="btd" id="nearInfo" style="margin:6px 0 0">위 신호 알람이 켜져 있을 때 감시 종목을 3분마다 확인해요. 같은 쪽은 신호가 나거나, 가격이 기준의 2배 넘게 멀어지거나, 돌파 조건이 깨질 때까지 다시 알리지 않아요. 앱이 닫혀 있을 땐 알람 서버가 15분마다 공통 설정으로 확인해서 보내요.</p>
         </div>
       </div>
@@ -736,6 +736,6 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=1"></script>
-<script src="app.js?v=104"></script>
+<script src="app.js?v=105"></script>
 
 </html>
