@@ -1258,11 +1258,11 @@ function yearTable(a){
   const ys=Object.keys(Y).sort(),open=yrOpen||(yrOpen=new Set([ys[ys.length-1]])),money=compA.size&&compA.values().next().value.seed>0;
   const tab=$('btTab'),pct=o=>Math.round(o.w/o.n*100)+'%',gP=o=>{const v=(o.g-1)*100;return `${v>=0?'+':''}${Math.abs(v)>=100?Math.round(v).toLocaleString('en-US'):v.toFixed(1)}%`};
   const col=v=>v>=0?'var(--up)':'var(--dn)',fP=o=>(money?`<td><span style="color:${col(o.u)}">${fU(o.u)}</span></td>`:'')+`<td class="pc"><span style="color:${col(o.g-1)}">${gP(o)}</span></td>`,nC=money?6:5;
-  const tr1=x=>{const r=rOf(x),c=compA.get(x)||{},up=x.d==='up',st0=x.stl?Object.values(x.stl)[0]:x.st,why=c.liq?'청산':x.res+(x.why?' ('+x.why+')':'');
-    return {html:`<b style="color:${up?'var(--up)':'var(--dn)'}">${up?'롱':'숏'}</b> ${fmtDT(sigT(x))} <span style="float:right">${fR(r)}${money&&c.pnl!=null?` · <span style="color:${col(c.pnl)}">${fU(c.pnl)} USDT</span>`:''}</span>`
-      +`<br><small>진입 ${fmt(x.en)} · 손절 ${fmt(st0)}${Math.abs(x.st-st0)>1e-12?` → 종료 때 ${fmt(x.st)}`:''}${c.liqP?` · 청산가 ${fmt(c.liqP)}`:''}</small>`
+  const tr1=x=>{const r=rOf(x),c=compA.get(x)||{},up=x.d==='up',st0=x.stl?Object.values(x.stl)[0]:x.st,why=c.liq?'청산':x.res+(x.why?' ('+x.why+')':''),E=eInfo(x,iv);
+    return {html:`<b style="color:${up?'var(--up)':'var(--dn)'}">${up?'롱':'숏'}</b> ${fmtDT(sigT(x))}${E?' '+E.tag:''} <span style="float:right">${fR(r)}${money&&c.pnl!=null?` · <span style="color:${col(c.pnl)}">${fU(c.pnl)} USDT</span>`:''}</span>`
+      +(E?E.lines.map(l=>'<br>'+l).join(''):'')+`<br><small>진입 ${fmt(x.en)} · 손절 ${fmt(st0)}${Math.abs(x.st-st0)>1e-12?` → 종료 때 ${fmt(x.st)}`:''}${c.liqP?` · 청산가 ${fmt(c.liqP)}`:''}</small>`
       +`<br><small>종료 ${fmt(x.exit)} · ${x.xt!=null?fmtDT(x.xt+iv):''} · ${why}${money&&c.pos?` · 진입 금액 ${Math.round(c.pos).toLocaleString('en-US')} USDT`:''}</small>`,
-      text:`  ${up?'롱':'숏'} ${fmtDT(sigT(x))} | 진입 ${fmt(x.en)} | 손절 ${fmt(st0)}${Math.abs(x.st-st0)>1e-12?'→'+fmt(x.st):''}${c.liqP?' | 청산가 '+fmt(c.liqP):''} | 종료 ${fmt(x.exit)} ${x.xt!=null?fmtDT(x.xt+iv):''} ${why} | ${r>=0?'+':''}${r.toFixed(2)}R${money&&c.pnl!=null?' | '+fU(c.pnl)+' USDT':''}${money&&c.pos?' | 진입 금액 '+Math.round(c.pos).toLocaleString('en-US')+' USDT':''}`}};
+      text:`  ${up?'롱':'숏'} ${fmtDT(sigT(x))}${E?' ('+E.text+')':''} | 진입 ${fmt(x.en)} | 손절 ${fmt(st0)}${Math.abs(x.st-st0)>1e-12?'→'+fmt(x.st):''}${c.liqP?' | 청산가 '+fmt(c.liqP):''} | 종료 ${fmt(x.exit)} ${x.xt!=null?fmtDT(x.xt+iv):''} ${why} | ${r>=0?'+':''}${r.toFixed(2)}R${money&&c.pnl!=null?' | '+fU(c.pnl)+' USDT':''}${money&&c.pos?' | 진입 금액 '+Math.round(c.pos).toLocaleString('en-US')+' USDT':''}`}};
   let html=`<thead><tr><th>연도·월</th><th>거래</th><th>승률</th><th>누적</th>${money?'<th>수익<br><small>USDT</small></th>':''}<th class="pc">${compSimple?'단리<br><small>시드 대비</small>':'복리<br><small>수익률</small>'}</th></tr></thead><tbody>`;monthText='';
   ys.forEach(y=>{const o=Y[y],ms=Object.keys(o.m).map(Number),rs=ms.map(m=>o.m[m].s),pos=rs.filter(r=>r>0).length;
     const best=rs.length?Math.max(...rs):0,worst=rs.length?Math.min(...rs):0;
@@ -1409,7 +1409,8 @@ function trDraw(x){
   cs.createPriceLine({price:x.exit,color:'#eaecef',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'종료'});
   if(c.liqP){const lo=Math.min(...B.slice(from,to+1).map(b=>b.l)),hi=Math.max(...B.slice(from,to+1).map(b=>b.h));
     if(c.liqP>lo-(hi-lo)*.5&&c.liqP<hi+(hi-lo)*.5)cs.createPriceLine({price:c.liqP,color:'#ff9f43',lineWidth:1,lineStyle:1,axisLabelVisible:true,title:'청산가'})}
-  const mk=[{time:B[i].t,position:up?'belowBar':'aboveBar',color:'#fcd535',shape:up?'arrowUp':'arrowDown',text:(up?'롱 ':'숏 ')+'진입'}];
+  const mk=[{time:B[i].t,position:up?'belowBar':'aboveBar',color:'#fcd535',shape:up?'arrowUp':'arrowDown',text:(up?'롱 ':'숏 ')+(x.sc==null?'진입':x.full?'확정 진입':`선진입 ${x.sc}점`)}];
+  if(x.sc!=null&&!x.full&&x.cf){const ci=find(x.cf);mk.push({time:B[ci].t,position:up?'belowBar':'aboveBar',color:'#0ecb81',shape:'circle',text:`확정 · ${fH((x.cf-x.t)/3600)} 뒤`});cs.createPriceLine({price:x.cfp,color:'#0ecb81',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'확정가'})}
   if(x.xt!=null)mk.push({time:B[xi].t,position:up?'aboveBar':'belowBar',color:'#eaecef',shape:'circle',text:'종료'});
   {const m=anM[trCur];if(m&&m.x===x){if(m.fi!==i&&m.mfe>0)mk.push({time:B[m.fi].t,position:up?'aboveBar':'belowBar',color:'#0ecb81',shape:'square',text:'최대 수익 '+fS(m.mfe,1,'R')});if(m.ai!==i&&m.mae>0)mk.push({time:B[m.ai].t,position:up?'belowBar':'aboveBar',color:'#f6465d',shape:'square',text:'최대 손실 '+fS(-m.mae,1,'R')})}}
   cs.setMarkers(mk.sort((a,b)=>a.time-b.time));
@@ -1438,6 +1439,14 @@ function anMetrics(){
 }
 const avg=a=>{a=a.filter(v=>v!=null&&isFinite(v));return a.length?a.reduce((s,v)=>s+v,0)/a.length:null};
 const med=a=>{a=a.filter(v=>v!=null&&isFinite(v)).sort((p,q)=>p-q);return a.length?a[a.length>>1]:null};
+// 단타 점수 진입 거래의 선진입·확정 정보 (점수 기록이 없는 거래는 null)
+function eInfo(x,iv){if(!x||x.sc==null)return null;const up=x.d==='up',cl=up?'#00e5ff':'#c13cff';
+  const tag=x.full?'<span class="etag full">확정 진입</span>':`<span class="etag" style="color:${cl};border-color:${cl}">선진입 ${x.sc}점</span>`;
+  if(x.full)return{tag,lines:[],text:'확정 진입'};const L=[];if(x.miss&&x.miss.length)L.push(`<small>아직 안 맞음: ${x.miss.join(', ')}</small>`);
+  let tx=`선진입 ${x.sc}점`;
+  if(x.cf){const g=(up?x.cfp-x.en:x.en-x.cfp)/x.en*100,h=(x.cf-x.t)/3600;L.push(`<small style="color:var(--up)">● 확정 ${fmtDT(x.cf+iv)} · ${fmt(x.cfp)} (진입가 ${g>=0?'+':'-'}${Math.abs(g).toFixed(1)}%, ${fH(h)} 뒤)</small>`);tx+=` → ${fmtDT(x.cf+iv)} 확정`}
+  else if(x.res){L.push('<small style="color:var(--dn)">○ 끝까지 확정 안 됨</small>');tx+=' · 끝까지 확정 안 됨'}else L.push('<small>확정 기다리는 중</small>');
+  return{tag,lines:L,text:tx}}
 const fH=h=>h==null?'—':h>=48?(h/24).toFixed(1)+'일':h>=1?h.toFixed(h<10?1:0)+'시간':Math.round(h*60)+'분';
 const fN=(v,d=1,u='')=>v==null?'—':(+v).toFixed(d)+u;
 const fS=(v,d=1,u='')=>v==null?'—':(v>=0?'+':'')+(+v).toFixed(d)+u;
@@ -1479,11 +1488,14 @@ function wlDraw(){
 }
 function wlList(){
   const el=$('wlList');if(!el)return;const M=anMetrics(),$$=money(),iv=ivSec(dayOn?'15m':'4h');
-  let a=M.filter(m=>wlF==='all'||(wlF==='win'?m.win:!m.win));const so=$('wlSort').value;
+  const hasK=M.some(m=>m.x.sc!=null),ks=$('wlKind');if(ks){ks.hidden=!hasK;if(!hasK)ks.value='all'}const wk=ks?ks.value:'all';
+  {const sm=$('wlKSum');if(sm){sm.hidden=!hasK;if(hasK){const g=f=>{const q=M.filter(f),w=q.filter(m=>m.win).length,r=q.reduce((t,m)=>t+m.r,0);return{n:q.length,p:q.length?Math.round(w/q.length*100):0,r}},F=g(m=>m.x.full),E=g(m=>m.x.sc!=null&&!m.x.full),C=g(m=>m.x.sc!=null&&!m.x.full&&m.x.cf);
+    sm.innerHTML=`<span style="color:var(--up)">확정 진입 ${F.n}회 · 승률 ${F.p}% · ${fR(F.r)}</span><br><span style="color:#00e5ff">선진입 ${E.n}회 · 승률 ${E.p}% · ${fR(E.r)} (확정된 ${C.n}회 ${fR(C.r)})</span>`}}}
+  let a=M.filter(m=>(wlF==='all'||(wlF==='win'?m.win:!m.win))&&(wk==='all'||(wk==='full'?m.x.full&&m.x.sc!=null:m.x.sc!=null&&!m.x.full)));const so=$('wlSort').value;
   a=a.slice().sort((p,q)=>so==='old'?p.x.t-q.x.t:so==='best'?q.r-p.r:so==='worst'?p.r-q.r:so==='long'?q.hrs-p.hrs:q.x.t-p.x.t);
   wlSeq=a.map(m=>anList.indexOf(m.x));
   el.innerHTML=a.slice(0,wlN).map(m=>{const c=compA.get(m.x)||{},n=anList.indexOf(m.x);
-    return `<button class="wlrow" type="button" data-n="${n}"><b style="color:${m.up?'var(--up)':'var(--dn)'}">${m.up?'롱':'숏'}</b> ${fmtDT(m.x.t+iv)} <span class="r">${fR(m.r)}${$$&&c.pnl!=null?` · <span style="color:${c.pnl>=0?'var(--up)':'var(--dn)'}">${fU(c.pnl)}</span>`:''}</span><br><small>보유 ${fH(m.hrs)} · 최대 수익 ${fS(m.mfe,1,'R')} · 최대 손실 ${fS(-m.mae,1,'R')} · ${c.liq?'청산':m.x.res} · ${m.side}</small></button>`}).join('')||'<p class="btd">거래 없음</p>';
+    const E=eInfo(m.x,iv);return `<button class="wlrow" type="button" data-n="${n}"><b style="color:${m.up?'var(--up)':'var(--dn)'}">${m.up?'롱':'숏'}</b> ${fmtDT(m.x.t+iv)}${E?' '+E.tag:''} <span class="r">${fR(m.r)}${$$&&c.pnl!=null?` · <span style="color:${c.pnl>=0?'var(--up)':'var(--dn)'}">${fU(c.pnl)}</span>`:''}</span>${E?E.lines.map(l=>'<br>'+l).join(''):''}<br><small>보유 ${fH(m.hrs)} · 최대 수익 ${fS(m.mfe,1,'R')} · 최대 손실 ${fS(-m.mae,1,'R')} · ${c.liq?'청산':m.x.res} · ${m.side}</small></button>`}).join('')||'<p class="btd">거래 없음</p>';
   $('wlMore').hidden=a.length<=wlN;$('wlMore').textContent=`더 보기 (${a.length-wlN}개 남음)`;
 }
 function trNotes(m,M,c,L0){const x=m.x,W=M.filter(q=>q.win),L=M.filter(q=>!q.win),G=m.win?W:L;
@@ -2035,7 +2047,7 @@ function init(){
   $('trClose').addEventListener('click',()=>trOpen(-1));$('trPrev').addEventListener('click',()=>trStep(-1));$('trNext').addEventListener('click',()=>trStep(1));
   $('trPage').addEventListener('click',e=>{if(e.target===e.currentTarget)trOpen(-1)});
   $('wlTabs').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;wlF=b.dataset.f;wlN=40;document.querySelectorAll('#wlTabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));wlList()});
-  $('tdN').addEventListener('change',trendDraw);$('wlSort').addEventListener('change',()=>{wlN=40;wlList()});$('wlMore').addEventListener('click',()=>{wlN+=40;wlList()});$('anSave').addEventListener('click',anExport);
+  $('tdN').addEventListener('change',trendDraw);$('wlSort').addEventListener('change',()=>{wlN=40;wlList()});$('wlKind').addEventListener('change',()=>{wlN=40;wlList()});$('wlMore').addEventListener('click',()=>{wlN+=40;wlList()});$('anSave').addEventListener('click',anExport);
   $('wlList').addEventListener('click',e=>{const b=e.target.closest('.wlrow');if(b)trOpen(+b.dataset.n,false,wlF==='all'?null:wlSeq,wlF==='win'?'이익 거래':wlF==='loss'?'손실 거래':'')});
   document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('trPage').hidden)trOpen(-1);else if(!$('anPage').hidden&&$('setPage').hidden&&$('symPage').hidden)anOpen(false)});
   $('topRe').addEventListener('click',()=>topLoad(true));

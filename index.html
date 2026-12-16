@@ -253,6 +253,7 @@ body.setOn{overflow:hidden}
 .wlrow:active{background:rgba(255,255,255,.06)}
 .wlrow .r{float:right}
 .wlrow small{color:var(--mute);font-size:12px}
+.etag{display:inline-block;font-size:11px;line-height:1.3;padding:1px 6px;border:1px solid;border-radius:6px;margin-left:4px;vertical-align:1px}.etag.full{background:var(--up);border-color:var(--up);color:#0b0e11}
 .wlnote{font-size:13px;line-height:1.6;color:var(--ink);background:rgba(255,255,255,.04);border-radius:8px;padding:10px 12px;margin-top:10px}
 .wlnote li{margin:2px 0}
 .wlnote ul{margin:4px 0 0;padding-left:18px}
@@ -506,7 +507,8 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
       <div id="wlNote" class="wlnote"></div>
       <h2 style="margin-top:18px">거래 목록</h2>
       <div class="wlbar"><div class="tabs" id="wlTabs" role="group" aria-label="거래 나눠 보기"><button data-f="all" aria-pressed="true">전체</button><button data-f="win" aria-pressed="false">이익</button><button data-f="loss" aria-pressed="false">손실</button></div>
-        <select id="wlSort" aria-label="정렬"><option value="new">최근 순</option><option value="old">오래된 순</option><option value="best">수익 큰 순</option><option value="worst">손실 큰 순</option><option value="long">보유 긴 순</option></select></div>
+        <select id="wlSort" aria-label="정렬"><option value="new">최근 순</option><option value="old">오래된 순</option><option value="best">수익 큰 순</option><option value="worst">손실 큰 순</option><option value="long">보유 긴 순</option></select><select id="wlKind" aria-label="진입 종류" hidden><option value="all">진입: 모두</option><option value="early">선진입</option><option value="full">확정 진입</option></select></div>
+      <p class="btd" id="wlKSum" hidden style="background:var(--panel);border-radius:8px;padding:6px 10px;margin:8px 0 0"></p>
       <div id="wlList" class="wllist"></div>
       <button class="btn2" id="wlMore" type="button" hidden style="margin-top:8px;width:100%">더 보기</button>
       <p class="btd" style="margin-top:8px">거래를 누르면 그 구간 차트와 자세한 분석이 열려요. 이익·손실은 수수료를 뺀 R 기준이에요.</p>
@@ -740,6 +742,6 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=1"></script>
-<script src="app.js?v=107"></script>
+<script src="app.js?v=108"></script>
 
 </html>
