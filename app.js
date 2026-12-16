@@ -212,8 +212,8 @@ function sideSet(on){splitOn=on;$('splitBtn').setAttribute('aria-pressed',on);$(
 
 // ── 설정 화면: 필터(4시간·15분 따로)와 보조지표로 나눠 관리 (기본값 = 백테스트로 검증한 값). 기기에 저장 ──
 // k: 저장 이름, t: 탭(f 필터 · i 보조지표), g: 묶음, l: 이름, d: 기본값, lo/hi/st: 입력 범위, u: 단위, set: 값 적용, tog: 묶음 위에 이평 필터 켜기 칸(sw 스윙 · day 단타)
-let DI_SM=1,ADX_N=14,ADX_S=14,ADX_MIN=20,MA30_N=180,MA_D=30,MA_DEV=0.05,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5,FR_LONG=0.0003,FR_SHORT=0,GOLD_N=20,DAY_N=180,DAY_BUF=0.003,DAY_DEV=0.05,DAY_MA_D=30,DAY_ADX_MIN=20,SAR_ARM=0,SAR_AF=0.02,SAR_MX=0.2,
-  R_E180=true,R_EVB=false,R_FADX=true,R_FDEV=true,R_FDI=true,R_FTRIX=true,TRIX_N=18,R_XSTOP=true,HS_K=2,R_FVOL=true,VOL_K=1.5,R_XHOLD=true,HOLD_E=4,R_XHR=true,HR_GAP=5,R_XAV=true,AV_T=35,AV_D=2,AV_F=0.3,AV_MIN=3,R_FS100=true,S100_N=100,S_FADX=true,S_FVOL=true,S_FDEV=true,S_FMAC=true,S_FDI=false,S_FTRIX=false,S_RE=true,S_ADD=true,R_FCOOL=false,R_XSAR=false,R_XEOD=false,R_MADD=true,VB_K=0.5,VB_SL=0.75,VB_WIN=16,COOL_H=8,PYR_R=2,PYR_SZ=0.5,PYR_MAX=1;
+let DI_SM=1,ADX_N=14,ADX_S=14,ADX_MIN=20,MA30_N=180,MA_D=30,MA_DEV=0.05,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5,FR_LONG=0.0003,FR_SHORT=0,GOLD_N=20,DAY_N=180,DAY_BUF=0.003,DAY_DEV=0.05,DAY_MA_D=30,DAY_ADX_MIN=22,SAR_ARM=0,SAR_AF=0.02,SAR_MX=0.2,
+  R_E180=true,R_EVB=false,R_FADX=true,R_FDEV=true,R_FDI=true,R_FTRIX=true,TRIX_N=15,R_XSTOP=true,HS_K=2,R_FVOL=true,VOL_K=1.5,R_XHOLD=true,HOLD_E=4,R_XHR=true,HR_GAP=5,R_XAV=true,AV_T=35,AV_D=2,AV_F=0.3,AV_MIN=3,R_FS100=true,S100_N=100,S_FADX=true,S_FVOL=true,S_FDEV=true,S_FMAC=true,S_FDI=false,S_FTRIX=false,S_RE=true,S_ADD=true,R_FCOOL=false,R_XSAR=false,R_XEOD=false,R_MADD=true,VB_K=0.5,VB_SL=0.75,VB_WIN=16,COOL_H=8,PYR_R=1,PYR_SZ=0.5,PYR_MAX=1;
 const F4='4시간 필터 (스윙)',F15='15분 필터 (단타)',FV='변동성 돌파 · 손실 뒤 쉬기 · 추가 진입 (단타)',RG={e:'단타 · 진입',f:'단타 · 필터',x:'단타 · 청산 (더하기)',m:'단타 · 자금관리'},SG={f:'스윙 · 필터',m:'스윙 · 재진입·추가 진입'};
 const CFG=[
   {k:'maD',t:'f',g:F4,tog:'sw',l:'이평 필터 · 이평 기간',d:30,lo:2,hi:400,st:1,u:'일',set:v=>{MA_D=v;MA30_N=v*6}},
@@ -229,9 +229,9 @@ const CFG=[
   {k:'addSz',t:'f',g:'4시간 진입·손절 (스윙)',l:'추가 1번 최대 물량 (첫 진입 대비)',d:0.5,lo:0.05,hi:2,st:0.05,u:'배',set:v=>ADD_SZ=v},
   {k:'dayMaD',t:'f',g:F15,l:'이평 필터 · 일봉 이평 기간',d:30,lo:2,hi:400,st:1,u:'일',set:v=>DAY_MA_D=v},
   {k:'dayDev',t:'f',g:F15,l:'이평 필터 · 이평에서 이만큼 넘게 멀면 건너뜀 (0 = 안 씀)',d:5,lo:0,hi:50,st:0.5,u:'%',set:v=>DAY_DEV=v/100},
-  {k:'trixN',t:'f',g:F15,l:'TRIX 필터 · TRIX 기간',d:18,lo:2,hi:200,st:1,u:'봉',set:v=>TRIX_N=v},
+  {k:'trixN',t:'f',g:F15,l:'TRIX 필터 · TRIX 기간',d:15,lo:2,hi:200,st:1,u:'봉',set:v=>TRIX_N=v},
   {k:'volK',t:'f',g:F15,l:'거래량 필터 · 돌파 봉 거래량이 직전 20봉 평균의 이만큼 이상',d:1.5,lo:0.5,hi:10,st:0.1,u:'배',set:v=>VOL_K=v},
-  {k:'dayAdxMin',t:'f',g:F15,l:'ADX 진입 허용 기준선',d:20,lo:1,hi:80,st:1,u:'이상',set:v=>DAY_ADX_MIN=v},
+  {k:'dayAdxMin',t:'f',g:F15,l:'ADX 진입 허용 기준선',d:22,lo:1,hi:80,st:1,u:'이상',set:v=>DAY_ADX_MIN=v},
   {k:'dayN',t:'f',g:'15분 진입·청산 (단타)',l:'기준 이평 기간',d:180,lo:10,hi:2000,st:10,u:'봉',set:v=>DAY_N=v},
   {k:'dayBuf',t:'f',g:'15분 진입·청산 (단타)',l:'돌파·이탈 여유',d:0.3,lo:0,hi:5,st:0.05,u:'%',set:v=>DAY_BUF=v/100},
   {k:'hsK',t:'f',g:'15분 진입·청산 (단타)',l:'고정 손절 · 진입가에서 이만큼 손실이면 정리',d:2,lo:0.5,hi:20,st:0.5,u:'R',set:v=>HS_K=v},
@@ -249,7 +249,7 @@ const CFG=[
   {k:'vbSl',t:'f',g:FV,l:'변동성 돌파 · 손절 = 진입가 − 어제 일봉 폭 ×',d:0.75,lo:0.1,hi:5,st:0.05,u:'배',set:v=>VB_SL=v},
   {k:'vbWin',t:'f',g:FV,l:'변동성 돌파 · 오전 9시부터 이 시간 안에만 진입',d:16,lo:1,hi:24,st:1,u:'시간',set:v=>VB_WIN=v},
   {k:'coolH',t:'f',g:FV,l:'손실 뒤 쉬기 · 쉬는 시간',d:8,lo:1,hi:72,st:1,u:'시간',set:v=>COOL_H=v},
-  {k:'pyrR',t:'f',g:FV,l:'수익 중 추가 진입 · 수익이 이만큼 늘 때마다',d:2,lo:0.5,hi:20,st:0.5,u:'R',set:v=>PYR_R=v},
+  {k:'pyrR',t:'f',g:FV,l:'수익 중 추가 진입 · 수익이 이만큼 늘 때마다',d:1,lo:0.5,hi:20,st:0.5,u:'R',set:v=>PYR_R=v},
   {k:'pyrSz',t:'f',g:FV,l:'수익 중 추가 진입 · 1번 물량 (첫 진입 대비)',d:0.5,lo:0.05,hi:2,st:0.05,u:'배',set:v=>PYR_SZ=v},
   {k:'pyrMax',t:'f',g:FV,l:'수익 중 추가 진입 · 최대 횟수',d:1,lo:1,hi:10,st:1,u:'번',set:v=>PYR_MAX=v},
   // 단타 규칙 (설정 > 단타 탭): 체크한 규칙끼리 조합. 진입은 하나 이상, 필터·청산·자금관리는 체크한 것만 더해짐
@@ -258,7 +258,7 @@ const CFG=[
   {k:'rFadx',t:'r',b:1,g:RG.f,post:'maDay',l:'ADX 기준선 이상일 때만',x:'추세 힘(ADX)이 약하면 진입 안 함',d:1,set:v=>R_FADX=!!v},
   {k:'rFdev',t:'r',b:1,g:RG.f,l:'일봉 이평에서 너무 멀면 건너뜀',x:'일봉 이평에서 5% 넘게 떨어져 있으면 진입 안 함',d:1,set:v=>R_FDEV=!!v},
   {k:'rFdi',t:'r',b:1,g:RG.f,l:'+DI·−DI 방향이 맞을 때만',x:'롱은 +DI가 −DI 이상, 숏은 −DI가 +DI 이상일 때만 진입. BTC 백테스트: 2025년 이후 +109R → +117R, 낙폭 −36R → −30R. 2020년부터 전체로는 +619R → +532R로 줄어요',d:1,set:v=>R_FDI=!!v},
-  {k:'rFtrix',t:'r',b:1,g:RG.f,l:'TRIX 방향이 맞을 때만',x:'15분봉 TRIX(18)가 0 위면 롱만, 0 아래면 숏만 진입. BTC 백테스트(DI 필터와 함께): 2025년 이후 +117R → +153R, 낙폭 −30R → −26R. 2020년부터 전체로는 +532R → +497R',d:1,set:v=>R_FTRIX=!!v},
+  {k:'rFtrix',t:'r',b:1,g:RG.f,l:'TRIX 방향이 맞을 때만',x:'15분봉 TRIX(15)가 0 위면 롱만, 0 아래면 숏만 진입. BTC 백테스트(DI 필터와 함께): 2025년 이후 +117R → +153R, 낙폭 −30R → −26R. 2020년부터 전체로는 +532R → +497R',d:1,set:v=>R_FTRIX=!!v},
   {k:'rFvol',t:'r',b:1,g:RG.f,l:'돌파 봉 거래량이 클 때만',x:'180선을 넘은 15분봉의 거래량이 직전 20봉 평균의 1.5배 이상일 때만 진입. BTC 백테스트(DI·TRIX·2R 손절과 함께, 2025년 이후): +156R → +176R, 낙폭 −22R → −16R',d:1,set:v=>R_FVOL=!!v},
   {k:'rFs100',t:'r',b:1,g:RG.f,l:'숏은 일봉 100일선 아래에서만',x:'전날 일봉 종가가 100일선(전날까지) 아래일 때만 숏 진입. 롱은 그대로. BTC 백테스트(두 청산 규칙과 함께, 2024년까지로 고르고 2025년 이후로 확인): 낙폭 −31R → −17R, 승률 51% → 53%, 2025년 이후 수익은 +285R → +251R. 피라미딩(+2R·0.5배·1번)과 같이 쓰면 2020년부터 +560R → +766R, 낙폭 −24R',d:1,set:v=>R_FS100=!!v},
   {k:'rFcool',t:'r',b:1,g:RG.f,l:'손실 뒤 쉬기',x:'손실로 끝난 거래 뒤 8시간 동안 새로 진입 안 함 (2019–26 백테스트에서 낙폭이 줄었어요)',d:0,set:v=>R_FCOOL=!!v},
@@ -268,7 +268,7 @@ const CFG=[
   {k:'rXhr',t:'r',b:1,g:RG.x,l:'고가 되돌림 청산 (DI 약하면)',x:'롱은 진입 봉 고가를 돌파한 뒤 다시 그 고가까지 내려온 첫 봉에서 DI 차이(+DI − −DI)가 5보다 작으면 그 봉 종가에 정리. 숏은 저가 기준 반대. BTC 백테스트(4개 조합·2R 손절·손절 보류와 함께): 2025년 이후 +261R → +277R, 낙폭 −46R → −39R',d:1,set:v=>R_XHR=!!v},
   {k:'rXav',t:'r',b:1,g:RG.x,l:'ADX 꺾임 때 수익 30% 지키기',x:'ADX가 35를 넘었다가 2 꺾이면, 최대 수익이 3R 이상인 거래는 최대 수익의 30% 아래로 종가가 내려올 때 정리. BTC 백테스트(같은 조합): 2025년 이후 +261R → +281R, 낙폭 −46R → −31R, 승률 39% → 51%',d:1,set:v=>R_XAV=!!v},
   {k:'rXeod',t:'r',b:1,g:RG.x,l:'오전 9시 일봉 마감 때 모두 정리',x:'180선 돌파 거래도 하루를 넘기지 않음 (변동성 돌파는 원래 이렇게 청산)',d:0,set:v=>R_XEOD=!!v},
-  {k:'rMadd',t:'r',b:1,g:RG.m,l:'수익 중 추가 진입 (피라미딩)',x:'수익이 +2R이 되면 처음 물량의 절반을 한 번 추가. 추가분도 원래 청산 때 함께 정리. 성적과 복리 계산에 포함. 간격·물량·횟수는 아래 값',d:1,set:v=>R_MADD=!!v},
+  {k:'rMadd',t:'r',b:1,g:RG.m,l:'수익 중 추가 진입 (피라미딩)',x:'수익이 +1R이 되면 처음 물량의 절반을 한 번 추가. 추가분도 원래 청산 때 함께 정리. 성적과 복리 계산에 포함. 간격·물량·횟수는 아래 값',d:1,set:v=>R_MADD=!!v},
   // 스윙 규칙 (설정 > 스윙 탭, 4시간): 진입은 스윙 고점·저점 돌파 하나. 기본값 = 예전 스윙 동작 그대로
   {k:'sFadx',t:'r',b:1,g:SG.f,l:'ADX 기준선 이상일 때만',x:'4시간 ADX가 기준선(기본 20)보다 약하면 진입·추가 진입 안 함',d:1,set:v=>S_FADX=!!v},
   {k:'sFvol',t:'r',b:1,g:SG.f,l:'거래량이 20봉 평균 이상일 때만',x:'돌파 봉 거래량이 직전 20봉 평균보다 적으면 진입 안 함 (XRP는 원래 안 씀)',d:1,set:v=>S_FVOL=!!v},
@@ -488,7 +488,7 @@ function analyse(B){
 
 // ── 단타 모드 (15분봉 180선) ──
 // 진입: 15분봉 종가가 180선(15분봉 180개 평균, 약 45시간)을 0.3% 넘게 위로 벗어나면 롱, 아래로 벗어나면 숏
-//       + 15분봉 ADX 20 이상 + 일봉 30일선(전날까지 30개) 위면 롱만·아래면 숏만 (30일선 필터 버튼을 따름)
+//       + 15분봉 ADX 22 이상 + 일봉 30일선(전날까지 30개) 위면 롱만·아래면 숏만 (30일선 필터 버튼을 따름)
 // 청산: 종가가 180선을 반대쪽으로 0.3% 넘게 벗어나면 (고정 손절 없음). 보유 시간 중간값 약 8~10시간
 // 2021~2026 바이낸스 선물 백테스트(수수료 왕복 0.1%): BTC 1,002회 +460R(낙폭 −54R), ETH 1,101회 +481R(낙폭 −93R). 1R = 15분봉 ATR×1.5 (가격의 약 0.5%)
 // 당일 오전 9시에 강제로 정리하면 BTC +64R로 크게 줄어서 넣지 않음
