@@ -213,7 +213,7 @@ function sideSet(on){splitOn=on;$('splitBtn').setAttribute('aria-pressed',on);$(
 // ── 설정 화면: 필터(4시간·15분 따로)와 보조지표로 나눠 관리 (기본값 = 백테스트로 검증한 값). 기기에 저장 ──
 // k: 저장 이름, t: 탭(f 필터 · i 보조지표), g: 묶음, l: 이름, d: 기본값, lo/hi/st: 입력 범위, u: 단위, set: 값 적용, tog: 묶음 위에 이평 필터 켜기 칸(sw 스윙 · day 단타)
 let DI_SM=1,ADX_N=14,ADX_S=14,ADX_MIN=20,MA30_N=180,MA_D=30,MA_DEV=0.05,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5,FR_LONG=0.0003,FR_SHORT=0,GOLD_N=20,DAY_N=180,DAY_BUF=0.003,DAY_DEV=0.05,DAY_MA_D=30,DAY_ADX_MIN=20,SAR_ARM=0,SAR_AF=0.02,SAR_MX=0.2,
-  R_E180=true,R_EVB=false,R_FADX=true,R_FDEV=true,R_FDI=false,R_FTRIX=false,TRIX_N=18,R_XSTOP=false,HS_K=2,R_FVOL=false,VOL_K=1.5,R_XHOLD=false,HOLD_E=4,R_XHR=false,HR_GAP=5,R_XAV=false,AV_T=35,AV_D=2,AV_F=0.3,AV_MIN=3,R_FS100=false,S100_N=100,S_FADX=true,S_FVOL=true,S_FDEV=true,S_FMAC=true,S_FDI=false,S_FTRIX=false,S_RE=true,S_ADD=true,R_FCOOL=false,R_XSAR=false,R_XEOD=false,R_MADD=false,VB_K=0.5,VB_SL=0.75,VB_WIN=16,COOL_H=8,PYR_R=3,PYR_SZ=0.5,PYR_MAX=2;
+  R_E180=true,R_EVB=false,R_FADX=true,R_FDEV=true,R_FDI=true,R_FTRIX=true,TRIX_N=18,R_XSTOP=true,HS_K=2,R_FVOL=true,VOL_K=1.5,R_XHOLD=true,HOLD_E=4,R_XHR=true,HR_GAP=5,R_XAV=true,AV_T=35,AV_D=2,AV_F=0.3,AV_MIN=3,R_FS100=true,S100_N=100,S_FADX=true,S_FVOL=true,S_FDEV=true,S_FMAC=true,S_FDI=false,S_FTRIX=false,S_RE=true,S_ADD=true,R_FCOOL=false,R_XSAR=false,R_XEOD=false,R_MADD=true,VB_K=0.5,VB_SL=0.75,VB_WIN=16,COOL_H=8,PYR_R=2,PYR_SZ=0.5,PYR_MAX=1;
 const F4='4시간 필터 (스윙)',F15='15분 필터 (단타)',FV='변동성 돌파 · 손실 뒤 쉬기 · 추가 진입 (단타)',RG={e:'단타 · 진입',f:'단타 · 필터',x:'단타 · 청산 (더하기)',m:'단타 · 자금관리'},SG={f:'스윙 · 필터',m:'스윙 · 재진입·추가 진입'};
 const CFG=[
   {k:'maD',t:'f',g:F4,tog:'sw',l:'이평 필터 · 이평 기간',d:30,lo:2,hi:400,st:1,u:'일',set:v=>{MA_D=v;MA30_N=v*6}},
@@ -249,26 +249,26 @@ const CFG=[
   {k:'vbSl',t:'f',g:FV,l:'변동성 돌파 · 손절 = 진입가 − 어제 일봉 폭 ×',d:0.75,lo:0.1,hi:5,st:0.05,u:'배',set:v=>VB_SL=v},
   {k:'vbWin',t:'f',g:FV,l:'변동성 돌파 · 오전 9시부터 이 시간 안에만 진입',d:16,lo:1,hi:24,st:1,u:'시간',set:v=>VB_WIN=v},
   {k:'coolH',t:'f',g:FV,l:'손실 뒤 쉬기 · 쉬는 시간',d:8,lo:1,hi:72,st:1,u:'시간',set:v=>COOL_H=v},
-  {k:'pyrR',t:'f',g:FV,l:'수익 중 추가 진입 · 수익이 이만큼 늘 때마다',d:3,lo:0.5,hi:20,st:0.5,u:'R',set:v=>PYR_R=v},
+  {k:'pyrR',t:'f',g:FV,l:'수익 중 추가 진입 · 수익이 이만큼 늘 때마다',d:2,lo:0.5,hi:20,st:0.5,u:'R',set:v=>PYR_R=v},
   {k:'pyrSz',t:'f',g:FV,l:'수익 중 추가 진입 · 1번 물량 (첫 진입 대비)',d:0.5,lo:0.05,hi:2,st:0.05,u:'배',set:v=>PYR_SZ=v},
-  {k:'pyrMax',t:'f',g:FV,l:'수익 중 추가 진입 · 최대 횟수',d:2,lo:1,hi:10,st:1,u:'번',set:v=>PYR_MAX=v},
+  {k:'pyrMax',t:'f',g:FV,l:'수익 중 추가 진입 · 최대 횟수',d:1,lo:1,hi:10,st:1,u:'번',set:v=>PYR_MAX=v},
   // 단타 규칙 (설정 > 단타 탭): 체크한 규칙끼리 조합. 진입은 하나 이상, 필터·청산·자금관리는 체크한 것만 더해짐
   {k:'rE180',t:'r',b:1,g:RG.e,l:'180선 돌파 (롱·숏)',x:'종가가 기준 이평(180봉)을 0.3% 넘게 돌파하면 진입, 반대로 0.3% 넘게 벗어나면 청산 (고정 손절 없음). 승률 약 30%, 큰 추세에서 크게 버는 방식',d:1,set:v=>R_E180=!!v},
   {k:'rEvb',t:'r',b:1,g:RG.e,l:'변동성 돌파 (롱만)',x:'15분봉 종가가 오늘 시가 + 어제 일봉 폭 × 0.5를 넘으면 롱 (오전 9시부터 16시간 안). 손절은 진입가 − 어제 폭 × 0.75, 다음날 오전 9시 일봉 마감 때 청산. 승률 약 54%',d:0,set:v=>R_EVB=!!v},
   {k:'rFadx',t:'r',b:1,g:RG.f,post:'maDay',l:'ADX 기준선 이상일 때만',x:'추세 힘(ADX)이 약하면 진입 안 함',d:1,set:v=>R_FADX=!!v},
   {k:'rFdev',t:'r',b:1,g:RG.f,l:'일봉 이평에서 너무 멀면 건너뜀',x:'일봉 이평에서 5% 넘게 떨어져 있으면 진입 안 함',d:1,set:v=>R_FDEV=!!v},
-  {k:'rFdi',t:'r',b:1,g:RG.f,l:'+DI·−DI 방향이 맞을 때만',x:'롱은 +DI가 −DI 이상, 숏은 −DI가 +DI 이상일 때만 진입. BTC 백테스트: 2025년 이후 +109R → +117R, 낙폭 −36R → −30R. 2020년부터 전체로는 +619R → +532R로 줄어요',d:0,set:v=>R_FDI=!!v},
-  {k:'rFtrix',t:'r',b:1,g:RG.f,l:'TRIX 방향이 맞을 때만',x:'15분봉 TRIX(18)가 0 위면 롱만, 0 아래면 숏만 진입. BTC 백테스트(DI 필터와 함께): 2025년 이후 +117R → +153R, 낙폭 −30R → −26R. 2020년부터 전체로는 +532R → +497R',d:0,set:v=>R_FTRIX=!!v},
-  {k:'rFvol',t:'r',b:1,g:RG.f,l:'돌파 봉 거래량이 클 때만',x:'180선을 넘은 15분봉의 거래량이 직전 20봉 평균의 1.5배 이상일 때만 진입. BTC 백테스트(DI·TRIX·2R 손절과 함께, 2025년 이후): +156R → +176R, 낙폭 −22R → −16R',d:0,set:v=>R_FVOL=!!v},
-  {k:'rFs100',t:'r',b:1,g:RG.f,l:'숏은 일봉 100일선 아래에서만',x:'전날 일봉 종가가 100일선(전날까지) 아래일 때만 숏 진입. 롱은 그대로. BTC 백테스트(두 청산 규칙과 함께, 2024년까지로 고르고 2025년 이후로 확인): 낙폭 −31R → −17R, 승률 51% → 53%, 2025년 이후 수익은 +285R → +251R. 피라미딩(+2R·0.5배·1번)과 같이 쓰면 2020년부터 +560R → +766R, 낙폭 −24R',d:0,set:v=>R_FS100=!!v},
+  {k:'rFdi',t:'r',b:1,g:RG.f,l:'+DI·−DI 방향이 맞을 때만',x:'롱은 +DI가 −DI 이상, 숏은 −DI가 +DI 이상일 때만 진입. BTC 백테스트: 2025년 이후 +109R → +117R, 낙폭 −36R → −30R. 2020년부터 전체로는 +619R → +532R로 줄어요',d:1,set:v=>R_FDI=!!v},
+  {k:'rFtrix',t:'r',b:1,g:RG.f,l:'TRIX 방향이 맞을 때만',x:'15분봉 TRIX(18)가 0 위면 롱만, 0 아래면 숏만 진입. BTC 백테스트(DI 필터와 함께): 2025년 이후 +117R → +153R, 낙폭 −30R → −26R. 2020년부터 전체로는 +532R → +497R',d:1,set:v=>R_FTRIX=!!v},
+  {k:'rFvol',t:'r',b:1,g:RG.f,l:'돌파 봉 거래량이 클 때만',x:'180선을 넘은 15분봉의 거래량이 직전 20봉 평균의 1.5배 이상일 때만 진입. BTC 백테스트(DI·TRIX·2R 손절과 함께, 2025년 이후): +156R → +176R, 낙폭 −22R → −16R',d:1,set:v=>R_FVOL=!!v},
+  {k:'rFs100',t:'r',b:1,g:RG.f,l:'숏은 일봉 100일선 아래에서만',x:'전날 일봉 종가가 100일선(전날까지) 아래일 때만 숏 진입. 롱은 그대로. BTC 백테스트(두 청산 규칙과 함께, 2024년까지로 고르고 2025년 이후로 확인): 낙폭 −31R → −17R, 승률 51% → 53%, 2025년 이후 수익은 +285R → +251R. 피라미딩(+2R·0.5배·1번)과 같이 쓰면 2020년부터 +560R → +766R, 낙폭 −24R',d:1,set:v=>R_FS100=!!v},
   {k:'rFcool',t:'r',b:1,g:RG.f,l:'손실 뒤 쉬기',x:'손실로 끝난 거래 뒤 8시간 동안 새로 진입 안 함 (2019–26 백테스트에서 낙폭이 줄었어요)',d:0,set:v=>R_FCOOL=!!v},
   {k:'rXsar',t:'r',b:1,g:RG.x,l:'파라볼릭 SAR 추적 익절',x:'수익이 기준(R)을 넘은 뒤 종가가 SAR을 깨면 청산',d:0,set:v=>R_XSAR=!!v},
-  {k:'rXstop',t:'r',b:1,g:RG.x,l:'고정 손절 (180선 거래)',x:'진입가에서 손실이 2R(1R = 15분봉 ATR×1.5)에 닿으면 바로 정리. BTC 백테스트(DI·TRIX 필터와 함께): 2025년 이후 +153R → +156R, 최근 1년 낙폭 −23R → −19R, 가장 큰 손실 −11R → −3R. 2020년부터 전체로는 +497R → +400R',d:0,set:v=>R_XSTOP=!!v},
-  {k:'rXhold',t:'r',b:1,g:RG.x,l:'손절 보류 (DI가 진입 방향이면 버팀)',x:'180선 거래가 손절선(고정 손절·180선 이탈)에 닿아도, 반대 DI가 진입 봉의 순방향 DI 값을 넘기 전이면 손절을 미룸. 넘는 봉 종가에 정리. 진입가에서 4R 밀리면 비상 손절로 바로 정리. BTC 백테스트(4개 조합·2R 손절과 함께): 2025년 이후 +176R → +261R, 2020년부터 +416R → +581R. 대신 평균 손실 −2.2R → −3.2R, 최악 −4.9R',d:0,set:v=>R_XHOLD=!!v},
-  {k:'rXhr',t:'r',b:1,g:RG.x,l:'고가 되돌림 청산 (DI 약하면)',x:'롱은 진입 봉 고가를 돌파한 뒤 다시 그 고가까지 내려온 첫 봉에서 DI 차이(+DI − −DI)가 5보다 작으면 그 봉 종가에 정리. 숏은 저가 기준 반대. BTC 백테스트(4개 조합·2R 손절·손절 보류와 함께): 2025년 이후 +261R → +277R, 낙폭 −46R → −39R',d:0,set:v=>R_XHR=!!v},
-  {k:'rXav',t:'r',b:1,g:RG.x,l:'ADX 꺾임 때 수익 30% 지키기',x:'ADX가 35를 넘었다가 2 꺾이면, 최대 수익이 3R 이상인 거래는 최대 수익의 30% 아래로 종가가 내려올 때 정리. BTC 백테스트(같은 조합): 2025년 이후 +261R → +281R, 낙폭 −46R → −31R, 승률 39% → 51%',d:0,set:v=>R_XAV=!!v},
+  {k:'rXstop',t:'r',b:1,g:RG.x,l:'고정 손절 (180선 거래)',x:'진입가에서 손실이 2R(1R = 15분봉 ATR×1.5)에 닿으면 바로 정리. BTC 백테스트(DI·TRIX 필터와 함께): 2025년 이후 +153R → +156R, 최근 1년 낙폭 −23R → −19R, 가장 큰 손실 −11R → −3R. 2020년부터 전체로는 +497R → +400R',d:1,set:v=>R_XSTOP=!!v},
+  {k:'rXhold',t:'r',b:1,g:RG.x,l:'손절 보류 (DI가 진입 방향이면 버팀)',x:'180선 거래가 손절선(고정 손절·180선 이탈)에 닿아도, 반대 DI가 진입 봉의 순방향 DI 값을 넘기 전이면 손절을 미룸. 넘는 봉 종가에 정리. 진입가에서 4R 밀리면 비상 손절로 바로 정리. BTC 백테스트(4개 조합·2R 손절과 함께): 2025년 이후 +176R → +261R, 2020년부터 +416R → +581R. 대신 평균 손실 −2.2R → −3.2R, 최악 −4.9R',d:1,set:v=>R_XHOLD=!!v},
+  {k:'rXhr',t:'r',b:1,g:RG.x,l:'고가 되돌림 청산 (DI 약하면)',x:'롱은 진입 봉 고가를 돌파한 뒤 다시 그 고가까지 내려온 첫 봉에서 DI 차이(+DI − −DI)가 5보다 작으면 그 봉 종가에 정리. 숏은 저가 기준 반대. BTC 백테스트(4개 조합·2R 손절·손절 보류와 함께): 2025년 이후 +261R → +277R, 낙폭 −46R → −39R',d:1,set:v=>R_XHR=!!v},
+  {k:'rXav',t:'r',b:1,g:RG.x,l:'ADX 꺾임 때 수익 30% 지키기',x:'ADX가 35를 넘었다가 2 꺾이면, 최대 수익이 3R 이상인 거래는 최대 수익의 30% 아래로 종가가 내려올 때 정리. BTC 백테스트(같은 조합): 2025년 이후 +261R → +281R, 낙폭 −46R → −31R, 승률 39% → 51%',d:1,set:v=>R_XAV=!!v},
   {k:'rXeod',t:'r',b:1,g:RG.x,l:'오전 9시 일봉 마감 때 모두 정리',x:'180선 돌파 거래도 하루를 넘기지 않음 (변동성 돌파는 원래 이렇게 청산)',d:0,set:v=>R_XEOD=!!v},
-  {k:'rMadd',t:'r',b:1,g:RG.m,l:'수익 중 추가 진입 (피라미딩)',x:'수익이 +3R, +6R이 될 때마다 처음 물량의 절반씩 추가 (최대 2번). 추가분도 원래 청산 때 함께 정리. 성적과 복리 계산에 포함',d:0,set:v=>R_MADD=!!v},
+  {k:'rMadd',t:'r',b:1,g:RG.m,l:'수익 중 추가 진입 (피라미딩)',x:'수익이 +2R이 되면 처음 물량의 절반을 한 번 추가. 추가분도 원래 청산 때 함께 정리. 성적과 복리 계산에 포함. 간격·물량·횟수는 아래 값',d:1,set:v=>R_MADD=!!v},
   // 스윙 규칙 (설정 > 스윙 탭, 4시간): 진입은 스윙 고점·저점 돌파 하나. 기본값 = 예전 스윙 동작 그대로
   {k:'sFadx',t:'r',b:1,g:SG.f,l:'ADX 기준선 이상일 때만',x:'4시간 ADX가 기준선(기본 20)보다 약하면 진입·추가 진입 안 함',d:1,set:v=>S_FADX=!!v},
   {k:'sFvol',t:'r',b:1,g:SG.f,l:'거래량이 20봉 평균 이상일 때만',x:'돌파 봉 거래량이 직전 20봉 평균보다 적으면 진입 안 함 (XRP는 원래 안 씀)',d:1,set:v=>S_FVOL=!!v},
@@ -338,6 +338,20 @@ function cfgBuild(){const boxes={sw:$('cfgSw'),day:$('cfgDay'),i:$('cfgI')};Obje
 // 규칙을 끄면 그 아래 숫자 값은 흐리게 (값은 그대로 고칠 수 있음)
 function cfgSubUi(){document.querySelectorAll('#setPage .cfggrp[data-p]').forEach(g=>{const e=$(g.dataset.p);g.classList.toggle('off',!!e&&!e.checked)});
   document.querySelectorAll('#setPage .cfgsec').forEach(w=>{const b=[...w.querySelectorAll('.cfgsecb .cfgchk input[type=checkbox]')],n=b.filter(x=>x.checked).length;w.querySelector('.cfgsech small').textContent=b.length?`켜짐 ${n}/${b.length}`:`값 ${w.querySelectorAll('.cfgsecb input').length}개`})}
+// 분석·추세·시황 페이지 묶음 접기 (설정 화면 묶음과 같은 모양). 제목 줄을 누르면 접히고 펼쳐짐, 접은 상태는 기기에 기억
+let pgFold={};try{pgFold=JSON.parse(lsGet('btcPgFold')||'{}')||{}}catch(e){}
+function foldHead(w,key,title,sub){const h=document.createElement('button');h.type='button';h.className='cfgsech';const ar=document.createElement('i');ar.setAttribute('aria-hidden','true');
+  const nm=document.createElement('b');nm.textContent=title;const sm=document.createElement('small');sm.hidden=!sub;if(sub)sm.textContent=sub;h.append(ar,nm,sm);
+  const set=c=>{w.classList.toggle('fold',c);h.setAttribute('aria-expanded',!c);ar.textContent=c?'▸':'▾'};set(!!pgFold[key]);
+  h.addEventListener('click',()=>{const c=!w.classList.contains('fold');set(c);pgFold[key]=c?1:0;try{lsSet('btcPgFold',JSON.stringify(pgFold))}catch(e){}
+    if(!c&&w.querySelector('.anch'))requestAnimationFrame(()=>[anEqC,anMoC,tdC,tdRC,tdMC].forEach(x=>x&&x.timeScale().fitContent()))});return h}
+function foldSec(key,title,nodes,sub){const w=document.createElement('section');w.className='cfgsec';const b=document.createElement('div');b.className='cfgsecb';b.append(...nodes);w.append(foldHead(w,key,title,sub),b);return w}
+// 데이터 분석(제목 h2마다 한 묶음)과 추세 분석(카드마다 한 묶음)을 접히게 바꿈
+function foldPages(){const rk=$('rk');if(rk&&!rk.dataset.fold){rk.dataset.fold=1;const kids=[...rk.children];let cur=null,nodes=[];const out=[];
+    const flush=()=>{if(cur)out.push(foldSec('an:'+cur.textContent,cur.textContent,nodes))};
+    kids.forEach(e=>{if(e.tagName==='H2'){flush();cur=e;nodes=[]}else if(cur)nodes.push(e);else out.push(e)});flush();rk.replaceChildren(...out)}
+  document.querySelectorAll('#pgTrend .card').forEach(c=>{if(c.dataset.fold)return;c.dataset.fold=1;const h=c.querySelector(':scope>h2');if(!h)return;
+    const b=document.createElement('div');b.className='cfgsecb';b.append(...[...c.children].filter(e=>e!==h));c.classList.add('cfgsec','pgcard');c.replaceChildren(foldHead(c,'tr:'+h.textContent,h.textContent),b)})}
 function cfgTab(t){document.querySelectorAll('#setTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));document.querySelectorAll('#setPage [data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);$('setPage').scrollTop=0}
 // 이평 필터: 4시간(스윙)과 15분(단타) 따로 켜고 끔. 차트 아래 버튼은 지금 보는 쪽을 바꿈
 function maUi(){const on=maOnNow();$('ma30Btn').setAttribute('aria-pressed',on);$('ma30Btn').textContent='이평 필터';
@@ -636,7 +650,8 @@ function nowCard(a,B){
   const dev=dayOn?DAY_DEV:MA_DEV,lp=c[n];
   const dir=m==null?null:lp>=m?'up':'down',sg=dir==='up'?1:-1,T=a.cur&&!a.cur.res?a.cur:null,fd=T?T.d:dir,fs=fd==='up'?1:-1;
   const C={up:'var(--up)',dn:'var(--dn)',w:'var(--warn)',m:'var(--mute)'};
-  const row=(k,v,col)=>{const r=document.createElement('div');r.className='row';const x=document.createElement('span'),y=document.createElement('span');x.textContent=k;x.style.whiteSpace='nowrap';y.textContent=v;y.style.whiteSpace='normal';y.style.textAlign='right';if(col)y.style.color=col;r.append(x,y);box.append(r)};
+  const row=(k,v,col)=>{const r=document.createElement('div');r.className='row';const x=document.createElement('span'),y=document.createElement('span');x.textContent=k;x.style.whiteSpace='nowrap';y.textContent=v;y.style.whiteSpace='normal';y.style.textAlign='right';if(col)y.style.color=col;r.append(x,y);cur.push(r)};
+  const G={a:[],b:[],c:[]};let cur=G.a; // 묶음: 추세 위치 · 추세 힘·돌파 · 보유 중 거래
   const pct=x=>(x>=0?'+':'')+x.toFixed(2)+'%';
   // 추세
   if(m!=null){const dA=(lp-m)/atr,sl=mOld?(m-mOld)/mOld*100:0;
@@ -646,6 +661,7 @@ function nowCard(a,B){
   if(maOnNow()&&m30){const d=(lp-m30)/m30;farMa=dev>0&&Math.abs(d)>dev;wrongSide=dayOn&&fd&&(fd==='up'?lp<=m30:lp>=m30);
     row(`일봉 ${MD}일선`,`${d>=0?'위':'아래'} ${Math.abs(d*100).toFixed(1)}%${dev>0?(farMa?` · ${+(dev*100).toFixed(1)}% 넘게 멂, 진입 건너뜀`:` · ${+(dev*100).toFixed(1)}% 이내`):''}`,farMa?C.w:d>=0?C.up:C.dn)}
   // ADX·DI
+  cur=G.b;
   const adUp=ad!=null&&adP!=null&&ad>adP+0.5,adDn=ad!=null&&adP!=null&&ad<adP-0.5,spread=(pd-md)*fs;
   if(ad!=null)row('추세 힘 (ADX)',`${ad.toFixed(1)} · ${adUp?'강해지는 중':adDn?'약해지는 중':'제자리'}${ad<adxMinNow()?' · 기준 미달':''}`,ad<adxMinNow()?C.w:'');
   row('+DI / −DI',`${pd.toFixed(1)} / ${md.toFixed(1)} · ${pd>=md?'매수':'매도'} 쪽이 ${Math.abs(pd-md).toFixed(1)} 앞섬`,pd>=md?C.up:C.dn);
@@ -655,7 +671,7 @@ function nowCard(a,B){
   if(fd){if(spread<5){weak++;why.push('DI 차이 작음')}if(vr<1.2){weak++;why.push('거래량 적음')}if(m!=null&&(lp-m)*fs<1.1*atr){weak++;why.push(`${dayOn?N+'선':MA_D+'일선'}에 붙어 있음`)}
     row(`${fd==='up'?'롱':'숏'} 쪽 돌파 힘`,weak>=2?`약함 · ${why.join(', ')} (바로 되돌림 패턴과 비슷)`:weak===1?`보통 · ${why.join(', ')}`:'강함',weak>=2?C.w:weak===1?'':C.up)}
   // 보유 중 거래
-  let tip='';
+  cur=G.c;let tip='';
   if(T){const r0=T.r0||Math.abs(T.en-T.st),R=(T.d==='up'?1:-1)*(lp-T.en)/r0,k=B.findIndex(b=>b.t===T.t),held=k>=0?n-k:0;
     let mf=0;for(let i=Math.max(k+1,0);i<=n;i++){const f=(T.d==='up'?B[i].h-T.en:T.en-B[i].l)/r0;if(f>mf)mf=f}
     const hrs=held*(dayOn?0.25:4);
@@ -675,6 +691,7 @@ function nowCard(a,B){
   else if(fd){txt=`${fd==='up'?'상승':'하락'} 쪽 · 돌파 힘 ${weak>=2?'약함':weak===1?'보통':'강함'}`;col=weak>=2?C.w:fd==='up'?C.up:C.dn}
   else{txt='—';col=C.m}
   sum.textContent=txt;sum.style.color=col;
+  [['a','추세 위치'],['b','추세 힘·돌파'],['c','보유 중 거래']].forEach(([k,t])=>{if(G[k].length)box.append(foldSec('mk:'+k,t,G[k]))});
   if(!tip&&dayOn&&!T&&fd==='down')tip='단타 숏은 과거 7년 합계가 거의 0R이었어요(롱 +687R). 숏 신호는 더 조심해서 보세요.';
   if(!tip&&dayOn&&weak>=2&&!T)tip='지금 신호가 나오면 힘없는 돌파일 가능성이 있어요. 과거 이런 진입은 2시간 안에 되돌려진 경우가 많았어요.';
   note.textContent=tip;note.hidden=!tip;
@@ -1143,7 +1160,7 @@ function yearTable(a){
 function tableText(id,raw){return [...document.querySelectorAll(raw?'#'+id:'#'+id+' tr')].map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join(' | ')).join('\n')}
 function summaryText(){
   const d=lastData&&lastData['4h'],from=d&&d.length?fmtD(d[0].t):'—';
-  return `[${base()} ${dayOn?'15분봉 단타':'4시간봉'} 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 복리 계산 (시작 시드 ${$('compSeed').value} USDT · ${$('compMode').value==='size'?'진입 비율 '+$('compSize').value+'%':'1회 위험 '+$('compPct').value+'%'} · 레버리지 ${$('compLev').value}배)\n${$('compInfo').textContent}\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab tr:not(.mo):not(.td)',1).replace(/[▸▾] /g,'')}\n\n## 월별 (신호가 난 달 기준·한국 시각, 거래 | 승률 | 누적 | 수익률 | 수익금, 아래 줄은 그달 거래: 방향 신호 시각 | 진입 | 손절 | 청산가 | 종료가 종료 시각 사유 | R | 수익금 | 진입 금액)${monthText}`;
+  return `[${base()} ${dayOn?'15분봉 단타':'4시간봉'} 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 복리 계산 (시작 시드 ${$('compSeed').value} USDT · ${$('compMode').value==='size'?'진입 비율 '+$('compSize').value+'%':'1회 위험 '+$('compPct').value+'%'} · 레버리지 ${$('compLev').value}배 · 기간 ${$('compPer').selectedOptions[0].textContent})\n${$('compInfo').textContent}\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab tr:not(.mo):not(.td)',1).replace(/[▸▾] /g,'')}\n\n## 월별 (신호가 난 달 기준·한국 시각, 거래 | 승률 | 누적 | 수익률 | 수익금, 아래 줄은 그달 거래: 방향 신호 시각 | 진입 | 손절 | 청산가 | 종료가 종료 시각 사유 | R | 수익금 | 진입 금액)${monthText}`;
 }
 function saveData(){
   if(!lastData)return;
@@ -1168,7 +1185,10 @@ function compTable(){
   const p=Math.max(0,parseFloat(String($('compPct').value).replace(/,/g,''))||0),seed=parseFloat(String($('compSeed').value).replace(/,/g,''))||0,L=Math.max(1,parseFloat(String($('compLev').value).replace(/,/g,''))||1);
   const mode=$('compMode').value,q=Math.max(0,parseFloat(String($('compSize').value).replace(/,/g,''))||0);$('compSizeL').hidden=mode!=='size';$('compPctL').hidden=mode==='size';
   try{lsSet('btcCompMode',mode);lsSet('btcCompSize',$('compSize').value);lsSet('btcComp',$('compPct').value);lsSet('btcCompSeed',$('compSeed').value);lsSet('btcCompLev',$('compLev').value)}catch(e){}
-  const f=x=>x.toLocaleString('en-US',{maximumFractionDigits:0}),t=lastData.a.trades.filter(x=>x.res);
+  const per=$('compPer').value,now=Date.now()/1000+KST,y0=Date.UTC(new Date(now*1000).getUTCFullYear(),0,1)/1000,dt=v=>{const d=Date.parse(v+'T00:00:00Z');return isFinite(d)?d/1000:null}; // 봉 시각은 한국 시각으로 맞춰 둔 값
+  const pFrom=per==='1y'?now-365*86400:per==='ytd'?y0:per==='y25'?Date.UTC(2025,0,1)/1000:per==='cus'?dt($('compFrom').value):null,pTo=per==='cus'&&dt($('compTo').value)!=null?dt($('compTo').value)+86400:null;
+  $('compRange').hidden=per!=='cus';try{lsSet('btcCompPer',per);lsSet('btcCompFrom',$('compFrom').value);lsSet('btcCompTo',$('compTo').value)}catch(e){}
+  const f=x=>x.toLocaleString('en-US',{maximumFractionDigits:0}),all=lastData.a.trades.filter(x=>x.res),t=all.filter(x=>(pFrom==null||x.t>=pFrom)&&(pTo==null||x.t<pTo)); // 복리 기간: 신호가 난 때 기준(한국 시각 날짜)
   compG=new Map();compA=new Map();const liqD=1/L-0.005;let eq=1,peak=1,mdd=0,mddA=0,nLiq=0,nCut=0,marMax=0,lsMin=1e9,lsMax=0,lsSum=0;
   t.forEach(x=>{const sp=(x.r0||Math.abs(x.en-x.st))/x.en;let rf=p/100;if(mode==='size')rf=L*q/100*sp; // 진입 비율: 물량 = 계좌×레버리지×q%, 손절 때 잃는 돈 = 물량×손절 폭
     else if(rf/sp>L){rf=L*sp;nCut++} // 손절 비율: 물량 = 위험 ÷ 손절 폭, 계좌×레버리지까지만
@@ -1179,7 +1199,8 @@ function compTable(){
   $('compTab').innerHTML=`<thead><tr><th>최종 금액</th><th>최대 낙폭</th><th>청산</th></tr></thead><tbody><tr><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${seed?f(seed*eq)+' USDT<br><small>':''}${eq.toFixed(2)}배${seed?'</small>':''}</td><td style="color:var(--dn)">−${(mdd*100).toFixed(1)}%${seed?`<br><small>−${f(seed*mddA)} USDT</small>`:''}</td><td style="color:${nLiq?'var(--dn)':''}">${nLiq}회</td></tr></tbody>`;
   yearTable(lastData.a);anCharts();
   const pc=x=>(x*100).toFixed(x<0.1?2:1)+'%';
-  $('compInfo').textContent=`거래 ${t.length}회 · ${L}배 기준 · 증거금은 계좌의 ${mode==='size'?pc(marMax):'최대 '+Math.round(marMax*100)+'%'}${mode==='size'&&t.length?` · 한 번 손절될 때 잃는 돈은 계좌의 ${pc(lsMin)}~${pc(lsMax)} (평균 ${pc(lsSum/t.length)})`:''}${nCut?` · 레버리지가 모자라 물량을 줄인 거래 ${nCut}회`:''}${nLiq?` · 청산 거래 ${nLiq}회 (레버리지를 낮추면 줄어요)`:''}`;
+  const perTx=t.length?`${fmtD(t[0].t)} ~ ${fmtD(t[t.length-1].t)} · `:'이 기간엔 거래가 없어요 · ';
+  $('compInfo').textContent=`${perTx}거래 ${t.length}회${t.length<all.length?` (전체 ${all.length}회 중)`:''} · ${L}배 기준 · 증거금은 계좌의 ${mode==='size'?pc(marMax):'최대 '+Math.round(marMax*100)+'%'}${mode==='size'&&t.length?` · 한 번 손절될 때 잃는 돈은 계좌의 ${pc(lsMin)}~${pc(lsMax)} (평균 ${pc(lsSum/t.length)})`:''}${nCut?` · 레버리지가 모자라 물량을 줄인 거래 ${nCut}회`:''}${nLiq?` · 청산 거래 ${nLiq}회 (레버리지를 낮추면 줄어요)`:''}`;
 }
 function riskTable(){
   if(!lastData||!lastData.a)return;
@@ -1198,7 +1219,7 @@ function anSub(){const el=$('anSub');if(el)el.textContent=`${base()} · ${dayOn?
 function anClear(){[anEqS,anDdS,anMoS].forEach(x=>x&&x.setData([]));if(!$('trPage').hidden)trOpen(-1)}
 function anCharts(){
   if($('anPage').hidden||!lastData||!lastData.a||!window.LightweightCharts)return;anSub();
-  const iv=ivSec(dayOn?'15m':'4h'),t=anList,first=t.length&&compA.get(t[0]),seed=first?first.seed:0,money=seed>0;
+  const iv=ivSec(dayOn?'15m':'4h'),t=anList,first=compA.size?compA.values().next().value:null,seed=first?first.seed:0,money=seed>0;
   if(!anEqC){anEqC=LightweightCharts.createChart($('anEq'),AN_OPT());
     anEqS=anEqC.addAreaSeries({lineColor:'#fcd535',topColor:'rgba(252,213,53,.25)',bottomColor:'rgba(252,213,53,0)',lineWidth:2,priceLineVisible:false,priceFormat:{type:'custom',formatter:v=>Math.round(v).toLocaleString('en-US')}});
     anDdS=anEqC.addHistogramSeries({priceScaleId:'dd',color:'rgba(246,70,93,.55)',priceLineVisible:false,lastValueVisible:false,priceFormat:{type:'custom',formatter:v=>v.toFixed(1)+'%'}});
@@ -1276,7 +1297,7 @@ const med=a=>{a=a.filter(v=>v!=null&&isFinite(v)).sort((p,q)=>p-q);return a.leng
 const fH=h=>h==null?'—':h>=48?(h/24).toFixed(1)+'일':h>=1?h.toFixed(h<10?1:0)+'시간':Math.round(h*60)+'분';
 const fN=(v,d=1,u='')=>v==null?'—':(+v).toFixed(d)+u;
 const fS=(v,d=1,u='')=>v==null?'—':(v>=0?'+':'')+(+v).toFixed(d)+u;
-const money=()=>{const c=anList.length&&compA.get(anList[0]);return c&&c.seed>0};
+const money=()=>{const c=compA.size&&compA.values().next().value;return !!c&&c.seed>0};
 function wlDraw(){
   if(!lastData||!lastData.a||!$('wlTab'))return;const M=anMetrics(),W=M.filter(m=>m.win),L=M.filter(m=>!m.win),$$=money();
   const pnl=m=>(compA.get(m.x)||{}).pnl||0,sumR=a=>a.reduce((s,m)=>s+m.r,0),sumU=a=>a.reduce((s,m)=>s+pnl(m),0);
@@ -1870,6 +1891,8 @@ function init(){
   $('topRe').addEventListener('click',()=>topLoad(true));
   $('topList').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b&&b.dataset.s){setSymbol(b.dataset.s);$('chart').scrollIntoView({block:'nearest',behavior:'smooth'})}});
   try{const cp=lsGet('btcComp');if(cp)$('compPct').value=cp;const cs=lsGet('btcCompSeed');if(cs)$('compSeed').value=cs;const cm=lsGet('btcCompMode');if(cm)$('compMode').value=cm;const cz=lsGet('btcCompSize');if(cz)$('compSize').value=cz;const cl=lsGet('btcCompLev');if(cl)$('compLev').value=cl}catch(e){}
+  foldPages();try{const per=lsGet('btcCompPer');if(per)$('compPer').value=per;const f=lsGet('btcCompFrom');if(f)$('compFrom').value=f;const t=lsGet('btcCompTo');if(t)$('compTo').value=t}catch(e){}
+  ['compPer','compFrom','compTo'].forEach(id=>$(id).addEventListener('change',compTable));
   $('compPct').addEventListener('input',compTable);$('compSeed').addEventListener('input',compTable);$('compLev').addEventListener('input',compTable);$('compSize').addEventListener('input',compTable);$('compMode').addEventListener('change',compTable);
   $('btSave').addEventListener('click',saveData);
   $('btCopy').addEventListener('click',copySummary);
