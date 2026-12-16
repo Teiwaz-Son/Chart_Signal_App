@@ -1149,7 +1149,7 @@ function yearTable(a){
 function tableText(id,raw){return [...document.querySelectorAll(raw?'#'+id:'#'+id+' tr')].map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join(' | ')).join('\n')}
 function summaryText(){
   const d=lastData&&lastData['4h'],from=d&&d.length?fmtD(d[0].t):'—';
-  return `[${base()} ${dayOn?'15분봉 단타':'4시간봉'} 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 수익금 계산 (시드 ${compSimple?'단리':'복리'} · 시작 시드 ${$('compSeed').value} USDT · ${$('compMode').value==='size'?'진입 비율 '+$('compSize').value+'%':'1회 위험 '+$('compPct').value+'%'} · 레버리지 ${$('compLev').value}배 · 분석 기간 ${$('compPer').selectedOptions[0].textContent} · ${$('perInfo').textContent})\n${$('compInfo').textContent}\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab tr:not(.mo):not(.td)',1).replace(/[▸▾] /g,'')}\n\n## 월별 (신호가 난 달 기준·한국 시각, 거래 | 승률 | 누적 | 수익률 | 수익금, 아래 줄은 그달 거래: 방향 신호 시각 | 진입 | 손절 | 청산가 | 종료가 종료 시각 사유 | R | 수익금 | 진입 금액)${monthText}`;
+  return `[${base()} ${dayOn?'15분봉 단타':'4시간봉'} 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 수익금 결과 (시드 ${compSimple?'단리':'복리'} · 시작 시드 ${$('compSeed').value} USDT · ${$('compMode').value==='size'?'진입 비율 '+$('compSize').value+'%':'1회 위험 '+$('compPct').value+'%'} · 레버리지 ${$('compLev').value}배 · 분석 기간 ${$('compPer').selectedOptions[0].textContent} · ${$('perInfo').textContent})\n${$('compInfo').textContent}\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab tr:not(.mo):not(.td)',1).replace(/[▸▾] /g,'')}\n\n## 월별 (신호가 난 달 기준·한국 시각, 거래 | 승률 | 누적 | 수익률 | 수익금, 아래 줄은 그달 거래: 방향 신호 시각 | 진입 | 손절 | 청산가 | 종료가 종료 시각 사유 | R | 수익금 | 진입 금액)${monthText}`;
 }
 function saveData(){
   if(!lastData)return;
@@ -1168,17 +1168,23 @@ async function copySummary(){
   let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();
   $('saveMsg').textContent=ok?'복사했어요. 채팅에 붙여 넣으세요.':'복사가 안 됐어요. 파일 저장을 이용해 주세요.';
 }
-// 수익금 계산: 거래 순서대로. 복리는 매번 '지금 계좌' 기준, 단리는 매번 '시작 시드' 기준으로 물량을 정함
+// 수익금 결과: 거래 순서대로. 복리는 매번 '지금 계좌' 기준, 단리는 매번 '시작 시드' 기준으로 물량을 정함
+// 분석 설정 상자(분석 버튼 위): 분석 전에도 고른 값에 맞게 보이고 저장됨
+function compUi(){
+  const mode=$('compMode').value,per=$('compPer').value,simple=$('compKind').value==='simple';
+  $('compSizeL').hidden=mode!=='size';$('compPctL').hidden=mode==='size';$('compRange').hidden=per!=='cus';
+  document.querySelectorAll('#perBox .cbase').forEach(e=>{e.textContent=simple?'시작 시드':'지금 계좌'});
+  try{lsSet('btcCompMode',mode);lsSet('btcCompSize',$('compSize').value);lsSet('btcComp',$('compPct').value);lsSet('btcCompSeed',$('compSeed').value);lsSet('btcCompLev',$('compLev').value);lsSet('btcCompPer',per);lsSet('btcCompFrom',$('compFrom').value);lsSet('btcCompTo',$('compTo').value);lsSet('btcCompKind',$('compKind').value)}catch(e){}
+  if(!lastData||!lastData.a)$('perInfo').textContent='분석을 누르면 이 기간의 거래 수가 여기 나와요.';
+}
 function compTable(){
-  if(!lastData||!lastData.a)return;
+  compUi();if(!lastData||!lastData.a)return;
   const p=Math.max(0,parseFloat(String($('compPct').value).replace(/,/g,''))||0),seed=parseFloat(String($('compSeed').value).replace(/,/g,''))||0,L=Math.max(1,parseFloat(String($('compLev').value).replace(/,/g,''))||1);
-  const mode=$('compMode').value,q=Math.max(0,parseFloat(String($('compSize').value).replace(/,/g,''))||0);$('compSizeL').hidden=mode!=='size';$('compPctL').hidden=mode==='size';
-  try{lsSet('btcCompMode',mode);lsSet('btcCompSize',$('compSize').value);lsSet('btcComp',$('compPct').value);lsSet('btcCompSeed',$('compSeed').value);lsSet('btcCompLev',$('compLev').value)}catch(e){}
+  const mode=$('compMode').value,q=Math.max(0,parseFloat(String($('compSize').value).replace(/,/g,''))||0);
   const per=$('compPer').value,now=Date.now()/1000+KST,y0=Date.UTC(new Date(now*1000).getUTCFullYear(),0,1)/1000,dt=v=>{const d=Date.parse(v+'T00:00:00Z');return isFinite(d)?d/1000:null}; // 봉 시각은 한국 시각으로 맞춰 둔 값
   const pFrom=per==='1y'?now-365*86400:per==='ytd'?y0:per==='y25'?Date.UTC(2025,0,1)/1000:per==='cus'?dt($('compFrom').value):null,pTo=per==='cus'&&dt($('compTo').value)!=null?dt($('compTo').value)+86400:null;
-  $('compRange').hidden=per!=='cus';try{lsSet('btcCompPer',per);lsSet('btcCompFrom',$('compFrom').value);lsSet('btcCompTo',$('compTo').value)}catch(e){}
   const f=x=>x.toLocaleString('en-US',{maximumFractionDigits:0}),all=lastData.a.trades.filter(x=>x.res),t=all.filter(x=>(pFrom==null||x.t>=pFrom)&&(pTo==null||x.t<pTo)); // 분석 기간: 신호가 난 때 기준(한국 시각 날짜). 페이지 전체가 이 거래만 씀
-  anList=t;compSimple=$('compKind').value==='simple';try{lsSet('btcCompKind',$('compKind').value)}catch(e){}
+  anList=t;compSimple=$('compKind').value==='simple';
   compG=new Map();compA=new Map();const liqD=1/L-0.005;let eq=1,peak=1,mdd=0,mddA=0,nLiq=0,nCut=0,marMax=0,lsMin=1e9,lsMax=0,lsSum=0;
   t.forEach(x=>{const sp=(x.r0||Math.abs(x.en-x.st))/x.en;let rf=p/100; // 단리: 물량을 매번 시작 시드 기준으로 정함 (번 돈은 다시 넣지 않음)
     if(compSimple&&eq<=0){compG.set(x,0);compA.set(x,{seed,after:0,pnl:0,pos:0,liq:false,liqP:null});return}if(mode==='size')rf=L*q/100*sp; // 진입 비율: 물량 = 계좌×레버리지×q%, 손절 때 잃는 돈 = 물량×손절 폭
@@ -1194,7 +1200,7 @@ function compTable(){
   const pc=x=>(x*100).toFixed(x<0.1?2:1)+'%';
   const iv0=ivSec(dayOn?'15m':'4h'),perLab=$('compPer').selectedOptions[0].textContent;
   $('perInfo').textContent=t.length?`${fmtD(t[0].t+iv0)} ~ ${fmtD(t[t.length-1].t+iv0)} · 거래 ${t.length}회${t.length<all.length?` (전체 ${all.length}회 중)`:''}`:`이 기간엔 거래가 없어요 (전체 ${all.length}회)`;
-  document.querySelectorAll('#rk .cfgsec').forEach(w=>{const b=w.querySelector('.cfgsech b'),sm=w.querySelector('.cfgsech small');if(!b||!sm)return;const v=b.textContent==='수익금 계산'?(compSimple?'단리':'복리'):perLab;sm.hidden=false;sm.textContent=v});
+  document.querySelectorAll('#rk .cfgsec').forEach(w=>{const b=w.querySelector('.cfgsech b'),sm=w.querySelector('.cfgsech small');if(!b||!sm)return;const v=b.textContent==='수익금 결과'?(compSimple?'단리':'복리'):perLab;sm.hidden=false;sm.textContent=v});
   $('compInfo').textContent=`${compSimple?'단리: 매번 시작 시드 '+(seed?f(seed)+' USDT':'')+' 기준으로 들어가요 · ':''}${L}배 기준 · 증거금은 계좌의 ${mode==='size'?pc(marMax):'최대 '+Math.round(marMax*100)+'%'}${mode==='size'&&t.length?` · 한 번 손절될 때 잃는 돈은 계좌의 ${pc(lsMin)}~${pc(lsMax)} (평균 ${pc(lsSum/t.length)})`:''}${nCut?` · 레버리지가 모자라 물량을 줄인 거래 ${nCut}회`:''}${nLiq?` · 청산 거래 ${nLiq}회 (레버리지를 낮추면 줄어요)`:''}`;
 }
 function riskTable(){
@@ -1891,7 +1897,7 @@ function init(){
   try{const cp=lsGet('btcComp');if(cp)$('compPct').value=cp;const cs=lsGet('btcCompSeed');if(cs)$('compSeed').value=cs;const cm=lsGet('btcCompMode');if(cm)$('compMode').value=cm;const cz=lsGet('btcCompSize');if(cz)$('compSize').value=cz;const cl=lsGet('btcCompLev');if(cl)$('compLev').value=cl}catch(e){}
   foldPages();try{const per=lsGet('btcCompPer');if(per)$('compPer').value=per;const f=lsGet('btcCompFrom');if(f)$('compFrom').value=f;const ck=lsGet('btcCompKind');if(ck==='simple'||ck==='comp')$('compKind').value=ck;const t=lsGet('btcCompTo');if(t)$('compTo').value=t}catch(e){}
   ['compPer','compFrom','compTo','compKind'].forEach(id=>$(id).addEventListener('change',compTable));
-  $('compPct').addEventListener('input',compTable);$('compSeed').addEventListener('input',compTable);$('compLev').addEventListener('input',compTable);$('compSize').addEventListener('input',compTable);$('compMode').addEventListener('change',compTable);
+  $('compPct').addEventListener('input',compTable);$('compSeed').addEventListener('input',compTable);$('compLev').addEventListener('input',compTable);$('compSize').addEventListener('input',compTable);$('compMode').addEventListener('change',compTable);compUi();
   $('btSave').addEventListener('click',saveData);
   $('btCopy').addEventListener('click',copySummary);
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});$('tfTools').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)});['indTog','alarmTog'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)}));
