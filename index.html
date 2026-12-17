@@ -236,7 +236,7 @@ button:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 .cfgrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;font-size:14px;border-bottom:1px solid var(--hair)}
 .cfgrow.chg>span:first-child{color:var(--warn)}
 .cfgx{display:block;font-size:12px;color:var(--mute);margin-top:3px;line-height:1.45;white-space:normal}.cfgchk b{font-weight:500}.cfgchk small{display:block;font-size:12px;color:var(--mute);margin-top:3px;line-height:1.45}.cfgchk.chg b{color:var(--warn)}
-.cfgsub{padding:6px 0 6px 14px;font-size:13px;border-bottom:1px dashed var(--hair)}.cfgsub>span:first-child{color:var(--mute)}.cfgsub.chg>span:first-child{color:var(--warn)}.cfgsec{margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.cfgsech{display:flex;align-items:center;gap:8px;width:100%;padding:11px 12px;background:var(--in);border:0;border-left:4px solid var(--brand);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.cfgsech b{flex:1;font-size:15px;font-weight:700}.cfgsech i{font-style:normal;color:var(--brand);width:1em}.cfgsech small{font-size:12px;color:var(--brand);background:rgba(252,213,53,.12);border-radius:10px;padding:2px 8px}.cfgsecb{padding:0 12px}.cfgsec.fold .cfgsecb{display:none}.pgcard{padding:0;overflow:hidden;border:1px solid var(--line)}.pgcard>.cfgsecb{padding:6px 16px 12px}#rk .cfgsecb{padding:2px 12px 12px}#nowRows .cfgsec{margin-top:10px}#nowRows .cfgsecb{padding:4px 12px 8px}.cfggrp{border-bottom:1px solid var(--hair)}.cfgsecb>.cfggrp:last-child{border-bottom:0}.cfggrp>.cfgrow:last-child{border-bottom:0}.cfggrp.off .cfgsub{opacity:.45}
+.cfgsub{padding:6px 0 6px 14px;font-size:13px;border-bottom:1px dashed var(--hair)}.cfgsub>span:first-child{color:var(--mute)}.cfgsub.chg>span:first-child{color:var(--warn)}.cfgsec{margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.cfgsech{display:flex;align-items:center;gap:8px;width:100%;padding:11px 12px;background:var(--in);border:0;border-left:4px solid var(--brand);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.cfgsech b{flex:1;font-size:15px;font-weight:700}.cfgsech i{font-style:normal;color:var(--brand);width:1em}.cfgsech small{font-size:12px;color:var(--brand);background:rgba(252,213,53,.12);border-radius:10px;padding:2px 8px}.cfgsecb{padding:0 12px}.cfgsec.fold .cfgsecb{display:none}.pgcard{padding:0;overflow:hidden;border:1px solid var(--line)}.pgcard>.cfgsecb{padding:6px 16px 12px}#rk .cfgsecb{padding:2px 12px 12px}#nowRows .cfgsec,#mkRows .cfgsec{margin-top:10px}#nowRows .cfgsecb,#mkRows .cfgsecb{padding:4px 12px 8px}.cfggrp{border-bottom:1px solid var(--hair)}.cfgsecb>.cfggrp:last-child{border-bottom:0}.cfggrp>.cfgrow:last-child{border-bottom:0}.cfggrp.off .cfgsub{opacity:.45}
 .rnote{font-size:12px;color:var(--mute);margin:10px 0 0;line-height:1.5}
 .cfgin{display:flex;align-items:center;gap:6px;flex:none}
 .cfgrow input[type=checkbox]{width:20px;height:20px;accent-color:var(--brand);flex:none}
@@ -553,6 +553,12 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
         <div class="row"><span>다음 진입 신호</span><span id="rNext" style="text-align:right">—</span></div>
         <div class="row"><span>조기 진입</span><span id="rEarly" style="white-space:normal;text-align:right">—</span></div>
       </div>
+      <div class="card" id="prepCard">
+        <h2>신호 준비 상태 <small id="prepSub"></small></h2>
+        <p class="btd" style="margin:0 0 8px">신호가 나기 전에 단타 180선 진입 조건을 하나씩 보여 줘요. 지금 만들어지는 봉 기준이라 봉이 닫힐 때까지 바뀔 수 있어요.</p>
+        <div class="prepst" id="prepSt">—</div>
+        <div id="prepSides"></div>
+      </div>
       <div class="card">
         <h2>진입 위치 (최근 확정 신호)</h2>
         <div class="row"><span>적용 규칙</span><span id="prule">—</span></div>
@@ -564,6 +570,11 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
         <div class="row"><span>추가 진입</span><span id="padd" style="white-space:normal;text-align:right">—</span></div>
         <div class="row"><span>상태</span><span id="pres">—</span></div>
         <div class="row"><span>화면에 불러온 기간 성적</span><span id="pstat">—</span></div>
+      </div>
+      <div class="card" id="logCard">
+        <h2>최근 신호</h2>
+        <p class="btd" style="margin:6px 0 4px">지금 보고 있는 차트에서 난 신호예요. 필터에 걸려 패스한 신호도 함께 보여요.</p>
+        <ul class="log" id="log"><li><span></span><span style="color:var(--mute)">아직 없음</span><span></span></li></ul>
       </div>
   </div>
 </div>
@@ -596,6 +607,12 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
         <div id="nowRows"></div>
         <p class="cnote" id="nowNote" hidden></p>
       </div>
+      <div class="card" id="mktCard">
+        <h2>시장 데이터 <small id="mkSub">바이낸스 선물 · 1분마다 갱신</small></h2>
+        <div class="state" id="mkSum" style="font-size:16px">—</div>
+        <div id="mkRows"></div>
+        <p class="cnote" id="mkNote" hidden></p>
+      </div>
   </div>
 </div>
 <div id="pgTop" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgTopT">
@@ -616,22 +633,7 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
         <div class="sethead" style="font-size:15px"><h2 style="margin:0">신호 알람</h2><span class="alarmtog" id="alarmTog"><button data-a="alarm" id="alarmBtn" aria-pressed="false" title="감시 종목에 신호가 나면 알림">🔔 알람 켜기</button></span></div>
         <div class="live" id="alarmInfo">꺼짐</div>
         <ul class="log" id="alarmLog"></ul>
-      </div>
-      <div class="card" id="prepCard">
-        <h2>신호 준비 상태 <small id="prepSub"></small></h2>
-        <p class="btd" style="margin:0 0 8px">신호가 나기 전에 단타 180선 진입 조건을 하나씩 보여 줘요. 지금 만들어지는 봉 기준이라 봉이 닫힐 때까지 바뀔 수 있어요.</p>
-        <div class="prepst" id="prepSt">—</div>
-        <div id="prepSides"></div>
-        <div class="nearbox">
-          <label class="nearh" for="nearOn"><b>신호 임박 알람</b> <span><input type="checkbox" id="nearOn"> 켜기</span></label>
-          <label class="btd" for="nearPct" style="display:block;margin-top:6px">거래량을 빼고 진입 조건(선진입 점수 기준)이 되고 진입가까지 <input id="nearPct" inputmode="decimal" value="0.3"> % 이내면 미리 알려요</label>
-          <p class="btd" id="nearInfo" style="margin:6px 0 0">위 신호 알람이 켜져 있을 때 감시 종목을 3분마다 확인해요. 같은 쪽은 신호가 나거나, 가격이 기준의 2배 넘게 멀어지거나, 돌파 조건이 깨질 때까지 다시 알리지 않아요. 앱이 닫혀 있을 땐 알람 서버가 15분마다 공통 설정으로 확인해서 보내요.</p>
-        </div>
-      </div>
-      <div class="card" id="logCard">
-        <h2>최근 신호</h2>
-        <p class="btd" style="margin:6px 0 4px">지금 보고 있는 차트에서 난 신호예요. 필터에 걸려 패스한 신호도 함께 보여요.</p>
-        <ul class="log" id="log"><li><span></span><span style="color:var(--mute)">아직 없음</span><span></span></li></ul>
+        <p class="btd" style="margin:8px 0 0">감시 종목·알림 종류·신호 임박 알람은 ⚙ 설정 &gt; 알람에서 바꿔요. 신호 준비 상태와 최근 신호는 추세 분석에 있어요.</p>
       </div>
   </div>
 </div>
@@ -690,6 +692,12 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
       <div class="np"><input id="alarmIn" placeholder="예: SUI" autocapitalize="characters" style="width:7em;text-align:left"><button class="btn2" id="alarmAdd" type="button">종목 추가</button></div>
       <div class="np"><label><input type="checkbox" id="alarmEarly"> 선진입 신호 알림</label><label><input type="checkbox" id="alarmConf"> 확정 신호 알림</label><label><input type="checkbox" id="alarmExit"> 청산 신호도 알림</label><label><input type="checkbox" id="alarmSound"> 소리</label><button class="btn2" id="alarmTest" type="button">알림 시험</button></div>
       <div class="np" id="alarmStat" style="font-size:13px"></div>
+    </div>
+    <h3>신호 임박 알람</h3>
+    <div class="nearbox" id="nearBox">
+          <label class="nearh" for="nearOn"><b>신호 임박 알람</b> <span><input type="checkbox" id="nearOn"> 켜기</span></label>
+          <label class="btd" for="nearPct" style="display:block;margin-top:6px">거래량을 빼고 진입 조건(선진입 점수 기준)이 되고 진입가까지 <input id="nearPct" inputmode="decimal" value="0.3"> % 이내면 미리 알려요</label>
+          <p class="btd" id="nearInfo" style="margin:6px 0 0">알람 페이지의 신호 알람이 켜져 있을 때 감시 종목을 3분마다 확인해요. 같은 쪽은 신호가 나거나, 가격이 기준의 2배 넘게 멀어지거나, 돌파 조건이 깨질 때까지 다시 알리지 않아요. 앱이 닫혀 있을 땐 알람 서버가 15분마다 공통 설정으로 확인해서 보내요.</p>
     </div>
     </div>
     <div class="cfgfoot"><button class="btn2" id="cfgReset" title="필터·ADX 값을 기본값으로 채워요 (저장해야 반영)">기본값으로</button><span id="cfgSaveMsg" class="live"></span><button class="btn" id="cfgSave" disabled>저장</button></div>
