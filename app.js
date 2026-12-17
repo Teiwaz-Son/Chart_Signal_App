@@ -237,12 +237,12 @@ const CFG=[
   {k:'addMax',t:'f',g:'4시간 진입·손절 (스윙)',l:'추가 진입 최대 횟수',d:3,lo:0,hi:10,st:1,u:'번',set:v=>ADD_MAX=v},
   {k:'addSz',t:'f',g:'4시간 진입·손절 (스윙)',l:'추가 1번 최대 물량 (첫 진입 대비)',d:0.5,lo:0.05,hi:2,st:0.05,u:'배',set:v=>ADD_SZ=v},
   {k:'dayMaD',t:'f',g:F15,l:'이평 필터 · 일봉 이평 기간',d:30,lo:2,hi:400,st:1,u:'일',set:v=>DAY_MA_D=v},
-  {k:'dayDev',t:'f',g:F15,l:'이평 필터 · 이평에서 멀면 건너뜀',d:5,lo:0,hi:50,st:0.5,u:'%',x:'이평에서 이 % 넘게 멀면 진입 안 함 (0 = 안 씀)',set:v=>DAY_DEV=v/100},
-  {k:'dayDevReL',t:'f',g:F15,l:'이평 필터 · 롱: 아주 멀면 다시 진입',d:0,lo:0,hi:100,st:0.5,u:'%',x:'이평에서 이 % 넘게 멀어지면 다시 롱 허용 (0 = 안 씀). 백테스트: 2025년 이후 효과 없음',set:v=>DAY_DEV_RL=v/100},
-  {k:'dayDevReS',t:'f',g:F15,l:'이평 필터 · 숏: 아주 멀면 다시 진입',d:0,lo:0,hi:100,st:0.5,u:'%',x:'이평에서 이 % 넘게 멀어지면 다시 숏 허용 (0 = 안 씀). 백테스트: 10%면 2025년 이후 +53R (거의 한 거래)',set:v=>DAY_DEV_RS=v/100},
-  {k:'dayBelowL',t:'f',g:F15,l:'이평 필터 · 롱: 이평 아래도 진입',d:0,lo:0,hi:100,st:0.5,u:'%',x:'이평 아래 이 %까지 롱 허용 (0 = 이평 위에서만). 백테스트: 효과 대부분 2020년',set:v=>DAY_SIDE_L=-v/100},
-  {k:'dayFarL',t:'f',g:F15,l:'이평 필터 · 롱: 이평 아래로 아주 멀면 진입 (과매도 역진입)',d:0,lo:0,hi:100,st:0.5,u:'%',x:'이평 아래로 이 % 이상 떨어지면 롱 허용 (0 = 안 씀). "이평 아래도 진입"과 따로 동작해서, 그 칸을 0으로 두면 이평 위 또는 이 % 이상 아래에서만 롱. 백테스트(이평 아래도 진입 0): 20%면 7년에 7번 +5R',set:v=>DAY_FAR_L=v/100},
-  {k:'dayAboveS',t:'f',g:F15,l:'이평 필터 · 숏: 이평 위도 진입',d:0,lo:0,hi:100,st:0.5,u:'%',x:'이평 위 이 %까지 숏 허용 (0 = 이평 아래에서만). 백테스트: 차이 거의 없음',set:v=>DAY_SIDE_S=v/100},
+  {k:'dayDev',t:'f',g:F15,l:'이평 필터 · 이평 위 롱진입 제외 (숏은 아래 · 이 % 넘게 멀면)',d:5,lo:0,hi:50,st:0.5,u:'%',x:'롱은 이평 위로, 숏은 이평 아래로 이 % 넘게 멀면 진입 안 함 (0 = 안 씀). 아래 "아주 멀면 다시 진입"을 넘으면 다시 허용',set:v=>DAY_DEV=v/100},
+  {k:'dayDevReL',t:'f',g:F15,l:'이평 필터 · 롱: 이평 위로 아주 멀면 다시 진입 (이 % 이상)',d:0,lo:0,hi:100,st:0.5,u:'%',x:'이평에서 이 % 넘게 멀어지면 다시 롱 허용 (0 = 안 씀). 백테스트: 2025년 이후 효과 없음',set:v=>DAY_DEV_RL=v/100},
+  {k:'dayDevReS',t:'f',g:F15,l:'이평 필터 · 숏: 이평 아래로 아주 멀면 다시 진입 (이 % 이상)',d:0,lo:0,hi:100,st:0.5,u:'%',x:'이평에서 이 % 넘게 멀어지면 다시 숏 허용 (0 = 안 씀). 백테스트: 10%면 2025년 이후 +53R (거의 한 거래)',set:v=>DAY_DEV_RS=v/100},
+  {k:'dayBelowL',t:'f',g:F15,l:'이평 필터 · 롱: 이평선 아래 롱진입 허용 (이 %까지)',d:0,lo:0,hi:100,st:0.5,u:'%',x:'이평 아래 이 %까지 롱 허용 (0 = 이평 위에서만). 백테스트: 효과 대부분 2020년',set:v=>DAY_SIDE_L=-v/100},
+  {k:'dayFarL',t:'f',g:F15,l:'이평 필터 · 롱: 이평선 아래 롱진입 기준 (과매도 역진입 · 이 % 이상)',d:0,lo:0,hi:100,st:0.5,u:'%',x:'이평 아래로 이 % 이상 떨어지면 롱 허용 (0 = 안 씀). "이평선 아래 롱진입 허용"과 따로 동작해서, 그 칸을 0으로 두면 이평 위 또는 이 % 이상 아래에서만 롱. 백테스트(이평선 아래 롱진입 허용 0): 20%면 7년에 7번 +5R',set:v=>DAY_FAR_L=v/100},
+  {k:'dayAboveS',t:'f',g:F15,l:'이평 필터 · 숏: 이평선 위 숏진입 허용 (이 %까지)',d:0,lo:0,hi:100,st:0.5,u:'%',x:'이평 위 이 %까지 숏 허용 (0 = 이평 아래에서만). 백테스트: 차이 거의 없음',set:v=>DAY_SIDE_S=v/100},
   {k:'trixN',t:'f',g:F15,l:'TRIX 필터 · TRIX 기간',d:15,lo:2,hi:200,st:1,u:'봉',set:v=>TRIX_N=v},
   {k:'volK',t:'f',g:F15,l:'거래량 필터 · 돌파 봉 거래량이 직전 20봉 평균의 이만큼 이상',d:1.5,lo:0.5,hi:10,st:0.1,u:'배',set:v=>VOL_K=v},
   {k:'dayAdxMin',t:'f',g:F15,l:'ADX 진입 허용 기준선',d:22,lo:1,hi:80,st:1,u:'이상',set:v=>DAY_ADX_MIN=v},
@@ -594,7 +594,7 @@ const trixOf=(c,n)=>{const e=ema(ema(ema(c.map(Math.log),n),n),n);return e.map((
 // 한 번 알리면 신호가 나거나, 가격이 2×pct% 넘게 멀어지거나, 돌파 조건이 깨질 때까지 같은 쪽으로는 다시 안 알림 (필터가 깜빡여도 반복 안 함)
 // 일봉 이평 거리 조건: g = (가격−이평)/이평. 거리 기준 이내면 통과, 다시 허용 거리(롱·숏 따로, 0 = 안 씀) 이상 벌어져도 통과
 const sideOk=(g,up)=>{const sl=R_FDEV?DAY_SIDE_L:0,ss=R_FDEV?DAY_SIDE_S:0;return up?(g>sl||(R_FDEV&&DAY_FAR_L>0&&g<=-DAY_FAR_L)):g<ss},sideTxt=up=>{const v=R_FDEV?(up?DAY_SIDE_L:DAY_SIDE_S):0,a=+(Math.abs(v)*100).toFixed(1);return v===0?(up?'위':'아래'):up?`아래 ${a}%부터 위`:`위 ${a}%부터 아래`};
-const devRe=up=>up?DAY_DEV_RL:DAY_DEV_RS,devOk=(g,up)=>{if(up?g<0:g>0)return true; // 반대쪽(롱 이평 아래·숏 이평 위) 거리는 '이평 아래도/위도 진입' 칸이 정함
+const devRe=up=>up?DAY_DEV_RL:DAY_DEV_RS,devOk=(g,up)=>{if(up?g<0:g>0)return true; // 반대쪽(롱 이평 아래·숏 이평 위) 거리는 '이평선 아래 롱진입 허용·위 숏진입 허용' 칸이 정함
   const a=Math.abs(g),re=devRe(up);return !(a>DAY_DEV)||(re>0&&a>=re)},devTxt=up=>{const re=devRe(up);return `${+(DAY_DEV*100).toFixed(1)}% 이내${re>0?` 또는 ${+(re*100).toFixed(1)}% 이상`:''}`};
 function dayScore(ch,bo,volOk){let sc=bo?DAY_W.buf:0,tot=DAY_W.buf;ch.forEach(x=>{const w=DAY_W[x.id==='m30'?'side':x.id]||0;tot+=w;if(x.ok||(volOk&&x.id==='vol'))sc+=w});return tot?sc/tot*100:100}
 function nearStep(fired,x,pos,pct){const on=!pos&&x.fresh&&x.go&&x.dist<=pct/100;
