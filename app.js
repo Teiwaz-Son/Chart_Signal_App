@@ -433,6 +433,14 @@ const SYM_P={XRPUSDT:{atr:2,noVol:true,noMacro:true,noMa:true}}; // XRP는 30일
 // 단타 종목별 기본값: 공통 설정을 쓰고 TRIX 기간을 기본(15)으로 둔 종목에만 적용. '따로 저장'한 종목은 저장한 값을 씀
 // ZEC: TRIX 9 (2020~2026 ZEC 선물 15분봉 백테스트: 2024년까지 +23R→+144R, 2025년부터 +248R→+251R, 이웃값 8·10도 비슷)
 const DAY_SYM={ZECUSDT:{trixN:9}};
+// 종목별 단타 전략 켜기/끄기: e180 = 180선 단타, ebo = 8일 신고가 돌파 롱. 설정 > 단타 맨 위에서 종목마다 바꿀 수 있고, 안 바꾼 종목은 아래 기본값
+// 기본값: 2020~2026.12 바이낸스 선물 15분봉 백테스트에서 2024년까지와 2025년 이후가 둘 다 플러스인 전략만 켬 (표에 없는 종목은 둘 다 켬)
+// 단타(2024까지/2025~): ETH −72/+59 · XRP +46/−2 · POL +9/−21 · SOL +3/−37 · ADA +76/−28 → 끔 | DOT +61/+5 · ZEC +14/+131 · LINK +50/+38 → 켬
+// 롱: DOT −6/−45 · ZEC −149/+252 → 끔 | ETH +283/+128 · XRP +136/+81 · SOL +197/+58 · ADA +427/+10 · POL +36/+11 · LINK +59/+71 → 켬 · RIVER는 2025년 10월부터라 2025~만 봄
+const SYM_STRAT_DEF={ETHUSDT:{e180:0},XRPUSDT:{e180:0},POLUSDT:{e180:0},SOLUSDT:{e180:0},ADAUSDT:{e180:0},DOTUSDT:{ebo:0},ZECUSDT:{ebo:0}};
+let symStratV={};try{symStratV=JSON.parse(localStorage.getItem('btcSymStrat')||'{}')||{}}catch(e){}
+const symStrat=(s=symbol)=>{const d=SYM_STRAT_DEF[s]||{},u=symStratV[s]||{},g=k=>u[k]!=null?!!u[k]:d[k]!=null?!!d[k]:true;return{e180:g('e180'),ebo:g('ebo'),def:{e180:d.e180!=null?!!d.e180:true,ebo:d.ebo!=null?!!d.ebo:true}}};
+const e180Now=()=>R_E180&&symStrat().e180,eboNow=()=>R_EBO&&symStrat().ebo;
 const dayTrixN=()=>{const o=DAY_SYM[symbol];return o&&o.trixN&&TRIX_N===15&&!profHas(symbol)?o.trixN:TRIX_N};
 let maOn=true,maOnD=true; // 이평 필터 (maOn 스윙 4시간 · maOnD 단타 15분). 끄면 예전 규칙: ATR 손절, 방향 제한 없음
 const symP=()=>Object.assign({atr:ATR_K,noVol:false,noMacro:false},SYM_P[symbol]||{},maOn?{}:{noMa:true});
@@ -544,7 +552,8 @@ const trixOf=(c,n)=>{const e=ema(ema(ema(c.map(Math.log),n),n),n);return e.map((
 function dayScore(ch,bo,volOk){let sc=bo?DAY_W.buf:0,tot=DAY_W.buf;ch.forEach(x=>{const w=DAY_W[x.id==='m30'?'side':x.id]||0;tot+=w;if(x.ok||(volOk&&x.id==='vol'))sc+=w});return tot?sc/tot*100:100}
 function nearStep(fired,x,pos,pct){const on=!pos&&x.fresh&&x.go&&x.dist<=pct/100;
   if(fired)return{fire:false,fired:!(pos||!x.fresh||x.dist>2*pct/100)};return{fire:on,fired:on}}
-function dayAnalyse(B,opt){
+function dayAnalyse(B,opt){const ss=symStrat(),e=R_E180,b=R_EBO;R_E180=e&&ss.e180;R_EBO=b&&ss.ebo;try{return dayAnalyse0(B,opt)}finally{R_E180=e;R_EBO=b}}
+function dayAnalyse0(B,opt){
   // opt.live: 마지막 봉은 아직 만들어지는 봉 → 거래는 그 앞 봉까지만 계산하고, 마지막 봉으로 '신호 준비 상태'(prep)를 만듦
   // opt.near: 과거 봉마다 '신호 임박'이 켜진 순간을 모음 (임박 기준 %)
   opt=opt||{};  // 설정 > 규칙에서 체크한 진입(180선 돌파 · 변동성 돌파)·필터·청산·자금관리 규칙을 조합
@@ -883,7 +892,7 @@ function prepDraw(force){if($('pgAlarm').hidden)return;const now=Date.now();
   const st=$('prepSt'),box=$('prepSides');$('prepSub').textContent=`${base()} · 단타 15분봉`;box.replaceChildren();
   const say=t=>{st.replaceChildren(t)};
   if(!dayOn)return say('단타 모드에서 보여요. 지금은 스윙 4시간봉이에요.');
-  if(!R_E180)return say('설정 > 단타에서 180선 진입이 꺼져 있어요.');
+  if(!e180Now())return say(R_E180?`설정 > 단타에서 ${base()}의 180선 단타가 꺼져 있어요.`:'설정 > 단타에서 180선 진입이 꺼져 있어요.');
   const LV=liveAn();if(!LV)return say('봉을 불러오는 중이에요.');
   const {a,f,px}=LV,pr=a&&a.prep;if(!pr)return say('계산할 봉이 모자라요.');
   const left=Math.max(0,Math.ceil((f.t-KST+DAY_IV-Date.now()/1000)/60)),l=document.createElement('span'),r=document.createElement('small');
@@ -1277,7 +1286,8 @@ function sigCard(){const el=$('ppoc');if(!el)return;const T=plan;const p=T&&pocO
   const d=(p-T.en)/T.en*100;el.textContent=`${fmt(p)} (진입가 대비 ${d>=0?'+':''}${d.toFixed(2)}%)`}
 const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
 const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+')'} ${adxMinNow()} 이상`,ML=`${maDNow()}일선`,B=+(DAY_BUF*100).toFixed(2),cs=CFG.some(c=>!c.disp&&cfgV[c.k]!==c.d)?' · 설정 바꿈':'';if(dayOn)return dayRule(AX,ML,B,cs);const p=symP();return `스윙 돌파(앞뒤 ${PIV}봉)${S_FADX?' · '+AX:' · ADX 조건 없음'}${p.noVol||!S_FVOL?' · 거래량 조건 없음':''}${S_FDI?' · DI 방향 맞을 때만':''}${S_FTRIX?` · TRIX(${TRIX_N}) 0 위 롱만·아래 숏만`:''}${p.noMa?' · 손절 ATR×'+p.atr:` · ${ML} 위 롱만·아래 숏만${S_FDEV?` · ${ML}에서 ${+(MA_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`:''} · 손절은 종가 ${ML} 이탈`}${S_RE?` · 재진입은 ${+(RE_MIN*100).toFixed(1)}% 앞에서`:' · 재진입 안 함'}${S_ADD?` · 추가 진입 최대 ${ADD_MAX}번`:' · 추가 진입 안 함'}${p.noMacro||!S_FMAC?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}${cs}`};
-const dayRule=(AX,ML,B,cs)=>{const E=[R_E180&&`종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입${DAY_SC<100?` (${DAY_SC}점부터 선진입)`:' (선진입 끔)'}`,R_EVB&&`변동성 돌파 롱 (시가 + 어제 폭×${VB_K} 넘으면, 오전 9시부터 ${VB_WIN}시간 안)`,R_EBO&&`${BO_D}일 신고가 돌파 롱 (거래량 ${VOL_K}배${BO_MA?`, 일봉 ${BO_MA}일선 위`:''}, 단타와 따로 · 손절 ${BO_SL}R · ${BO_X}일 저가 이탈 청산 · 증거금 단타의 ${BO_SZ}%)`].filter(Boolean);
+const dayRule=(AX,ML,B,cs)=>{const ss=symStrat(),e=R_E180,b=R_EBO;R_E180=e&&ss.e180;R_EBO=b&&ss.ebo;try{return dayRule0(AX,ML,B,cs)}finally{R_E180=e;R_EBO=b}};
+const dayRule0=(AX,ML,B,cs)=>{const E=[R_E180&&`종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입${DAY_SC<100?` (${DAY_SC}점부터 선진입)`:' (선진입 끔)'}`,R_EVB&&`변동성 돌파 롱 (시가 + 어제 폭×${VB_K} 넘으면, 오전 9시부터 ${VB_WIN}시간 안)`,R_EBO&&`${BO_D}일 신고가 돌파 롱 (거래량 ${VOL_K}배${BO_MA?`, 일봉 ${BO_MA}일선 위`:''}, 단타와 따로 · 손절 ${BO_SL}R · ${BO_X}일 저가 이탈 청산 · 증거금 단타의 ${BO_SZ}%)`].filter(Boolean);
   const F=[R_FADX&&AX,maOnD&&`일봉 ${ML} 위 롱만·아래 숏만`,R_FDEV&&DAY_DEV>0&&`${ML}에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`,R_FDI&&'DI 방향 맞을 때만',R_FTRIX&&`TRIX(${dayTrixN()}) 0 위 롱만·아래 숏만${dayTrixN()!==TRIX_N?' ('+base()+' 전용 설정)':''}`,R_FVOL&&`돌파 봉 거래량 20봉 평균 ${VOL_K}배 이상`,R_FS100&&`숏은 일봉 ${S100_N}일선 아래에서만`].filter(Boolean);
   const X=[R_E180&&`종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산 (고정 손절 없음)`,R_EVB&&`변동성 돌파는 손절 진입가 − 어제 폭×${VB_SL} · 다음날 오전 9시 일봉 마감 때 청산`,R_XSTOP&&R_E180&&`180선 거래 고정 손절 ${HS_K}R`,R_XHOLD&&R_E180&&`반대 DI가 진입 봉 순방향 DI를 넘기 전엔 손절 보류 (비상 ${HOLD_E}R)`,R_XHR&&R_E180&&`진입 봉 고가(숏은 저가) 돌파 뒤 되돌릴 때 DI 차이 ${HR_GAP} 미만이면 청산`,R_XAV&&R_E180&&`ADX ${AV_T} 넘고 ${AV_D} 꺾이면 최대 수익(${AV_MIN}R 이상)의 ${Math.round(AV_F*100)}% 지키기`,R_MADD&&`수익 ${PYR_R}R마다 ${PYR_SZ}배 추가 진입 (최대 ${PYR_MAX}번)`].filter(Boolean);
   return ['단타 15분봉',E.join(' 또는 ')||'진입 규칙 없음',...F,...X,R_E180&&'1R = 15분봉 ATR×1.5',R_EVB&&'변동성 돌파 1R = 손절 폭'].filter(Boolean).join(' · ')+cs};
@@ -1775,7 +1785,13 @@ function profLoad(){
   [['maBtn',myOn],['netBtn',netOn],['hmBtn',hmOn],['vpBtn',vpOn],['earlyBtn',earlyOn],['adxBtn',adxOn]].forEach(([id,v])=>$(id).setAttribute('aria-pressed',v));
   adxLayout();if(!vpOn)vpStatus(0);if(window.TA&&chart)taReload();
 }
-function profUi(){const nm=base();$('profNm').textContent=nm;const on=profHas(symbol);$('profOn').checked=on;
+function symStratUi(){const nm=base(),ss=symStrat(),a=$('symE180'),b=$('symEbo');if(!a)return;a.checked=ss.e180;b.checked=ss.ebo;$('symStNm').textContent=nm;
+  const dd=[ss.def.e180?'':'180선 단타 끔',ss.def.ebo?'':'8일 돌파 롱 끔'].filter(Boolean).join(' · ');
+  $('symStSub').textContent=`종목마다 따로, 누르면 바로 반영돼요 · 백테스트 기본값: ${dd||'둘 다 켬'}${ss.e180!==ss.def.e180||ss.ebo!==ss.def.ebo?' · 지금은 직접 바꾼 값이에요':''}${!R_E180||!R_EBO?' · 아래 진입 규칙에서 끈 전략은 모든 종목에서 꺼져요':''}`}
+function symStratSet(){const s=symbol,ss=symStrat(),v={e180:$('symE180').checked?1:0,ebo:$('symEbo').checked?1:0};
+  if(!!v.e180===ss.def.e180&&!!v.ebo===ss.def.ebo)delete symStratV[s];else symStratV[s]=v;try{localStorage.setItem('btcSymStrat',JSON.stringify(symStratV))}catch(e){}
+  symStratUi();if(bars.length){render();head();btStale()}}
+function profUi(){symStratUi();const nm=base();$('profNm').textContent=nm;const on=profHas(symbol);$('profOn').checked=on;
   $('profSub').textContent=on?`${nm}을(를) 보는 동안 바꾸는 설정은 ${nm}에만 저장돼요`:'꺼져 있으면 이 종목도 공통 설정을 써요';
   $('profTag').hidden=!on;
   const o=profSyms.filter(s=>s!==symbol).map(s=>s.replace(/USDT$/,''));$('profList').textContent=o.length?'따로 저장한 다른 종목: '+o.join(', '):''}
@@ -1812,6 +1828,7 @@ function menuInit(){
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pgCur&&$('setPage').hidden&&$('symPage').hidden)pgOpen(null)});
   $('pgTop').addEventListener('click',e=>{if(e.target.closest('.toprow:not(.tophead)'))setTimeout(()=>pgOpen(null),0)}); // Top10에서 종목을 고르면 차트로
   $('profOn').addEventListener('change',e=>profSet(e.target.checked));
+  ['symE180','symEbo'].forEach(id=>$(id)&&$(id).addEventListener('change',symStratSet));
   // 큰 가격이 화면 밖으로 나가면 메뉴 줄 옆에 작은 가격
   const px=$('px'),mini=$('pxMini'),cp=()=>{mini.textContent=px.textContent==='—'?'':px.textContent;mini.style.color=$('chg').style.color||''};
   new MutationObserver(cp).observe(px,{childList:true,characterData:true,subtree:true});new MutationObserver(cp).observe($('chg'),{attributes:true,childList:true,subtree:true});
