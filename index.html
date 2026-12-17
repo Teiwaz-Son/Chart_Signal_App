@@ -374,6 +374,7 @@ aside{display:flex;flex-direction:column;gap:8px}
 .flash{animation:flash 1.4s ease-out}
 .profbox{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0 2px;padding:10px 12px;background:var(--bg);border-radius:10px;cursor:pointer;font-size:14px}
 .profbox small{display:block;font-size:12px;color:var(--mute);margin-top:2px}.profbox small:empty{display:none}
+.symst{margin:6px 0 12px}.symst>b{font-size:14px}.symst>small{display:block;font-size:12px;color:var(--mute);margin-top:2px}
 .profbox input{width:22px;height:22px;accent-color:var(--brand);flex:none}
 body.fsOn .stick{visibility:hidden}
 /* 메뉴에서 여는 페이지 (추세 분석·시황 분석·Top10·알람) */
@@ -617,7 +618,7 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
     <label class="profbox" for="profOn"><span><b><span id="profNm">BTC</span> 전용 설정으로 따로 저장</b><small id="profSub">꺼져 있으면 이 종목도 공통 설정을 써요</small><small id="profList"></small></span><input type="checkbox" id="profOn"></label>
     <div class="tabs" id="setTabs" role="group" aria-label="설정 묶음" style="margin-top:8px"><button data-t="sw" aria-pressed="true">스윙</button><button data-t="day" aria-pressed="false">단타</button><button data-t="i" aria-pressed="false">보조지표</button><button data-t="a" aria-pressed="false">알람</button></div>
     <div data-tab="sw"><p class="rnote">스윙(4시간봉) 규칙이에요. 규칙을 켜고 끄는 칸 바로 아래에 그 규칙의 숫자 값이 있어요. 기본값은 예전 스윙 동작 그대로예요. 저장하면 차트 신호·알람·과거 데이터 분석에 바로 반영돼요.</p><div id="cfgSw"></div></div>
-    <div data-tab="day" hidden><p class="rnote">단타(15분봉) 규칙이에요. 진입은 하나 이상 골라요. 필터·청산·자금관리는 켠 것이 모든 진입에 더해져요. 진입 규칙을 둘 다 켜면 포지션을 규칙마다 따로 들어요. 규칙 바로 아래에 그 규칙의 숫자 값이 있어요.</p><div id="cfgDay"></div></div>
+    <div data-tab="day" hidden><div class="symst"><b><span id="symStNm">BTC</span>에서 쓸 단타 전략</b><small id="symStSub"></small><label class="profbox" for="symE180"><span><b>180선 단타 (롱·숏)</b></span><input type="checkbox" id="symE180"></label><label class="profbox" for="symEbo"><span><b>8일 신고가 돌파 롱</b></span><input type="checkbox" id="symEbo"></label></div><p class="rnote">단타(15분봉) 규칙이에요. 진입은 하나 이상 골라요. 필터·청산·자금관리는 켠 것이 모든 진입에 더해져요. 진입 규칙을 둘 다 켜면 포지션을 규칙마다 따로 들어요. 규칙 바로 아래에 그 규칙의 숫자 값이 있어요.</p><div id="cfgDay"></div></div>
     <div data-tab="i" hidden>
     <h3>차트에 표시 <span class="live">누르면 바로 켜지고 꺼져요</span></h3>
     <div class="indtog" id="indTog">
@@ -743,6 +744,6 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=2"></script>
-<script src="app.js?v=115"></script>
+<script src="app.js?v=116"></script>
 
 </html>
