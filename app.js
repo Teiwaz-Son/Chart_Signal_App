@@ -2265,6 +2265,10 @@ init();
   // 데스크톱 Ctrl+휠 확대도 차트 밖에선 막음
   document.addEventListener('wheel',e=>{if(e.ctrlKey&&!inChart(e))e.preventDefault()},{passive:false});
 }
+// 줄 전체를 감싼 label 때문에 글자나 빈 곳만 눌러도 입력칸이 선택되고 키보드가 뜨던 것 막기.
+// 체크박스는 글자를 눌러도 켜지고 꺼지게 그대로 두고, 숫자·글자 입력칸과 고르기 칸은 그 칸을 직접 눌렀을 때만 선택됨
+document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;const lb=t.closest('label');if(!lb||t.closest('input,select,textarea,button,a'))return;
+  const c=lb.control;if(c&&(c.tagName==='SELECT'||c.tagName==='TEXTAREA'||(c.tagName==='INPUT'&&!/^(checkbox|radio|color|button|submit|reset|file)$/.test(c.type))))e.preventDefault()},true);
 // 새 버전이 올라오면 자동으로 받아서 새로고침 (앱을 켜 둔 채로 다시 열 때도 확인). 과거 분석이 돌고 있으면 끝난 뒤에
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>{
   const had=!!navigator.serviceWorker.controller;let want=false;
