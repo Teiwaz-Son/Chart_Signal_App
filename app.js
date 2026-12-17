@@ -237,12 +237,12 @@ const CFG=[
   {k:'addMax',t:'f',g:'4시간 진입·손절 (스윙)',l:'추가 진입 최대 횟수',d:3,lo:0,hi:10,st:1,u:'번',set:v=>ADD_MAX=v},
   {k:'addSz',t:'f',g:'4시간 진입·손절 (스윙)',l:'추가 1번 최대 물량 (첫 진입 대비)',d:0.5,lo:0.05,hi:2,st:0.05,u:'배',set:v=>ADD_SZ=v},
   {k:'dayMaD',t:'f',g:F15,l:'이평 필터 · 일봉 이평 기간',d:30,lo:2,hi:400,st:1,u:'일',set:v=>DAY_MA_D=v},
-  {k:'dayAboveL',t:'f',g:F15,l:'이평 필터 · 롱: 이평 위로',d:5,lo:0,hi:100,st:0.5,u:'%',x:'이평 위 이 %까지 롱 (0 = 제한 없음)',set:v=>DAY_FAR_L=v/100},
-  {k:'dayBelowS',t:'f',g:F15,l:'이평 필터 · 숏: 이평 아래로',d:5,lo:0,hi:100,st:0.5,u:'%',x:'이평 아래 이 %까지 숏 (0 = 제한 없음)',set:v=>DAY_FAR_S=v/100},
-  {k:'dayBelowL',t:'f',g:F15,l:'이평 필터 · 롱: 이평 아래로',d:0,lo:0,hi:20,st:0.5,u:'%',x:'이평 아래 이 %까지 롱 (0 = 이평 위에서만)',set:v=>DAY_SIDE_L=-v/100},
-  {k:'dayAboveS',t:'f',g:F15,l:'이평 필터 · 숏: 이평 위로',d:0,lo:0,hi:20,st:0.5,u:'%',x:'이평 위 이 %까지 숏 (0 = 이평 아래에서만)',set:v=>DAY_SIDE_S=v/100},
-  {k:'dayDevReL',t:'f',g:F15,l:'이평 필터 · 롱: 위로 멀면 다시 진입',d:0,lo:0,hi:100,st:0.5,u:'%',x:'이평 위 이 % 넘게 벌어지면 다시 롱 (0 = 안 씀)',set:v=>DAY_DEV_RL=v/100},
-  {k:'dayDevReS',t:'f',g:F15,l:'이평 필터 · 숏: 아래로 멀면 다시 진입',d:0,lo:0,hi:100,st:0.5,u:'%',x:'이평 아래 이 % 넘게 벌어지면 다시 숏 (0 = 안 씀)',set:v=>DAY_DEV_RS=v/100},
+  {k:'dayAboveL',t:'f',g:F15,l:'이평 필터 · 롱 진입: 이평 위 몇 %까지',d:5,lo:0,hi:100,st:0.5,u:'%',x:'이평 위 이 %까지 롱 (0 = 제한 없음)',set:v=>DAY_FAR_L=v/100},
+  {k:'dayBelowS',t:'f',g:F15,l:'이평 필터 · 숏 진입: 이평 아래 몇 %까지',d:5,lo:0,hi:100,st:0.5,u:'%',x:'이평 아래 이 %까지 숏 (0 = 제한 없음)',set:v=>DAY_FAR_S=v/100},
+  {k:'dayBelowL',t:'f',g:F15,l:'이평 필터 · 롱 진입: 이평 아래 몇 %까지',d:0,lo:0,hi:20,st:0.5,u:'%',x:'이평 아래 이 %까지 롱 (0 = 이평 위에서만)',set:v=>DAY_SIDE_L=-v/100},
+  {k:'dayAboveS',t:'f',g:F15,l:'이평 필터 · 숏 진입: 이평 위 몇 %까지',d:0,lo:0,hi:20,st:0.5,u:'%',x:'이평 위 이 %까지 숏 (0 = 이평 아래에서만)',set:v=>DAY_SIDE_S=v/100},
+  {k:'dayDevReL',t:'f',g:F15,l:'이평 필터 · 롱 다시 진입: 이평 위 몇 % 넘으면',d:0,lo:0,hi:100,st:0.5,u:'%',x:'이평 위 이 % 넘게 벌어지면 다시 롱 (0 = 안 씀)',set:v=>DAY_DEV_RL=v/100},
+  {k:'dayDevReS',t:'f',g:F15,l:'이평 필터 · 숏 다시 진입: 이평 아래 몇 % 넘으면',d:0,lo:0,hi:100,st:0.5,u:'%',x:'이평 아래 이 % 넘게 벌어지면 다시 숏 (0 = 안 씀)',set:v=>DAY_DEV_RS=v/100},
   {k:'trixN',t:'f',g:F15,l:'TRIX 필터 · TRIX 기간',d:15,lo:2,hi:200,st:1,u:'봉',set:v=>TRIX_N=v},
   {k:'volK',t:'f',g:F15,l:'거래량 필터 · 돌파 봉 거래량이 직전 20봉 평균의 이만큼 이상',d:1.5,lo:0.5,hi:10,st:0.1,u:'배',set:v=>VOL_K=v},
   {k:'dayAdxMin',t:'f',g:F15,l:'ADX 진입 허용 기준선',d:22,lo:1,hi:80,st:1,u:'이상',set:v=>DAY_ADX_MIN=v},
@@ -358,9 +358,16 @@ function cfgBuild(){const boxes={sw:$('cfgSw'),day:$('cfgDay'),i:$('cfgI')};Obje
     else if(c.t==='i'&&c.g!==g){g=c.g;const h=document.createElement('h3');h.textContent=g;box.append(h)}
     box.append(c.b?chk('cfg_'+c.k,c.l,c.x):num(c,false))});
   Object.values(boxes).forEach(box=>box.addEventListener('change',()=>{cfgMark();cfgSubUi()}));
-  document.querySelectorAll('#setTabs button').forEach(b=>b.addEventListener('click',()=>cfgTab(b.dataset.t)));cfgTab(dayOn?'day':'sw')}
+  Object.values(boxes).forEach(box=>box.addEventListener('input',e=>{if(/^cfg_day(Above|Below|DevRe)/.test(e.target.id||''))maRangeSum()}));
+  document.querySelectorAll('#setTabs button').forEach(b=>b.addEventListener('click',()=>cfgTab(b.dataset.t)));cfgTab(dayOn?'day':'sw');maRangeSum()}
 // 규칙을 끄면 그 아래 숫자 값은 흐리게 (값은 그대로 고칠 수 있음)
-function cfgSubUi(){document.querySelectorAll('#setPage .cfggrp[data-p]').forEach(g=>{const e=$(g.dataset.p);g.classList.toggle('off',!!e&&!e.checked)});
+// 30일선 거리 범위: 칸 값으로 진입·건너뜀·다시 진입 구간을 한 줄로 보여 줌
+function maRangeSum(){const e=$('cfg_dayAboveL');if(!e)return;const g=e.closest('.cfggrp');let el=g.querySelector('.cfgsum');if(!el){el=document.createElement('div');el.className='cfgsum';g.append(el)}
+  const v=k=>{const x=+String(($('cfg_'+k)||{}).value).replace(/[−–]/g,'-');return isFinite(x)&&x>0?+x.toFixed(2):0};
+  const line=(nm,near,far,re,up)=>{const s1=up?'+':'−',s0=up?'−':'+',a=`${near?s0+near:'0'}%`,b=far?`${s1}${far}%`:'끝까지';
+    let t=`${nm}: 이평 ${up?a+' ~ '+b:b+' ~ '+a} 진입`;if(far){t+=re>far?` · ${s1}${far}~${s1}${re}% 건너뜀 · ${s1}${re}% 넘으면 다시 진입`:` · ${s1}${far}% 넘으면 건너뜀`}return t};
+  el.textContent='';[line('롱',v('dayBelowL'),v('dayAboveL'),v('dayDevReL'),true),line('숏',v('dayAboveS'),v('dayBelowS'),v('dayDevReS'),false),'※ 8일 신고가 돌파 롱엔 적용 안 됨'].forEach(t=>{const d=document.createElement('div');d.textContent=t;el.append(d)})}
+function cfgSubUi(){maRangeSum();document.querySelectorAll('#setPage .cfggrp[data-p]').forEach(g=>{const e=$(g.dataset.p);g.classList.toggle('off',!!e&&!e.checked)});
   document.querySelectorAll('#setPage .cfgsec').forEach(w=>{const b=[...w.querySelectorAll('.cfgsecb .cfgchk input[type=checkbox]')].filter(x=>x.id!=='cfg_rEarly'),n=b.filter(x=>x.checked).length;w.querySelector('.cfgsech small').textContent=b.length?`켜짐 ${n}/${b.length}`:`값 ${w.querySelectorAll('.cfgsecb input').length}개`})}
 // 분석·추세·시황 페이지 묶음 접기 (설정 화면 묶음과 같은 모양). 제목 줄을 누르면 접히고 펼쳐짐, 접은 상태는 기기에 기억
 let pgFold={};try{pgFold=JSON.parse(lsGet('btcPgFold')||'{}')||{}}catch(e){}
