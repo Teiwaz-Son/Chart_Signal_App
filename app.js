@@ -1880,7 +1880,7 @@ let pgCur=null;
 function pgOpen(id,fromPop){if(pgCur===id)return;const prev=pgCur;
   if(prev){$(prev).hidden=true;pgCur=null;if(!fromPop)ovPop('pg')}
   if(id){if($('chartWrap').classList.contains('fs'))setFs(false);const pg=$(id);pg.hidden=false;pg.scrollTop=0;pgCur=id;pgSub();ovPush('pg',()=>pgOpen(null,true));if(id==='pgAlarm')prepDraw(true)}
-  document.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-pressed',!!id&&b.dataset.go===({pgTrend:'trend',pgMkt:'mkt',pgTop:'top',pgAlarm:'alarm'})[id]));
+  document.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-pressed',!!id&&b.dataset.go===({pgCalc:'calc',pgTrend:'trend',pgMkt:'mkt',pgTop:'top',pgAlarm:'alarm'})[id]));
   document.body.classList.toggle('setOn',!!id||!$('setPage').hidden||!$('anPage').hidden)}
 function pgSub(){document.querySelectorAll('.pg .pgsub').forEach(el=>el.textContent=pgCur==='pgTop'?'바이낸스 선물 · 종목을 누르면 그 차트로 가요':`${(NAMES[base()]?NAMES[base()]+' ':'')+base()} · ${dayOn?'단타 15분봉':'스윙 4시간봉'} 기준`)}
 // 휴대폰 세로: 차트가 아래 탭 바 바로 위까지 남은 높이를 꽉 채움 (거래소 앱처럼)
@@ -1892,7 +1892,7 @@ function menuInit(){
   addEventListener('resize',chartFit);if('ResizeObserver' in window){const ro=new ResizeObserver(()=>requestAnimationFrame(chartFit));['ind','taPanes','stick'].forEach(id=>$(id)&&ro.observe($(id)));ro.observe(document.querySelector('header.pxhead'))}setTimeout(chartFit,0);
   $('menuBar').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
     if(g!=='an'&&!$('anPage').hidden)$('anClose').click();
-    if(g==='an'){pgOpen(null);nav('bt')}else if(g==='trend')pgOpen('pgTrend');else if(g==='mkt')pgOpen('pgMkt');else if(g==='alarm')pgOpen('pgAlarm');else if(g==='top')nav('top')});
+    if(g==='an'){pgOpen(null);nav('bt')}else if(g==='calc')pgOpen('pgCalc');else if(g==='trend')pgOpen('pgTrend');else if(g==='mkt')pgOpen('pgMkt');else if(g==='alarm')pgOpen('pgAlarm');else if(g==='top')nav('top')});
   document.querySelectorAll('.pg').forEach(pg=>{pg.querySelector('[data-close]').addEventListener('click',()=>pgOpen(null))});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pgCur&&$('setPage').hidden&&$('symPage').hidden)pgOpen(null)});
   $('pgTop').addEventListener('click',e=>{if(e.target.closest('.toprow:not(.tophead)'))setTimeout(()=>pgOpen(null),0)}); // Top10에서 종목을 고르면 차트로

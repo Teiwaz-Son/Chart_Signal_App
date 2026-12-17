@@ -382,7 +382,7 @@ aside{display:flex;flex-direction:column;gap:8px}
 .symst{margin:6px 0 12px}.symst>b{font-size:14px}.symst>small{display:block;font-size:12px;color:var(--mute);margin-top:2px}
 .profbox input{width:22px;height:22px;accent-color:var(--brand);flex:none}
 body.fsOn .stick{visibility:hidden}
-/* 메뉴에서 여는 페이지 (추세 분석·시황 분석·Top10·알람) */
+/* 메뉴에서 여는 페이지 (계산기·추세 분석·시황 분석·Top10·알람) */
 .pg .anbox{max-width:720px}
 .pg .card{margin-top:10px}
 .pg .netcfg{background:var(--panel)}
@@ -447,7 +447,7 @@ header.pxhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px
   #chartWrap:not(.fs) #chart{height:calc(100dvh - 64px)}
 }
 /* 아래 탭 바 */
-.botnav{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#181a20;border-top:1px solid var(--hair);padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left))}
+.botnav{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#181a20;border-top:1px solid var(--hair);padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left))}
 .botnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;font-size:11px;font-weight:500;color:var(--mute);background:none;border:0;min-height:var(--botnav);padding:4px 0;cursor:pointer;white-space:nowrap}
 .botnav button:active{color:var(--ink)}
 .botnav button[aria-pressed=true]{color:var(--brand)}
@@ -458,6 +458,7 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
 @media(min-width:901px){.botnav{top:max(14px,env(safe-area-inset-top));bottom:auto;left:50%;right:auto;transform:translateX(-50%);display:flex;gap:2px;background:none;border:0;padding:0}
   .botnav button{flex-direction:row;gap:6px;font-size:13px;min-height:40px;padding:0 12px;border-radius:8px}.botnav button:hover{background:var(--panel);color:var(--ink)}.botnav svg{width:18px;height:18px}
   .wrap{padding-bottom:24px}.anpage .anbox{padding-bottom:max(32px,env(safe-area-inset-bottom))}.anpage .anhead{padding-top:52px}}
+@media(min-width:901px) and (max-width:1100px){.botnav button{padding:0 7px;gap:4px;font-size:12px}.botnav svg{width:16px;height:16px}}
 /* 휴대폰: 차트는 화면 양옆 끝까지 (거래소 앱처럼) */
 @media(max-width:900px){#chartWrap:not(.fs){margin-left:calc(-1 * max(12px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * max(12px,env(safe-area-inset-right,0px)))}#chartWrap:not(.fs) .tfrow{padding:0 4px}}
 </style>
@@ -564,9 +565,14 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
         <div class="row"><span>상태</span><span id="pres">—</span></div>
         <div class="row"><span>화면에 불러온 기간 성적</span><span id="pstat">—</span></div>
       </div>
+  </div>
+</div>
+<div id="pgCalc" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgCalcT">
+  <div class="anbox">
+    <div class="sethead anhead"><b id="pgCalcT">진입 물량·손절 계산기</b><button class="btn2" data-close type="button">닫기</button></div>
+    <p class="live pgsub"></p>
       <div class="card" id="calcCard">
-        <h2>진입 물량·손절 계산기</h2>
-        <p class="btd" id="cSrc" style="margin:0 0 6px">—</p>
+                <p class="btd" id="cSrc" style="margin:0 0 6px">—</p>
         <div class="crow"><span>방향</span><div class="seg" id="cDir" role="group" aria-label="방향"><button type="button" data-d="up" aria-pressed="true">롱</button><button type="button" data-d="down" aria-pressed="false">숏</button></div></div>
         <label class="crow" for="cEn"><span>진입가</span><span><input id="cEn" inputmode="decimal"> USDT</span></label>
         <label class="crow" for="cR"><span>1R (손절 폭)<small id="cRSub">15분봉 ATR×1.5</small></span><span><input id="cR" inputmode="decimal"> %</span></label>
@@ -578,7 +584,6 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
         <p class="btd" id="cNote" style="margin:8px 0"></p>
         <button class="btn2" id="cReset" type="button" style="width:100%">지금 신호·분석 설정으로 다시 채우기</button>
       </div>
-    </aside>
   </div>
 </div>
 <div id="pgMkt" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgMktT">
@@ -755,6 +760,7 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
 
 <nav class="botnav" id="menuBar" aria-label="메뉴">
   <button type="button" data-go="an" title="과거 데이터로 지금 규칙의 성적 계산"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>데이터 분석</span></button>
+  <button type="button" data-go="calc" title="진입 물량·손절 계산기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6.5h8v3H8zM8.5 13.5h.01M12 13.5h.01M15.5 13.5h.01M8.5 17h.01M12 17h.01M15.5 17h.01"/></svg><span>계산기</span></button>
   <button type="button" data-go="trend" title="200일선·VWAP·ADX로 본 지금 추세"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>추세 분석</span></button>
   <button type="button" data-go="mkt" title="지금 상황 요약 (봉이 닫힐 때마다 갱신)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>시황 분석</span></button>
   <button type="button" data-go="top" title="바이낸스 선물에서 지금 추세가 가장 강한 10종목"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>Top10</span></button>
@@ -763,6 +769,6 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=2"></script>
-<script src="app.js?v=118"></script>
+<script src="app.js?v=119"></script>
 
 </html>
