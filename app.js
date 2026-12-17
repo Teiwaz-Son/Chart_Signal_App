@@ -327,9 +327,10 @@ const MA_TOG={'@maSw':['maTog_sw','이평 필터 켜기','4시간 이평(기본 
   '@maDay':['maTog_day','일봉 이평 방향 (위 롱만·아래 숏만)','일봉 이평(기본 30일선, 전날까지) 위면 롱만, 아래면 숏만. 차트 아래 이평 필터 버튼과 같아요']};
 function cfgBuild(){const boxes={sw:$('cfgSw'),day:$('cfgDay'),i:$('cfgI')};Object.values(boxes).forEach(b=>b.replaceChildren());
   const by=Object.fromEntries(CFG.map(c=>[c.k,c])),used=new Set();
-  const chk=(id,nm,ex)=>{const r=document.createElement('label');r.className='cfgrow cfgchk';const n=document.createElement('span');const b=document.createElement('b');b.textContent=nm;n.append(b);
+  const tag=(n,no)=>{if(!no)return;const t=document.createElement('em');t.className='cfgno';t.textContent=no;n.prepend(t)}; // 항목 번호: 묶음 1, 세부 1-1
+  const chk=(id,nm,ex,no)=>{const r=document.createElement('label');r.className='cfgrow cfgchk';const n=document.createElement('span');const b=document.createElement('b');b.textContent=nm;n.append(b);tag(b,no);
     if(ex){const s=document.createElement('small');s.textContent=ex;n.append(s)}const i=document.createElement('input');i.type='checkbox';i.id=id;r.append(n,i);return r};
-  const num=(c,sub)=>{const r=document.createElement('label');r.className='cfgrow'+(sub?' cfgsub':'');const n=document.createElement('span');n.textContent=sub?c.l.replace(/^.*? · /,''):c.l;
+  const num=(c,sub,no)=>{const r=document.createElement('label');r.className='cfgrow'+(sub?' cfgsub':'');const n=document.createElement('span');n.textContent=sub?c.l.replace(/^.*? · /,''):c.l;tag(n,no);
     const w=document.createElement('span');w.className='cfgin';const i=document.createElement('input');i.type='number';i.id='cfg_'+c.k;i.min=c.lo;i.max=c.hi;i.step=c.st;i.inputMode='decimal';
     if(c.lo<0){i.type='text';i.inputMode='text';i.autocomplete='off';i.spellcheck=false} // 음수 칸: 폰 숫자 키패드엔 − 키가 없어서 일반 키보드로
     const u=document.createElement('small');u.textContent=`${c.u} · 기본 ${c.d}`;
@@ -340,6 +341,7 @@ function cfgBuild(){const boxes={sw:$('cfgSw'),day:$('cfgDay'),i:$('cfgI')};Obje
         i.value=+Math.min(c.hi,Math.max(c.lo,-v)).toFixed(4);['input','change'].forEach(t=>i.dispatchEvent(new Event(t,{bubbles:true})))});w.append(pm)}
     w.append(i,u);r.append(n,w);if(c.x){const x=document.createElement('small');x.className='cfgx';x.textContent=c.x;n.append(x)}return r};
   let fold={};try{fold=JSON.parse(lsGet('btcCfgFold2')||'{}')||{}}catch(e){}
+  const gn={sw:0,day:0};
   for(const pg of ['sw','day'])for(const [sec,items] of LAY[pg]){const key=pg+':'+sec.replace(/ \(.*$/,''),wrap=document.createElement('section');wrap.className='cfgsec';
     const h=document.createElement('button');h.type='button';h.className='cfgsech';const nm=document.createElement('b');nm.textContent=sec;const cnt=document.createElement('small');const ar=document.createElement('i');ar.setAttribute('aria-hidden','true');h.append(ar,nm,cnt);
     const body=document.createElement('div');body.className='cfgsecb';wrap.append(h,body);boxes[pg].append(wrap);
@@ -348,10 +350,10 @@ function cfgBuild(){const boxes={sw:$('cfgSw'),day:$('cfgDay'),i:$('cfgI')};Obje
       if(!c)boxes[pg].querySelectorAll(':scope>.cfgsec').forEach(o=>{if(o!==wrap&&o._f){o._f(true);fold[o._k]=1}});
       try{lsSet('btcCfgFold2',JSON.stringify(fold))}catch(e){}if(!c)requestAnimationFrame(()=>{const sp=$('setPage'),y=wrap.getBoundingClientRect().top-sp.getBoundingClientRect().top;if(y<0||y>sp.clientHeight*0.5)sp.scrollTop+=y-60})});
     const box=body;
-    for(const [head,...subs] of items){const grp=document.createElement('div');grp.className='cfggrp';let pid=null;
-      if(MA_TOG[head]){const [id,nm,ex]=MA_TOG[head];grp.append(chk(id,nm,ex));pid=id}
-      else{const c=by[head];used.add(head);if(c.b){grp.append(chk('cfg_'+c.k,c.l,c.x));pid='cfg_'+c.k}else grp.append(num(c,false))}
-      subs.forEach(k=>{used.add(k);grp.append(num(by[k],true))});if(pid)grp.dataset.p=pid;box.append(grp)}}
+    for(const [head,...subs] of items){const grp=document.createElement('div');grp.className='cfggrp';let pid=null;const G=++gn[pg];
+      if(MA_TOG[head]){const [id,nm,ex]=MA_TOG[head];grp.append(chk(id,nm,ex,G+'.'));pid=id}
+      else{const c=by[head];used.add(head);if(c.b){grp.append(chk('cfg_'+c.k,c.l,c.x,G+'.'));pid='cfg_'+c.k}else grp.append(num(c,false,G+'.'))}
+      subs.forEach((k,j)=>{used.add(k);grp.append(num(by[k],true,`${G}-${j+1}`))});if(pid)grp.dataset.p=pid;box.append(grp)}}
   let g='';CFG.forEach(c=>{if(c.t!=='i'&&used.has(c.k))return;const box=c.t==='i'?boxes.i:boxes.day; // 자리를 못 정한 값은 단타 페이지 끝에라도 보여 줌
     if(c.t!=='i'&&g!=='기타'){g='기타';const h=document.createElement('h3');h.textContent=g;box.append(h)}
     else if(c.t==='i'&&c.g!==g){g=c.g;const h=document.createElement('h3');h.textContent=g;box.append(h)}
