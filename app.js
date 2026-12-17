@@ -682,7 +682,8 @@ function dayAnalyse0(B,opt){
   }
   const prep=opt.live&&N>DAY_N+1?{pos:P['180']?(()=>{const q=P['180'],u=q.d==='up',j=N-1,ch=ma[j]!=null?chk(j,u,'180',c[j]):[],bo=ma[j]!=null&&(u?c[j]>ma[j]*U:c[j]<ma[j]*L);return{d:q.d,en:q.en,t:q.t,full:!!q.full,cf:q.cf||null,sc:q.sc,score:DAY_SC<100,miss:q.full||q.cf?[]:[...(bo?[]:[`${+(DAY_BUF*100).toFixed(2)}% 돌파`]),...ch.filter(x=>!x.ok&&x.id!=='vol').map(x=>(DAY_WN[x.id==='m30'?'side':x.id]||x.lab)+` (지금 ${x.val})`)]}})():null,px:c[N-1],t:B[N-1].t,sides:prepOf(N-1,N-1,c[N-1])}:null;
   const cur=[P['180'],P.vb,P.bo].filter(Boolean).sort((x,y)=>y.t-x.t)[0]||null; // 지금 들고 있는 포지션 (둘 다면 나중에 들어간 것)
-  trades.forEach(x=>{if(x.res)marks.push({time:x.xt,position:x.d==='up'?'aboveBar':'belowBar',color:'#ffd166',shape:'square',size:0.6,text:'청산'})});
+  trades.forEach(x=>{if(!x.res)return;const sl=/손절/.test(x.res); // 청산 표시: 진입 화살표와 같은 색(롱 하늘색·숏 보라), 손절은 빨강
+    marks.push({time:x.xt,position:x.d==='up'?'aboveBar':'belowBar',color:sl?'#f6465d':x.d==='up'?'#00e5ff':'#c13cff',shape:'square',size:sl?0.8:0.6,text:sl?'손절':'청산'})});
   marks.sort((a,b)=>a.time-b.time);
   const n=N-1,mn=ma[n],nx=[],okD=(d,p)=>(!useMa||m30[n]!=null&&(d==='up'?p>m30[n]:p<m30[n]))&&!(R_FDEV&&DAY_DEV>0&&m30[n]!=null&&Math.abs(p-m30[n])/m30[n]>DAY_DEV)&&!(R_FS100&&d==='down'&&bear[n]!==true);
   if(!P['180']&&R_E180&&mn!=null){if(okD('up',mn*U))nx.push({d:'up',p:mn*U});if(okD('down',mn*L))nx.push({d:'down',p:mn*L})}
@@ -1007,7 +1008,7 @@ function alarmDraw(){const ul=$('alarmLog'),inf=$('alarmInfo');if(!ul)return;
   if(inf)inf.textContent=alarmOn?`켜짐 · ${dayOn?'단타 15분봉':'스윙 4시간봉'} · ${alarmCfg.syms.length}종목 감시${alarmLast?' · 마지막 검사 '+fmtT(alarmLast+KST):''}`:'꺼짐 (위 알람 켜기 버튼)';
   ul.replaceChildren();if(!alarmLog.length){const li=document.createElement('li');li.innerHTML='<span></span><span style="color:var(--mute)">아직 없음</span><span></span>';ul.append(li);return}
   alarmLog.slice(0,12).forEach(x=>{const li=document.createElement('li');li.style.cursor='pointer';const a=document.createElement('span'),b=document.createElement('span'),c=document.createElement('span');
-    a.className='tag';const nd=x.d==='up'?'롱':'숏';a.textContent=x.kind==='exit'?'청산':x.kind==='near'?nd+' 임박':x.kind==='conf'?'● '+nd+' 확정':(x.d==='up'?'▲ ':'▼ ')+nd+(x.early?' 선진입':x.full?' 확정 진입':'');a.style.background=x.kind==='exit'?'#ffd166':x.kind==='near'?'#f0b90b':x.kind==='conf'?'#0ecb81':x.d==='up'?'#00e5ff':'#c13cff';a.style.color='#0b0e11';
+    a.className='tag';const nd=x.d==='up'?'롱':'숏';const xs=x.kind==='exit'&&/손절/.test(x.why||'');a.textContent=x.kind==='exit'?(xs?'손절':'청산'):x.kind==='near'?nd+' 임박':x.kind==='conf'?'● '+nd+' 확정':(x.d==='up'?'▲ ':'▼ ')+nd+(x.early?' 선진입':x.full?' 확정 진입':'');a.style.background=x.kind==='exit'?(xs?'#f6465d':x.d==='up'?'#00e5ff':'#c13cff'):x.kind==='near'?'#f0b90b':x.kind==='conf'?'#0ecb81':x.d==='up'?'#00e5ff':'#c13cff';a.style.color='#0b0e11';
     b.textContent=`${fmtT(x.t)} · ${nm(x.sym)} · ${x.mode}`;c.textContent=pfmt(x.p);li.append(a,b,c);li.addEventListener('click',()=>{if(x.day!==dayOn)setMode(x.day);setSymbol(x.sym)});ul.append(li)})}
 // 진입 때 거래소에 걸어 둘 손절 주문 (백테스트에서 봉 중에 닿으면 바로 정리하는 손절만 주문으로. 2R 손절 보류·180선 이탈은 봉 마감을 보고 청산 알림으로)
 function stopOrd(x){const r=x.r0||Math.abs(x.en-x.st),sg=x.d==='up'?-1:1,R=k=>x.en+sg*k*r,dn="";
@@ -1641,7 +1642,7 @@ function trDraw(x){
     if(c.liqP>lo-(hi-lo)*.5&&c.liqP<hi+(hi-lo)*.5)cs.createPriceLine({price:c.liqP,color:'#ff9f43',lineWidth:1,lineStyle:1,axisLabelVisible:true,title:'청산가'})}
   const mk=[{time:B[i].t,position:up?'belowBar':'aboveBar',color:'#fcd535',shape:up?'arrowUp':'arrowDown',text:(up?'롱 ':'숏 ')+(x.sc==null?'진입':x.full?'확정 진입':`선진입 ${x.sc}점`)}];
   if(x.sc!=null&&!x.full&&x.cf){const ci=find(x.cf);mk.push({time:B[ci].t,position:up?'belowBar':'aboveBar',color:'#0ecb81',shape:'circle',text:`확정 · ${fH((x.cf-x.t)/3600)} 뒤`});cs.createPriceLine({price:x.cfp,color:'#0ecb81',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'확정가'})}
-  if(x.xt!=null)mk.push({time:B[xi].t,position:up?'aboveBar':'belowBar',color:'#eaecef',shape:'circle',text:'종료'});
+  if(x.xt!=null){const sl=/손절/.test(x.res||'');mk.push({time:B[xi].t,position:up?'aboveBar':'belowBar',color:sl?'#f6465d':'#fcd535',shape:'circle',text:sl?'손절':'종료'})}
   if(x.k==='180'&&dayOn){const r0=x.r0||Math.abs(x.en-x.st),sg=up?-1:1;if(R_XSTOP)cs.createPriceLine({price:x.en+sg*HS_K*r0,color:'#f6465d',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:`${HS_K}R 손절`});
     if(R_XHOLD)cs.createPriceLine({price:x.en+sg*HOLD_E*r0,color:'#ff9f43',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:`비상 ${HOLD_E}R`});
     tchGroups(x).slice(0,30).forEach((g,k)=>{const j=find(g[0].t);if(j>=from&&j<=to)mk.push({time:B[j].t,position:up?'belowBar':'aboveBar',color:'#ff9f43',shape:'circle',text:String(k+1)})})}
