@@ -912,18 +912,25 @@ function alarmDraw(){const ul=$('alarmLog'),inf=$('alarmInfo');if(!ul)return;
   alarmLog.slice(0,12).forEach(x=>{const li=document.createElement('li');li.style.cursor='pointer';const a=document.createElement('span'),b=document.createElement('span'),c=document.createElement('span');
     a.className='tag';const nd=x.d==='up'?'롱':'숏';a.textContent=x.kind==='exit'?'청산':x.kind==='near'?nd+' 임박':x.kind==='conf'?'● '+nd+' 확정':(x.d==='up'?'▲ ':'▼ ')+nd+(x.early?' 선진입':x.full?' 확정 진입':'');a.style.background=x.kind==='exit'?'#ffd166':x.kind==='near'?'#f0b90b':x.kind==='conf'?'#0ecb81':x.d==='up'?'#00e5ff':'#c13cff';a.style.color='#0b0e11';
     b.textContent=`${fmtT(x.t)} · ${nm(x.sym)} · ${x.mode}`;c.textContent=pfmt(x.p);li.append(a,b,c);li.addEventListener('click',()=>{if(x.day!==dayOn)setMode(x.day);setSymbol(x.sym)});ul.append(li)})}
+// 진입 때 거래소에 걸어 둘 손절 주문 (백테스트에서 봉 중에 닿으면 바로 정리하는 손절만 주문으로. 2R 손절 보류·180선 이탈은 봉 마감을 보고 청산 알림으로)
+function stopOrd(x){const r=x.r0||Math.abs(x.en-x.st),sg=x.d==='up'?-1:1,R=k=>x.en+sg*k*r,dn="";
+  if(x.k==='bo')return{p:R(BO_SL),lab:`${dn}${BO_SL}R`,note:`${BO_X}일 저가 이탈은 청산 알림 보고`};
+  if(x.k==='vb')return{p:x.st,lab:'변동성 돌파 손절',note:'다음날 오전 9시 청산'};
+  if(R_XHOLD)return{p:R(HOLD_E),lab:`${dn}${HOLD_E}R 비상 손절`,note:`${R_XSTOP?`${dn}${HS_K}R(${pfmt(R(HS_K))}) 손절과 `:''}${DAY_N}선 이탈은 청산 알림 보고`};
+  if(R_XSTOP)return{p:R(HS_K),lab:`${dn}${HS_K}R`,note:`${DAY_N}선 이탈은 청산 알림 보고`};
+  return{p:null,lab:'',note:`손절 주문 없음 · ${DAY_N}선 이탈은 청산 알림 보고`}}
 async function scanOne(sym,day,exit,back){ // 한 종목의 최근 닫힌 봉 신호 (back초 이내 봉까지)
   const iv=day?'15m':'4h',[k,dd]=await Promise.all([klinesOf(sym,iv,1000),klinesOf(sym,'1d',300)]);if(!k||!dd||k.length<300)return [];
   const now=Date.now(),B=k.filter(x=>x[6]<now).map(toBar),D=dd.filter(x=>x[6]<now).map(toBar);if(B.length<300)return [];
   const g={symbol,daily,fundT,fundR};let a;
   try{symbol=sym;daily=D;if(sym!==g.symbol){fundT=[];fundR=[]}a=day?dayAnalyse(B):analyse(B)}catch(e){a=null}finally{symbol=g.symbol;daily=g.daily;fundT=g.fundT;fundR=g.fundR}
   if(!a)return [];const lt=B[B.length-1].t,t0=lt-(back||0),mode=day?'단타':'스윙',ev=[];
-  a.trades.filter(x=>x.t>=t0).forEach(x=>ev.push({kind:'in',k:x.k,t:x.t,d:x.d,p:x.en,early:x.sc!=null&&!x.full,full:x.sc!=null&&x.full,sc:x.sc,miss:x.miss}));
+  a.trades.filter(x=>x.t>=t0).forEach(x=>ev.push({kind:'in',k:x.k,so:day?stopOrd(x):null,t:x.t,d:x.d,p:x.en,early:x.sc!=null&&!x.full,full:x.sc!=null&&x.full,sc:x.sc,miss:x.miss}));
   a.trades.filter(x=>x.cf&&x.cf>=t0).forEach(x=>ev.push({kind:'conf',t:x.cf,d:x.d,p:x.cfp,et:x.t}));
   if(exit)a.trades.filter(x=>x.res&&x.xt>=t0).forEach(x=>ev.push({kind:'exit',k:x.k,t:x.xt,d:x.d,p:x.exit,why:x.res}));
   return ev.map(e=>({...e,sym,day,mode,key:`${sym}|${day}|${e.t}|${e.kind}|${e.d}`,
     title:`${nm(sym)} ${e.k==='bo'?BO_D+'일 돌파 롱':e.d==='up'?'롱':'숏'} ${e.kind==='exit'?'청산':e.kind==='conf'?'확정':e.early?'선진입':e.full?'확정 진입':'진입'} 신호`,
-    body:`${mode} · ${fmtT(e.t)} 봉 · ${pfmt(e.p)}${e.why?' · '+e.why:''}${e.early?` · ${e.sc}점 (기준 ${DAY_SC})${e.miss&&e.miss.length?' · 아직 안 맞음: '+e.miss.join(', '):''}`:''}${e.full?' · 처음부터 모든 조건 충족':''}${e.kind==='conf'?` · 모든 조건 충족 · ${fmtT(e.et).slice(-5)} 선진입 포지션 그대로, 새 진입 아님`:''}`}))}
+    body:`${mode} · ${fmtT(e.t)} 봉 · ${pfmt(e.p)}${e.why?' · '+e.why:''}${e.early?` · ${e.sc}점 (기준 ${DAY_SC})${e.miss&&e.miss.length?' · 아직 안 맞음: '+e.miss.join(', '):''}`:''}${e.full?' · 처음부터 모든 조건 충족':''}${e.kind==='conf'?` · 모든 조건 충족 · ${fmtT(e.et).slice(-5)} 선진입 포지션 그대로, 새 진입 아님`:''}${e.so?(e.so.p!=null?` · 손절 주문 ${pfmt(e.so.p)} (${e.so.lab})`:'')+` · ${e.so.note}`:''}`}))}
 window.chartScan=scanOne;
 // 신호 준비 상태: 한 종목의 15분봉(만들어지는 봉 포함)으로 진입 조건을 계산
 async function prepOne(sym){
