@@ -421,7 +421,7 @@ function cfgSave(){const o={};CFG.forEach(c=>o[c.k]=cfgGet(c,$('cfg_'+c.k)));
   if(myEd){myMA=myEd.l.map(d=>({...d}));show200=myEd.s200;showVw=myEd.vw}myApply(true);
   netApply({kind:$('netKind').value,start:$('netStart').value,step:$('netStep').value,count:$('netCount').value},true);
   cfgApply(o,true);
-  cfgDirty=false;cfgOpen(false);const t=$('toast');if(t){t.textContent='설정을 저장했어요 · 차트에 반영했어요';t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3000)}}
+  cfgFill();const m=$('cfgSaveMsg');m.textContent='저장했어요 · 차트에 반영했어요';m.style.color='';const t=$('toast');if(t){t.textContent='설정을 저장했어요 · 차트에 반영했어요';t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3000)}}
 // 닫을 때 저장 안 한 값이 있으면 바로 버리지 않고 한 번 알려 줌 (닫기 한 번 더 = 버리고 닫기). 휴대폰 뒤로 가기도 같은 방식
 let cfgLeave=false;
 function cfgOpen(on,fromPop){const was=!$('setPage').hidden;
