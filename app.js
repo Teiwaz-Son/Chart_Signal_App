@@ -670,7 +670,76 @@ const NAMES={BTC:'비트코인',ETH:'이더리움',SOL:'솔라나',XRP:'리플',
 const base=()=>symbol.replace(/USDT$/,'');
 const fmtT=t=>{const d=new Date(t*1000);const p=n=>String(n).padStart(2,'0');return `${p(d.getUTCMonth()+1)}/${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`};
 
-function calc(){} // 진입 물량 계산 칸은 없앰 (복리 계산은 과거 데이터 분석에)
+// 진입 물량·손절 계산기 (추세 분석 페이지). 물량은 백테스트(수익금 결과의 손절 비율 방식)와 같게 '1R에서 계좌의 X%를 잃도록' 정하고, 계좌×레버리지까지만.
+// 진입가·1R·손절가·방향은 지금 신호(없으면 지금 가격·지금 ATR)로 채우고, 손으로 고친 칸은 그 값을 씀. 종목·모드·신호가 바뀌면 다시 자동으로
+const cMan={};let cKey='',cDirV='up';
+const cNum=id=>{const v=parseFloat(String($(id).value).replace(/,/g,''));return isFinite(v)?v:NaN};
+const cPut=(id,v,dp)=>{const el=$(id);if(cMan[id]||document.activeElement===el)return;el.value=v==null||!isFinite(v)?'':String(+v.toFixed(dp))};
+const cU=v=>v.toLocaleString('en-US',{maximumFractionDigits:Math.abs(v)<100?2:0});
+const cQ=q=>q.toLocaleString('en-US',{maximumFractionDigits:q>=1000?0:q>=100?1:q>=1?3:Math.min(8,Math.max(3,3-Math.floor(Math.log10(q||1))))});
+function calcAcct(fromComp){let o=null;if(!fromComp)try{o=JSON.parse(lsGet('btcCalcAcct')||'null')}catch(e){}
+  const g=id=>String($(id).value).replace(/,/g,'');
+  $('cSeed').value=o&&o.seed!=null?o.seed:g('compSeed');$('cLev').value=o&&o.lev!=null?o.lev:g('compLev');$('cPct').value=o&&o.pct!=null?o.pct:g('compPct')}
+function calcSave(){try{lsSet('btcCalcAcct',JSON.stringify({seed:$('cSeed').value,lev:$('cLev').value,pct:$('cPct').value}))}catch(e){}}
+// 지금 신호(또는 지금 가격)에서 고른 규칙의 진입가·1R·방향·손절 방법
+function calcSrc(){
+  const a=lastA;if(!a||!bars.length)return null;
+  const T=a.cur&&!a.cur.res?a.cur:null,B=SB().slice(0,-1),n=B.length-1;if(n<30)return null;
+  const ss=symStrat(),k=T?(dayOn?T.k:'sw'):dayOn?(R_E180&&ss.e180?'180':R_EBO&&ss.ebo?'bo':R_EVB?'vb':'180'):'sw';
+  let en,r,d,m=null;
+  if(T){en=T.en;r=T.r0||Math.abs(T.en-T.st);d=T.d}
+  else{en=bars[bars.length-1].c;d=a.state==='down'?'down':'up';
+    if(dayOn){const c=B.map(b=>b.c),at=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27);r=1.5*at[n]}
+    else{const X=a.ex,SP=symP();r=SP.atr*X.atr[n];m=!SP.noMa&&X.ma30[n]!=null?X.ma30[n]:null;if(m!=null){r=Math.max(r,Math.abs(en-m));d=en>=m?'up':'down'}}}
+  // 손절가: dir 방향으로 진입가·1R(손으로 고쳤으면 그 값)에서 계산
+  const stOf=(dir,E,R)=>{const s=dir==='up'?1:-1,ok=p=>p!=null&&isFinite(p)&&(dir==='up'?p<E:p>E);
+    if(k==='180'){if(R_XSTOP)return{p:E-s*HS_K*R,lab:`고정 손절 ${HS_K}R`};const mm=a.ma180&&a.ma180[n],p=T&&T.d===dir?T.st:mm!=null?mm*(1-s*DAY_BUF):null;return ok(p)?{p,lab:`${DAY_N}선 ${dir==='up'?'−':'+'}${+(DAY_BUF*100).toFixed(2)}% · 15분 종가 기준`}:{p:E-s*R,lab:'1R'}}
+    if(k==='bo')return{p:E-s*BO_SL*R,lab:`돌파 롱 손절 ${BO_SL}R`};
+    if(k==='vb')return{p:E-s*R,lab:'변동성 돌파 손절'};
+    const p=T&&T.d===dir&&T.ma?T.st:m;return ok(p)?{p,lab:`${MA_D}일선 · 4시간 종가 기준`}:{p:E-s*R,lab:'ATR 손절 (1R)'}};
+  const lab=k==='180'?`${DAY_N}선 단타`:k==='bo'?`${BO_D}일 돌파 롱`:k==='vb'?'변동성 돌파':'스윙';
+  return{T,k,lab,en,r,d,stOf,key:symbol+'|'+dayOn+'|'+(T?T.t+k:'-')};
+}
+function calc(){
+  if(!$('calcCard'))return;const S=calcSrc(),out=$('cOut');
+  if(!S){$('cSrc').textContent='시세를 불러오면 지금 가격으로 채워져요.';out.replaceChildren();$('cNote').textContent='';return}
+  if(S.key!==cKey){cKey=S.key;['cEn','cR','cSt','dir'].forEach(k=>delete cMan[k])}
+  if(!cMan.dir)cDirV=S.d;
+  $('cDir').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===cDirV));
+  cPut('cEn',S.en,PD);cPut('cR',S.r/S.en*100,3);
+  const up=cDirV==='up',s=up?1:-1,en=cNum('cEn'),rp=cNum('cR')/100,sa=en>0&&rp>0?S.stOf(cDirV,en,en*rp):null;
+  if(sa)cPut('cSt',sa.p,PD);
+  $('cSrc').textContent=(S.T?`지금 ${S.T.d==='up'?'롱':'숏'} 신호 (${S.lab}, ${fmtT(S.T.t)} 진입) 기준이에요.`:`확정 신호가 없어서 지금 가격과 지금 ${dayOn?'15분봉':'4시간봉'} ATR로 채웠어요 (${S.lab} 기준).`)+(cMan.cEn||cMan.cR||cMan.cSt||cMan.dir?' 고친 칸은 그 값으로 계산해요.':'');
+  $('cRSub').textContent=(dayOn?'15분봉 ATR×1.5':`4시간봉 ATR×${symP().atr}${symP().noMa?'':` 또는 ${MA_D}일선 거리`}`)+(en>0&&rp>0?` = ${fmt(en*rp)} USDT`:'');
+  $('cStSub').textContent=cMan.cSt?'직접 입력':sa?sa.lab:'';
+  const acct=cNum('cSeed'),L=Math.max(1,cNum('cLev')||1),p=cNum('cPct'),st=cNum('cSt'),row=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`;
+  if(!(en>0&&rp>0&&acct>0&&p>0)){out.innerHTML=row('결과','진입가 · 1R · 계좌 · 거는 돈을 넣어 주세요');$('cNote').textContent='';return}
+  const kz=dayOn&&S.k==='bo'?BO_SZ/100:1,want=acct*p/100*kz/rp,cap=acct*L,pos=Math.min(want,cap),cut=want>cap,qty=pos/en,mar=pos/L,r1=pos*rp;
+  const sd=isFinite(st)?(up?en-st:st-en)/en:NaN,liqD=1/L-0.005,liq=L>1?en*(1-s*liqD):null,cm=base();
+  let h=row('진입 금액',`<b>${cU(pos)} USDT</b>`)+row('수량',`<b>${cQ(qty)} ${cm}</b>`)+row(`증거금 (${+L.toFixed(2)}배)`,`${cU(mar)} USDT<small>계좌의 ${Math.round(mar/acct*100)}%</small>`)
+    +row('1R에서 잃는 돈',`${cU(r1)} USDT<small>계좌의 ${(r1/acct*100).toFixed(2)}%</small>`);
+  if(!(sd>0))h+=row('손절가',`<span style="color:var(--dn)">진입가보다 ${up?'아래':'위'}에 있어야 해요</span>`);
+  else h+=row('손절되면 잃는 돈',`<span style="color:var(--dn)">${cU(pos*sd)} USDT</span><small>${up?'−':'+'}${(sd*100).toFixed(2)}% · ${(sd/rp).toFixed(1)}R · 계좌의 ${(pos*sd/acct*100).toFixed(2)}%</small>`);
+  h+=row('레버리지 상한',cut?`<span style="color:var(--warn)">걸림 · ${cU(cap)} USDT로 줄임</span><small>1R이 ${(p/100*kz/L*100).toFixed(2)}%보다 좁으면 줄여요</small>`:`안 걸림<small>최대 ${cU(cap)} USDT · 1R이 ${(p/100*kz/L*100).toFixed(2)}%보다 좁으면 줄여요</small>`);
+  if(liq)h+=row('청산가 (대략)',(sd>0&&sd>=liqD?`<span style="color:var(--dn)">${fmt(liq)} · 손절가보다 먼저 청산돼요</span>`:fmt(liq)));
+  out.innerHTML=h;
+  const N=[`물량은 과거 데이터 분석과 같게 1R에서 계좌의 ${+p.toFixed(2)}%${kz<1?` × ${BO_SZ}%`:''}를 잃도록 정해요. 손절가가 1R보다 멀면 손절될 때 그만큼 더 잃어요.`];
+  if(dayOn&&S.k==='180'&&R_XHOLD){const e=en-s*HOLD_E*en*rp,ed=HOLD_E*rp;N.push(`손절 보류가 켜져 있어서 DI가 반대로 넘기 전엔 고정 손절을 버티고 비상 손절 ${HOLD_E}R(${fmt(e)})에서 정리해요. 거기서 정리되면 ${cU(pos*ed)} USDT를 잃어요.`)}
+  if(dayOn&&S.k==='180')N.push(`15분 종가가 ${DAY_N}선 ${up?'−':'+'}${+(DAY_BUF*100).toFixed(2)}% 밖으로 닫혀도 정리해요.`);
+  if(kz<1)N.push(`${BO_D}일 돌파 롱은 단타 물량의 ${BO_SZ}%로 들어가요.`);
+  if(!dayOn&&S.k==='sw')N.push(`${MA_D}일선을 4시간 종가로 넘으면 정리해요.`);
+  N.push('수수료(왕복 0.1%)는 빼지 않은 금액이에요.');
+  $('cNote').textContent=N.join(' ');
+}
+function calcInit(){
+  calcAcct(false);
+  ['cEn','cR','cSt'].forEach(id=>$(id).addEventListener('input',()=>{if(String($(id).value).trim())cMan[id]=1;else delete cMan[id];if(id!=='cSt'&&!String($('cSt').value).trim())delete cMan.cSt;calc()}));
+  ['cSeed','cLev','cPct'].forEach(id=>$(id).addEventListener('input',()=>{calcSave();calc()}));
+  ['cEn','cR','cSt','cSeed','cLev','cPct'].forEach(id=>$(id).addEventListener('blur',calc));
+  $('cDir').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;cDirV=b.dataset.d;cMan.dir=1;delete cMan.cSt;calc()});
+  $('cReset').addEventListener('click',()=>{['cEn','cR','cSt','dir'].forEach(k=>delete cMan[k]);calcAcct(true);calcSave();calc()});
+  calc();
+}
 function placeCd(txt){
   const cd=$('cd'),last=bars[bars.length-1];
   if(!chart||!last){cd.hidden=true;return}
@@ -2164,6 +2233,7 @@ function init(){
   foldPages();try{const per=lsGet('btcCompPer');if(per)$('compPer').value=per;const f=lsGet('btcCompFrom');if(f)$('compFrom').value=f;const ck=lsGet('btcCompKind');if(ck==='simple'||ck==='comp')$('compKind').value=ck;const t=lsGet('btcCompTo');if(t)$('compTo').value=t}catch(e){}
   ['compPer','compFrom','compTo','compKind'].forEach(id=>$(id).addEventListener('change',compTable));
   $('compPct').addEventListener('input',compTable);$('compSeed').addEventListener('input',compTable);$('compLev').addEventListener('input',compTable);$('compSize').addEventListener('input',compTable);$('compMode').addEventListener('change',compTable);compUi();
+  calcInit();
   $('btSave').addEventListener('click',saveData);
   $('btCopy').addEventListener('click',copySummary);
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});$('tfTools').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)});['indTog','alarmTog'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)}));
