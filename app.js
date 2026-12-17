@@ -327,12 +327,14 @@ function cfgBuild(){const boxes={sw:$('cfgSw'),day:$('cfgDay'),i:$('cfgI')};Obje
   const num=(c,sub)=>{const r=document.createElement('label');r.className='cfgrow'+(sub?' cfgsub':'');const n=document.createElement('span');n.textContent=sub?c.l.replace(/^.*? · /,''):c.l;
     const w=document.createElement('span');w.className='cfgin';const i=document.createElement('input');i.type='number';i.id='cfg_'+c.k;i.min=c.lo;i.max=c.hi;i.step=c.st;i.inputMode='decimal';
     const u=document.createElement('small');u.textContent=`${c.u} · 기본 ${c.d}`;w.append(i,u);r.append(n,w);if(c.x){const x=document.createElement('small');x.className='cfgx';x.textContent=c.x;n.append(x)}return r};
-  let fold={};try{fold=JSON.parse(lsGet('btcCfgFold')||'{}')||{}}catch(e){}
+  let fold={};try{fold=JSON.parse(lsGet('btcCfgFold2')||'{}')||{}}catch(e){}
   for(const pg of ['sw','day'])for(const [sec,items] of LAY[pg]){const key=pg+':'+sec.replace(/ \(.*$/,''),wrap=document.createElement('section');wrap.className='cfgsec';
     const h=document.createElement('button');h.type='button';h.className='cfgsech';const nm=document.createElement('b');nm.textContent=sec;const cnt=document.createElement('small');const ar=document.createElement('i');ar.setAttribute('aria-hidden','true');h.append(ar,nm,cnt);
     const body=document.createElement('div');body.className='cfgsecb';wrap.append(h,body);boxes[pg].append(wrap);
-    const setF=c=>{wrap.classList.toggle('fold',c);h.setAttribute('aria-expanded',!c);ar.textContent=c?'▸':'▾'};setF(!!fold[key]);
-    h.addEventListener('click',()=>{const c=!wrap.classList.contains('fold');setF(c);fold[key]=c?1:0;try{lsSet('btcCfgFold',JSON.stringify(fold))}catch(e){}});
+    const setF=c=>{wrap.classList.toggle('fold',c);h.setAttribute('aria-expanded',!c);ar.textContent=c?'▸':'▾'};wrap._f=setF;wrap._k=key;setF(fold[key]!==0);
+    h.addEventListener('click',()=>{const c=!wrap.classList.contains('fold');setF(c);fold[key]=c?1:0;
+      if(!c)boxes[pg].querySelectorAll(':scope>.cfgsec').forEach(o=>{if(o!==wrap&&o._f){o._f(true);fold[o._k]=1}});
+      try{lsSet('btcCfgFold2',JSON.stringify(fold))}catch(e){}if(!c)requestAnimationFrame(()=>{const sp=$('setPage'),y=wrap.getBoundingClientRect().top-sp.getBoundingClientRect().top;if(y<0||y>sp.clientHeight*0.5)sp.scrollTop+=y-60})});
     const box=body;
     for(const [head,...subs] of items){const grp=document.createElement('div');grp.className='cfggrp';let pid=null;
       if(MA_TOG[head]){const [id,nm,ex]=MA_TOG[head];grp.append(chk(id,nm,ex));pid=id}
@@ -359,8 +361,37 @@ function foldSec(key,title,nodes,sub){const w=document.createElement('section');
 function foldPages(){const rk=$('rk');if(rk&&!rk.dataset.fold){rk.dataset.fold=1;const kids=[...rk.children];let cur=null,nodes=[];const out=[];
     const flush=()=>{if(cur)out.push(foldSec('an:'+cur.textContent,cur.textContent,nodes))};
     kids.forEach(e=>{if(e.tagName==='H2'){flush();cur=e;nodes=[]}else if(cur)nodes.push(e);else out.push(e)});flush();rk.replaceChildren(...out)}
-  document.querySelectorAll('#pgTrend .card:not(#prepCard)').forEach(c=>{if(c.dataset.fold)return;c.dataset.fold=1;const h=c.querySelector(':scope>h2');if(!h)return;
+  document.querySelectorAll('#pgTrend .card:not(#prepCard):not(#nowCard)').forEach(c=>{if(c.dataset.fold)return;c.dataset.fold=1;const h=c.querySelector(':scope>h2');if(!h)return;
     const b=document.createElement('div');b.className='cfgsecb';b.append(...[...c.children].filter(e=>e!==h));c.classList.add('cfgsec','pgcard');c.replaceChildren(foldHead(c,'tr:'+h.textContent,h.textContent),b)})}
+// ── 스크롤 줄이기 ──
+// 페이지 안 탭: 묶음을 탭으로 나눠 한 번에 하나만 보여 줌 (고른 탭은 기기에 기억). data-ptab="키 키" 인 요소가 그 탭에서 보임
+let ptSel={};try{ptSel=JSON.parse(lsGet('btcPgTab')||'{}')||{}}catch(e){}
+function ptBuild(id,tabs){const pg=$(id);if(!pg||pg.querySelector('.ptabs'))return;const bar=document.createElement('div');bar.className='tabs ptabs';bar.setAttribute('role','group');bar.setAttribute('aria-label','묶음');
+  tabs.forEach(([k,l])=>{const b=document.createElement('button');b.type='button';b.dataset.pt=k;b.textContent=l;bar.append(b)});
+  bar.addEventListener('click',e=>{const b=e.target.closest('[data-pt]');if(b)ptSet(id,b.dataset.pt,true)});
+  pg.querySelector('.anhead').append(bar);ptSet(id,ptSel[id]||tabs[0][0])}
+function ptSet(id,k,user){const pg=$(id),bar=pg&&pg.querySelector('.ptabs');if(!bar)return;
+  if(!bar.querySelector(`[data-pt="${k}"]:not([hidden])`)){const f=bar.querySelector('[data-pt]:not([hidden])');if(!f)return;k=f.dataset.pt}
+  pg.dataset.pt=k;bar.querySelectorAll('[data-pt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pt===k));ptApply(pg);
+  if(user){ptSel[id]=k;try{lsSet('btcPgTab',JSON.stringify(ptSel))}catch(e){}const top=bar.offsetTop-4;if(pg.scrollTop>top)pg.scrollTop=top}
+  if(id==='anPage')requestAnimationFrame(()=>[anEqC,anMoC,tdC,tdRC,tdMC].forEach(x=>x&&x.timeScale().fitContent()))}
+function ptApply(pg){const k=pg&&pg.dataset.pt;if(!k)return;pg.querySelectorAll('[data-ptab]').forEach(e=>e.classList.toggle('ptoff',!e.dataset.ptab.split(' ').includes(k)))}
+// 과거 데이터 분석: 결과가 없으면 설정만(탭 없음), 결과가 나오면 성적 탭부터
+function anTabs(go){const bar=$('anPage').querySelector('.ptabs');if(!bar)return;const has=!$('rk').hidden;bar.hidden=!has;ptSet('anPage',go?'res':has?(ptSel.anPage||'res'):'set')}
+function anTabMark(){const M={'전체 성적':'res','수익금 결과':'res','자산 곡선':'eq','월별 수익':'eq','성과 추세':'td','이익·손실 거래 비교':'wl','거래 목록':'tr','연도별·월별 성적':'yr'};
+  $('rk').querySelectorAll(':scope>.cfgsec').forEach(w=>{const t=w.querySelector('.cfgsech b');w.dataset.ptab=(t&&M[t.textContent])||'res'})}
+function slimInit(){
+  // '설명' 버튼: 규칙·페이지에 붙은 긴 설명 글을 보이거나 숨김 (기본은 숨김, 기기에 기억)
+  const hs=on=>{document.body.classList.toggle('helpOn',on);document.querySelectorAll('.helpbtn').forEach(b=>b.setAttribute('aria-pressed',on))};hs(lsGet('btcHelp')==='1');
+  document.querySelectorAll('.helpbtn').forEach(b=>b.addEventListener('click',()=>{const on=!document.body.classList.contains('helpOn');hs(on);try{lsSet('btcHelp',on?'1':'0')}catch(e){}}));
+  // 한 줄로 줄인 긴 글(적용 규칙)은 누르면 펼침
+  document.addEventListener('click',e=>{const c=e.target.closest('.clamp');if(c)c.classList.toggle('open')});
+  ptBuild('pgTrend',[['tr','추세 판정'],['now','지금 상황'],['pos','진입 위치'],['log','최근 신호']]);
+  ptBuild('pgMkt',[['px','가격·변동성'],['fut','선물 심리·자금']]);
+  anTabMark();ptBuild('anPage',[['set','설정'],['res','성적'],['eq','자산'],['td','추세'],['wl','손익'],['tr','거래'],['yr','연도별']]);anTabs();
+  // 최근 신호: 8개까지 보여 주고 나머지는 '더 보기'
+  const lm=document.createElement('button');lm.type='button';lm.className='btn2 logmore';lm.id='logMore';lm.textContent='더 보기';lm.hidden=$('log').children.length<=8;
+  lm.addEventListener('click',()=>{$('log').classList.remove('short');lm.hidden=true});$('log').after(lm)}
 function cfgTab(t){document.querySelectorAll('#setTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));document.querySelectorAll('#setPage [data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);$('setPage').scrollTop=0}
 // 이평 필터: 4시간(스윙)과 15분(단타) 따로 켜고 끔. 차트 아래 버튼은 지금 보는 쪽을 바꿈
 function maUi(){const on=maOnNow();$('ma30Btn').setAttribute('aria-pressed',on);$('ma30Btn').textContent='이평 필터';
@@ -806,7 +837,7 @@ function render(){
   $('pstat').textContent=done.length?`${done.length}번 중 이익 ${win} · 손실 ${done.length-win} · ${sumR>=0?'+':''}${sumR.toFixed(1)}R`:'—';
   const s=$('state');s.textContent=a.state==='up'?'상승 추세':'하락 추세';s.style.color=a.state==='up'?'var(--up)':'var(--dn)';
   const L=a.log.slice(-12).reverse();
-  $('log').innerHTML=L.length?L.map(x=>{const col=x.cf?'#0ecb81':x.ok?(x.d==='up'?'#00e5ff':'#c13cff'):'#6b7480';return `<li><span class="tag" style="background:${col};color:#0b0e11">${x.cf?(x.d==='up'?'● 롱 확정':'● 숏 확정'):(x.d==='up'?'▲ 롱':'▼ 숏')+(x.ok?'':' 패스')}</span><span>${fmtT(x.t)} · ${x.why}</span><span>${fmt(x.p)}</span></li>`}).join(''):'<li><span></span><span style="color:var(--mute)">이 구간엔 신호 없음</span><span></span></li>';
+  $('logMore')&&($('logMore').hidden=L.length<=8||!$('log').classList.contains('short'));$('log').innerHTML=L.length?L.map(x=>{const col=x.cf?'#0ecb81':x.ok?(x.d==='up'?'#00e5ff':'#c13cff'):'#6b7480';return `<li><span class="tag" style="background:${col};color:#0b0e11">${x.cf?(x.d==='up'?'● 롱 확정':'● 숏 확정'):(x.d==='up'?'▲ 롱':'▼ 숏')+(x.ok?'':' 패스')}</span><span>${fmtT(x.t)} · ${x.why}</span><span>${fmt(x.p)}</span></li>`}).join(''):'<li><span></span><span style="color:var(--mute)">이 구간엔 신호 없음</span><span></span></li>';
 }
 
 // ── 지금 상황 분석: 마감된 봉 기준으로 추세·필터·돌파 힘·보유 중 거래 상태를 한눈에 (봉이 닫힐 때마다 갱신) ──
@@ -836,7 +867,6 @@ function nowCard(a,B){
   // ADX·DI
   cur=G.b;
   const adUp=ad!=null&&adP!=null&&ad>adP+0.5,adDn=ad!=null&&adP!=null&&ad<adP-0.5,spread=(pd-md)*fs;
-  if(ad!=null)row('추세 힘 (ADX)',`${ad.toFixed(1)} · ${adUp?'강해지는 중':adDn?'약해지는 중':'제자리'}${ad<adxMinNow()?' · 기준 미달':''}`,ad<adxMinNow()?C.w:'');
   row('+DI / −DI',`${pd.toFixed(1)} / ${md.toFixed(1)} · ${pd>=md?'매수':'매도'} 쪽이 ${Math.abs(pd-md).toFixed(1)} 앞섬`,pd>=md?C.up:C.dn);
   row('거래량',`20봉 평균의 ${vr.toFixed(1)}배`,vr<1.2?C.m:'');
   // 돌파 힘: 약한 돌파(A 패턴) 표시 3가지
@@ -864,7 +894,7 @@ function nowCard(a,B){
   else if(fd){txt=`${fd==='up'?'상승':'하락'} 쪽 · 돌파 힘 ${weak>=2?'약함':weak===1?'보통':'강함'}`;col=weak>=2?C.w:fd==='up'?C.up:C.dn}
   else{txt='—';col=C.m}
   sum.textContent=txt;sum.style.color=col;
-  [['a','추세 위치'],['b','추세 힘·돌파'],['c','보유 중 거래']].forEach(([k,t])=>{if(G[k].length)box.append(foldSec('mk:'+k,t,G[k]))});
+  [['a','추세 위치'],['b','돌파 힘 (DI·거래량)'],['c','보유 중 거래']].forEach(([k,t])=>{if(G[k].length)box.append(foldSec('mk:'+k,t,G[k]))});
   if(!tip&&dayOn&&!T&&fd==='down')tip='단타 숏은 과거 7년 합계가 거의 0R이었어요(롱 +687R). 숏 신호는 더 조심해서 보세요.';
   if(!tip&&dayOn&&weak>=2&&!T)tip='지금 신호가 나오면 힘없는 돌파일 가능성이 있어요. 과거 이런 진입은 2시간 안에 되돌려진 경우가 많았어요.';
   note.textContent=tip;note.hidden=!tip;
@@ -932,7 +962,7 @@ function mktDraw(){const box=$('mkRows'),sum=$('mkSum'),note=$('mkNote');if(!box
   cur=G.d;
   if(goldC.length>GOLD_N){const k=goldC.length-1,g=(goldC[k]-goldC[k-GOLD_N])/goldC[k-GOLD_N]*100;row(`금(PAXG) ${GOLD_N}일 흐름`,`${pct(g)} · ${g>=0?'오르는 중':'내리는 중'}`,g>=0?C.up:C.dn,'펀딩·금 필터가 쓰는 값')}
   if(tk&&tk.quoteVolume){const q=+tk.quoteVolume,W=D.slice(-30),avg=W.reduce((a,b)=>a+b.v*b.c,0)/W.length,r=avg?q/avg:0;row('24시간 거래대금',`${mkUsd(q)}${r?` · 30일 평균의 ${r.toFixed(1)}배`:''}`,r>=1.5?C.w:r&&r<0.6?C.m:'');if(r>=1.5)tags.push('거래 많음')}
-  box.replaceChildren();[['a','가격 변화·위치'],['b','변동성·과열'],['c','선물 시장 심리'],['d','금·거래대금']].forEach(([k,t])=>{if(G[k].length)box.append(foldSec('mk2:'+k,t,G[k]))});
+  box.replaceChildren();[['a','가격 변화·위치'],['b','변동성·과열'],['c','선물 시장 심리'],['d','금·거래대금']].forEach(([k,t])=>{if(G[k].length){const w=foldSec('mk2:'+k,t,G[k]);w.dataset.ptab=k<'c'?'px':'fut';box.append(w)}});ptApply($('pgMkt'));
   sum.textContent=tags.length?tags.slice(0,4).join(' · '):'눈에 띄는 쏠림 없음';sum.style.color=tags.length?C.w:C.m;
   $('mkSub').textContent=`${base()} · 바이낸스 선물${mkAt?' · '+new Date(mkAt).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+' 갱신':''}`;
   note.textContent=tips.join(' ');note.hidden=!tips.length}
@@ -1032,7 +1062,7 @@ function liveAn(fresh){const sb=SB(),lb=bars[bars.length-1];if(sb.length<DAY_N+3
   liveA=a?{a,B,f,px}:null;liveAt=Date.now();liveKey=k;return liveA}
 function prepDraw(force){if($('pgTrend').hidden)return;const now=Date.now();
   if(!force&&now-prepAt<3000){if(!prepTm)prepTm=setTimeout(()=>{prepTm=null;prepDraw(true)},3000-(now-prepAt));return}prepAt=now;
-  const st=$('prepSt'),box=$('prepSides');$('prepSub').textContent=`${base()} · 단타 15분봉`;box.replaceChildren();
+  $('prepCard').hidden=!dayOn;const st=$('prepSt'),box=$('prepSides');$('prepSub').textContent=`${base()} · 단타 15분봉`;box.replaceChildren();
   const say=t=>{st.replaceChildren(t)};
   if(!dayOn)return say('단타 모드에서 보여요. 지금은 스윙 4시간봉이에요.');
   if(!e180Now())return say(R_E180?`설정 > 단타에서 ${base()}의 180선 단타가 꺼져 있어요.`:'설정 > 단타에서 180선 진입이 꺼져 있어요.');
@@ -1543,7 +1573,7 @@ function compTable(){
 }
 function riskTable(){
   if(!lastData||!lastData.a)return;
-  $('rk').hidden=false;compTable();
+  $('rk').hidden=false;anTabs(true);compTable();
 }
 function rkDraw(){ // 전체 성적: 분석 기간의 거래만
   const k=riskStats({trades:anList});
@@ -1558,7 +1588,7 @@ function anOpen(on,fromPop){const pg=$('anPage'),was=!pg.hidden;pg.hidden=!on;do
   if(!on&&was){if(!$('trPage').hidden)trOpen(-1);if(!fromPop)ovPop('an')}}
 function anSub(){const el=$('anSub');if(el)el.textContent=`${base()} · ${dayOn?'단타 15분봉':'스윙 4시간봉'} · ${ruleOf()}`}
 // 규칙·필터가 바뀌면 지난 분석 결과는 지금 설정과 맞지 않으니 지우고, 버튼을 다시 누르라고 알림 (분석은 버튼으로만)
-function btStale(){if(!lastData)return;lastData=null;anList=[];['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);anClear();compUi();
+function btStale(){if(!lastData)return;lastData=null;anList=[];['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);anTabs();anClear();compUi();
   $('btMsg').textContent='규칙 설정이 바뀌었어요. 과거 데이터 분석을 눌러 다시 계산해 주세요.';$('btRun').textContent='과거 데이터 분석'}
 function anClear(){[anEqS,anDdS,anMoS].forEach(x=>x&&x.setData([]));if(!$('trPage').hidden)trOpen(-1)}
 function anCharts(){
@@ -2304,7 +2334,7 @@ function init(){
   $('topRe').addEventListener('click',()=>topLoad(true));
   $('topList').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b&&b.dataset.s){setSymbol(b.dataset.s);$('chart').scrollIntoView({block:'nearest',behavior:'smooth'})}});
   try{const cp=lsGet('btcComp');if(cp)$('compPct').value=cp;const cs=lsGet('btcCompSeed');if(cs)$('compSeed').value=cs;const cm=lsGet('btcCompMode');if(cm)$('compMode').value=cm;const cz=lsGet('btcCompSize');if(cz)$('compSize').value=cz;const cl=lsGet('btcCompLev');if(cl)$('compLev').value=cl}catch(e){}
-  foldPages();try{const per=lsGet('btcCompPer');if(per)$('compPer').value=per;const f=lsGet('btcCompFrom');if(f)$('compFrom').value=f;const ck=lsGet('btcCompKind');if(ck==='simple'||ck==='comp')$('compKind').value=ck;const t=lsGet('btcCompTo');if(t)$('compTo').value=t}catch(e){}
+  foldPages();slimInit();try{const per=lsGet('btcCompPer');if(per)$('compPer').value=per;const f=lsGet('btcCompFrom');if(f)$('compFrom').value=f;const ck=lsGet('btcCompKind');if(ck==='simple'||ck==='comp')$('compKind').value=ck;const t=lsGet('btcCompTo');if(t)$('compTo').value=t}catch(e){}
   ['compPer','compFrom','compTo','compKind'].forEach(id=>$(id).addEventListener('change',compTable));
   $('compPct').addEventListener('input',compTable);$('compSeed').addEventListener('input',compTable);$('compLev').addEventListener('input',compTable);$('compSize').addEventListener('input',compTable);$('compMode').addEventListener('change',compTable);compUi();
   calcInit();

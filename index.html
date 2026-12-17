@@ -461,13 +461,39 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
 @media(min-width:901px) and (max-width:1100px){.botnav button{padding:0 7px;gap:4px;font-size:12px}.botnav svg{width:16px;height:16px}}
 /* 휴대폰: 차트는 화면 양옆 끝까지 (거래소 앱처럼) */
 @media(max-width:900px){#chartWrap:not(.fs){margin-left:calc(-1 * max(12px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * max(12px,env(safe-area-inset-right,0px)))}#chartWrap:not(.fs) .tfrow{padding:0 4px}}
+
+/* ── 스크롤 줄이기: 긴 설명은 '설명' 버튼을 눌렀을 때만, 페이지 묶음은 탭으로 하나씩 ── */
+body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfgchk small,body:not(.helpOn) .cfgx{display:none}
+.sethead .sp{flex:1}.sethead{gap:8px}
+.helpbtn{font-size:13px;min-height:32px;padding:0 10px}.helpbtn[aria-pressed=true]{color:#0b0e11;background:var(--brand)}
+.clamp{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}.clamp.open{display:block;-webkit-line-clamp:unset}
+#anSub.clamp{-webkit-line-clamp:2}
+.ptabs button{flex:none}.ptabs{gap:16px;margin:2px 0 0;overflow-x:auto;scrollbar-width:none;background:var(--bg);z-index:3}.ptabs::-webkit-scrollbar{display:none}
+.anhead{flex-wrap:wrap;row-gap:2px}.anhead .ptabs{flex-basis:100%;order:9;border-bottom:0;margin:0 0 -8px;font-size:15px}
+.pgsub,#anSub{margin:4px 0 2px}
+.anpage .anbox{padding-bottom:calc(var(--botnav) + max(10px,env(safe-area-inset-bottom)))}
+.ptoff{display:none!important}
+.pg .card,.pg .pgcard{margin-top:10px}
+#calcCard .cin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;margin-top:4px}
+#calcCard .cin .crow{flex-direction:column;align-items:stretch;gap:3px;padding:0}
+#calcCard .cin .crow>span:last-child{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}
+#calcCard .cin .crow input{flex:1;width:auto;min-width:0;margin:0}
+#calcCard .cin .seg{align-self:stretch}#calcCard .cin .seg button{flex:1;min-height:36px}
+#calcCard .cin .crow>span:first-child small{white-space:normal;line-height:1.35}
+#calcCard .cout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 12px}
+#calcCard .cout .row{flex-direction:column;gap:0;padding:4px 0;font-size:13px;color:var(--mute)}
+#calcCard .cout .row>span:last-child{color:var(--ink);font-size:14px;text-align:left}#calcCard .cout .row small{text-align:left}#calcCard .cout{margin-top:8px}
+/* 추세 분석: 탭 이름이 곧 제목이라 카드의 접기 제목은 숨기고 늘 펼침 */
+#pgTrend .pgcard>.cfgsech{display:none}#pgTrend .pgcard.fold>.cfgsecb{display:block}#pgTrend .pgcard>.cfgsecb{padding-top:10px}
+.pg .row{padding:3px 0}#nowRows .cfgsech,#mkRows .cfgsech{padding:8px 10px}#nowRows .cfgsec,#mkRows .cfgsec{margin-top:8px}
+#log.short li:nth-child(n+9){display:none}.logmore{width:100%;margin-top:6px}
 </style>
 
 <div id="anPage" class="anpage" hidden role="dialog" aria-modal="true" aria-labelledby="anTitle">
   <div class="anbox">
-    <div class="sethead anhead"><b id="anTitle">과거 데이터 분석</b><button class="btn2" id="anClose" type="button">닫기</button></div>
-    <p class="live" id="anSub"></p>
-    <div class="perbox" id="perBox">
+    <div class="sethead anhead"><b id="anTitle">과거 데이터 분석</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button><button class="btn2" id="anClose" type="button">닫기</button></div>
+    <p class="live clamp" id="anSub" title="눌러서 전체 보기"></p>
+    <div class="perbox" id="perBox" data-ptab="set">
       <b class="perttl">분석 설정</b>
       <label class="perh" for="compPer">분석 기간 <select id="compPer"><option value="all">전체</option><option value="1y">최근 1년</option><option value="ytd">올해</option><option value="y25">2025년 이후</option><option value="cus">직접 고르기</option></select></label>
       <div class="btd" id="compRange" hidden style="margin:8px 0 0"><input type="date" id="compFrom" aria-label="분석 시작 날짜"> ~ <input type="date" id="compTo" aria-label="분석 끝 날짜"> <small>비우면 처음부터·끝까지</small></div>
@@ -478,10 +504,10 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
       <label class="btd" for="compSize" id="compSizeL" style="display:block;margin-bottom:6px">매번 <span class="cbase">지금 계좌</span>×레버리지의 <input id="compSize" inputmode="decimal" value="10"> %로 진입</label>
       <label class="btd" for="compPct" id="compPctL" style="display:block;margin-bottom:6px">매번 <span class="cbase">지금 계좌</span>의 <input id="compPct" inputmode="decimal" value="1"> %를 손절 금액으로 걸 때</label>
       <label class="btd" for="compLev" style="display:block">레버리지 (격리) <input id="compLev" inputmode="decimal" value="5"> 배</label>
-      <p class="btd" style="margin:8px 0 0">분석한 뒤에 바꿔도 아래 결과가 바로 다시 계산돼요. 고른 값은 기기에 저장돼요.</p>
+      <p class="btd help" style="margin:8px 0 0">분석한 뒤에 바꿔도 아래 결과가 바로 다시 계산돼요. 고른 값은 기기에 저장돼요.</p>
     </div>
-    <button id="btRun" class="btn" style="margin-top:12px">과거 데이터 분석</button> <span id="btMsg" class="live"></span>
-    <div id="save" class="saverow" hidden>
+    <div data-ptab="set"><button id="btRun" class="btn" style="margin-top:12px">과거 데이터 분석</button> <span id="btMsg" class="live"></span></div>
+    <div id="save" class="saverow" data-ptab="set" hidden>
       <button id="btSave" class="btn2">데이터 파일로 저장</button>
       <button id="btCopy" class="btn2">결과 글로 복사</button>
       <button id="anSave" class="btn2" type="button">분석 내용 저장 (Claude용)</button>
@@ -496,7 +522,7 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
       <p class="btd" id="compInfo" style="color:var(--ink)"></p>
       <h2 style="margin-top:18px">자산 곡선</h2>
       <div id="anEq" class="anch"></div>
-      <p class="btd">위 분석 설정(복리·단리) 그대로 거래했을 때 거래가 끝날 때마다의 계좌예요. 아래 빨간 칸은 그때까지 가장 높았던 계좌에서 얼마나 줄어 있었는지(낙폭 %)예요.</p>
+      <p class="btd help">위 분석 설정(복리·단리) 그대로 거래했을 때 거래가 끝날 때마다의 계좌예요. 아래 빨간 칸은 그때까지 가장 높았던 계좌에서 얼마나 줄어 있었는지(낙폭 %)예요.</p>
       <h2 style="margin-top:18px">월별 수익</h2>
       <div id="anMo" class="anch"></div>
       <h2 style="margin-top:18px">성과 추세</h2>
@@ -508,7 +534,7 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
       <div id="tdRoll" class="anch"></div>
       <div class="tdleg"><span style="color:#0ecb81">━ 최대 수익 평균 R</span> <span style="color:#f6465d">━ 최대 손실 평균 R</span> <span style="color:#eaecef">━ 실현 평균 R</span></div>
       <div id="tdMfe" class="anch" style="height:200px"></div>
-      <p class="btd">거래가 끝난 순서대로, 매 거래 시점에서 직전 N개 거래만 모아 계산했어요. 승률·기대값이 내려가는 구간은 이 규칙이 안 맞던 시기예요. 아래 차트는 같은 N개 거래 동안 진행 중 최대 수익·최대 손실의 평균과 실제로 끝난 평균이에요. 최대 수익과 실현 사이가 벌어지면 수익을 많이 돌려주고 있다는 뜻이에요.</p>
+      <p class="btd help">거래가 끝난 순서대로, 매 거래 시점에서 직전 N개 거래만 모아 계산했어요. 승률·기대값이 내려가는 구간은 이 규칙이 안 맞던 시기예요. 아래 차트는 같은 N개 거래 동안 진행 중 최대 수익·최대 손실의 평균과 실제로 끝난 평균이에요. 최대 수익과 실현 사이가 벌어지면 수익을 많이 돌려주고 있다는 뜻이에요.</p>
       <h2 style="margin-top:18px">이익·손실 거래 비교</h2>
       <p class="btd" id="wlSum" style="color:var(--ink)"></p>
       <div class="scroll"><table id="wlTab" class="tab"></table></div>
@@ -519,11 +545,11 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
       <p class="btd" id="wlKSum" hidden style="background:var(--panel);border-radius:8px;padding:6px 10px;margin:8px 0 0"></p>
       <div id="wlList" class="wllist"></div>
       <button class="btn2" id="wlMore" type="button" hidden style="margin-top:8px;width:100%">더 보기</button>
-      <p class="btd" style="margin-top:8px">거래를 누르면 그 구간 차트와 자세한 분석이 열려요. 이익·손실은 수수료를 뺀 R 기준이에요.</p>
+      <p class="btd help" style="margin-top:8px">거래를 누르면 그 구간 차트와 자세한 분석이 열려요. 이익·손실은 수수료를 뺀 R 기준이에요.</p>
       <h2 style="margin-top:18px">연도별·월별 성적</h2>
       <button class="btn2" id="btAll" type="button" hidden style="margin-top:6px">월별 모두 펼치기</button>
       <div class="scroll"><table id="btTab" class="tab" hidden></table></div>
-      <p class="btd">신호가 난 해·달 기준(한국 시각)이에요. 연도를 누르면 월별, 월을 누르면 그달 거래가 하나씩 나오고, 거래를 누르면 그 구간 캔들 차트에 진입·손절·종료가 표시돼요. 신호 시각은 신호 봉이 마감된 때이고 그 종가에 진입한 걸로 계산해요. 손절가는 진입 때 값이고, 이평선을 따라 움직였으면 종료 때 값도 같이 보여요. 청산가는 레버리지로 계산한 대략적인 값이에요. 종료 시각은 정리된 봉이 마감된 때라, 손절가에 닿아 정리된 경우 실제로는 그 봉 안의 어느 시점이에요. 수익금(USDT)은 위 복리 계산의 시드·물량 방법·레버리지 그대로 거래했을 때 금액이고, 수수료 0.1%는 빼고 펀딩비는 빠져 있어요.</p>
+      <p class="btd help">신호가 난 해·달 기준(한국 시각)이에요. 연도를 누르면 월별, 월을 누르면 그달 거래가 하나씩 나오고, 거래를 누르면 그 구간 캔들 차트에 진입·손절·종료가 표시돼요. 신호 시각은 신호 봉이 마감된 때이고 그 종가에 진입한 걸로 계산해요. 손절가는 진입 때 값이고, 이평선을 따라 움직였으면 종료 때 값도 같이 보여요. 청산가는 레버리지로 계산한 대략적인 값이에요. 종료 시각은 정리된 봉이 마감된 때라, 손절가에 닿아 정리된 경우 실제로는 그 봉 안의 어느 시점이에요. 수익금(USDT)은 위 복리 계산의 시드·물량 방법·레버리지 그대로 거래했을 때 금액이고, 수수료 0.1%는 빼고 펀딩비는 빠져 있어요.</p>
     </div>
   </div>
 </div>
@@ -539,9 +565,9 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
 </div>
 <div id="pgTrend" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgTrendT">
   <div class="anbox">
-    <div class="sethead anhead"><b id="pgTrendT">추세 분석</b><button class="btn2" data-close type="button">닫기</button></div>
+    <div class="sethead anhead"><b id="pgTrendT">추세 분석</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button><button class="btn2" data-close type="button">닫기</button></div>
     <p class="live pgsub"></p>
-      <div class="card" id="trendCard">
+      <div class="card" id="trendCard" data-ptab="tr">
         <h2>현재 추세 판정</h2>
         <div class="state" id="state">—</div>
         <div class="row"><span>200일선</span><span id="rMa">—</span></div>
@@ -553,15 +579,21 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
         <div class="row"><span>다음 진입 신호</span><span id="rNext" style="text-align:right">—</span></div>
         <div class="row"><span>조기 진입</span><span id="rEarly" style="white-space:normal;text-align:right">—</span></div>
       </div>
-      <div class="card" id="prepCard">
+      <div class="card" id="nowCard" data-ptab="now">
+        <h2>지금 상황 분석 <small>봉이 닫힐 때마다 갱신</small></h2>
+        <div class="state" id="nowSum" style="font-size:18px">—</div>
+        <div id="nowRows"></div>
+        <p class="cnote" id="nowNote" hidden></p>
+      </div>
+      <div class="card" id="prepCard" data-ptab="now">
         <h2>신호 준비 상태 <small id="prepSub"></small></h2>
-        <p class="btd" style="margin:0 0 8px">신호가 나기 전에 단타 180선 진입 조건을 하나씩 보여 줘요. 지금 만들어지는 봉 기준이라 봉이 닫힐 때까지 바뀔 수 있어요.</p>
+        <p class="btd help" style="margin:0 0 8px">신호가 나기 전에 단타 180선 진입 조건을 하나씩 보여 줘요. 지금 만들어지는 봉 기준이라 봉이 닫힐 때까지 바뀔 수 있어요.</p>
         <div class="prepst" id="prepSt">—</div>
         <div id="prepSides"></div>
       </div>
-      <div class="card">
+      <div class="card" id="posCard" data-ptab="pos">
         <h2>진입 위치 (최근 확정 신호)</h2>
-        <div class="row"><span>적용 규칙</span><span id="prule">—</span></div>
+        <div class="row"><span>적용 규칙</span><span id="prule" class="clamp" title="눌러서 전체 보기">—</span></div>
         <div class="state" id="plan" style="font-size:20px">—</div>
         <div class="row"><span>큰 추세 방향</span><span id="pal">—</span></div>
         <div class="row"><span>진입가</span><span id="pen">—</span></div>
@@ -571,19 +603,20 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
         <div class="row"><span>상태</span><span id="pres">—</span></div>
         <div class="row"><span>화면에 불러온 기간 성적</span><span id="pstat">—</span></div>
       </div>
-      <div class="card" id="logCard">
+      <div class="card" id="logCard" data-ptab="log">
         <h2>최근 신호</h2>
-        <p class="btd" style="margin:6px 0 4px">지금 보고 있는 차트에서 난 신호예요. 필터에 걸려 패스한 신호도 함께 보여요.</p>
-        <ul class="log" id="log"><li><span></span><span style="color:var(--mute)">아직 없음</span><span></span></li></ul>
+        <p class="btd help" style="margin:6px 0 4px">지금 보고 있는 차트에서 난 신호예요. 필터에 걸려 패스한 신호도 함께 보여요.</p>
+        <ul class="log short" id="log"><li><span></span><span style="color:var(--mute)">아직 없음</span><span></span></li></ul>
       </div>
   </div>
 </div>
 <div id="pgCalc" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgCalcT">
   <div class="anbox">
-    <div class="sethead anhead"><b id="pgCalcT">진입 물량·손절 계산기</b><button class="btn2" data-close type="button">닫기</button></div>
+    <div class="sethead anhead"><b id="pgCalcT">진입 물량·손절 계산기</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button><button class="btn2" data-close type="button">닫기</button></div>
     <p class="live pgsub"></p>
       <div class="card" id="calcCard">
                 <p class="btd" id="cSrc" style="margin:0 0 6px">—</p>
+        <div class="cin">
         <div class="crow"><span>방향</span><div class="seg" id="cDir" role="group" aria-label="방향"><button type="button" data-d="up" aria-pressed="true">롱</button><button type="button" data-d="down" aria-pressed="false">숏</button></div></div>
         <label class="crow" for="cEn"><span>진입가</span><span><input id="cEn" inputmode="decimal"> USDT</span></label>
         <label class="crow" for="cR"><span>1R (손절 폭)<small id="cRSub">15분봉 ATR×1.5</small></span><span><input id="cR" inputmode="decimal"> %</span></label>
@@ -591,27 +624,22 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
         <label class="crow" for="cSeed"><span>계좌</span><span><input id="cSeed" inputmode="decimal"> USDT</span></label>
         <label class="crow" for="cLev"><span>레버리지</span><span><input id="cLev" inputmode="decimal"> 배</span></label>
         <label class="crow" for="cPct"><span>1R에 거는 돈<small>계좌의 %</small></span><span><input id="cPct" inputmode="decimal"> %</span></label>
+        </div>
         <div class="cout" id="cOut"></div>
-        <p class="btd" id="cNote" style="margin:8px 0"></p>
+        <p class="btd help" id="cNote" style="margin:8px 0"></p>
         <button class="btn2" id="cReset" type="button" style="width:100%">지금 신호·분석 설정으로 다시 채우기</button>
       </div>
   </div>
 </div>
 <div id="pgMkt" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgMktT">
   <div class="anbox">
-    <div class="sethead anhead"><b id="pgMktT">시황 분석</b><button class="btn2" data-close type="button">닫기</button></div>
+    <div class="sethead anhead"><b id="pgMktT">시황 분석</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button><button class="btn2" data-close type="button">닫기</button></div>
     <p class="live pgsub"></p>
-      <div class="card" id="nowCard">
-        <h2>지금 상황 분석 <small>봉이 닫힐 때마다 갱신</small></h2>
-        <div class="state" id="nowSum" style="font-size:18px">—</div>
-        <div id="nowRows"></div>
-        <p class="cnote" id="nowNote" hidden></p>
-      </div>
-      <div class="card" id="mktCard">
+      <div class="card" id="mktCard" data-ptab="px fut">
         <h2>시장 데이터 <small id="mkSub">바이낸스 선물 · 1분마다 갱신</small></h2>
         <div class="state" id="mkSum" style="font-size:16px">—</div>
         <div id="mkRows"></div>
-        <p class="cnote" id="mkNote" hidden></p>
+        <p class="cnote" id="mkNote" data-ptab="fut" hidden></p>
       </div>
   </div>
 </div>
@@ -627,23 +655,23 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
 </div>
 <div id="pgAlarm" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgAlarmT">
   <div class="anbox">
-    <div class="sethead anhead"><b id="pgAlarmT">알람</b><button class="btn2" data-close type="button">닫기</button></div>
+    <div class="sethead anhead"><b id="pgAlarmT">알람</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button><button class="btn2" data-close type="button">닫기</button></div>
     <p class="live pgsub"></p>
       <div class="card" id="alarmCard">
         <div class="sethead" style="font-size:15px"><h2 style="margin:0">신호 알람</h2><span class="alarmtog" id="alarmTog"><button data-a="alarm" id="alarmBtn" aria-pressed="false" title="감시 종목에 신호가 나면 알림">🔔 알람 켜기</button></span></div>
         <div class="live" id="alarmInfo">꺼짐</div>
         <ul class="log" id="alarmLog"></ul>
-        <p class="btd" style="margin:8px 0 0">감시 종목·알림 종류·신호 임박 알람은 ⚙ 설정 &gt; 알람에서 바꿔요. 신호 준비 상태와 최근 신호는 추세 분석에 있어요.</p>
+        <p class="btd help" style="margin:8px 0 0">감시 종목·알림 종류·신호 임박 알람은 ⚙ 설정 &gt; 알람에서 바꿔요. 신호 준비 상태와 최근 신호는 추세 분석에 있어요.</p>
       </div>
   </div>
 </div>
 <div id="setPage" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
   <div class="setbox">
-    <div class="sethead"><b id="setTitle">설정</b><button class="btn2" id="setClose">닫기</button></div>
+    <div class="sethead"><b id="setTitle">설정</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="규칙마다 붙은 긴 설명 보이기·숨기기">설명</button><button class="btn2" id="setClose">닫기</button></div>
     <p class="live" id="cfgInfo">모두 기본값이에요</p>
     <label class="profbox" for="profOn"><span><b><span id="profNm">BTC</span> 전용 설정으로 따로 저장</b><small id="profSub">꺼져 있으면 이 종목도 공통 설정을 써요</small><small id="profList"></small></span><input type="checkbox" id="profOn"></label>
     <div class="tabs" id="setTabs" role="group" aria-label="설정 묶음" style="margin-top:8px"><button data-t="sw" aria-pressed="true">스윙</button><button data-t="day" aria-pressed="false">단타</button><button data-t="i" aria-pressed="false">보조지표</button><button data-t="a" aria-pressed="false">알람</button></div>
-    <div data-tab="sw"><p class="rnote">스윙(4시간봉) 규칙이에요. 규칙을 켜고 끄는 칸 바로 아래에 그 규칙의 숫자 값이 있어요. 기본값은 예전 스윙 동작 그대로예요. 저장하면 차트 신호·알람·과거 데이터 분석에 바로 반영돼요.</p><div id="cfgSw"></div></div>
+    <div data-tab="sw"><p class="rnote help">스윙(4시간봉) 규칙이에요. 규칙을 켜고 끄는 칸 바로 아래에 그 규칙의 숫자 값이 있어요. 기본값은 예전 스윙 동작 그대로예요. 저장하면 차트 신호·알람·과거 데이터 분석에 바로 반영돼요.</p><div id="cfgSw"></div></div>
     <div data-tab="day" hidden><div class="symst"><b><span id="symStNm">BTC</span>에서 쓸 단타 전략</b><small id="symStSub"></small><label class="profbox" for="symE180"><span><b>180선 단타 (롱·숏)</b></span><input type="checkbox" id="symE180"></label><label class="profbox" for="symEbo"><span><b>8일 신고가 돌파 롱</b></span><input type="checkbox" id="symEbo"></label></div><p class="rnote">단타(15분봉) 규칙이에요. 진입은 하나 이상 골라요. 필터·청산·자금관리는 켠 것이 모든 진입에 더해져요. 진입 규칙을 둘 다 켜면 포지션을 규칙마다 따로 들어요. 규칙 바로 아래에 그 규칙의 숫자 값이 있어요.</p><div id="cfgDay"></div></div>
     <div data-tab="i" hidden>
     <h3>차트에 표시 <span class="live">누르면 바로 켜지고 꺼져요</span></h3>
@@ -777,6 +805,6 @@ body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=2"></script>
-<script src="app.js?v=120"></script>
+<script src="app.js?v=121"></script>
 
 </html>
