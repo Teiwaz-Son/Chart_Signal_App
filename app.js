@@ -213,8 +213,9 @@ function sideSet(on){splitOn=on;$('splitBtn').setAttribute('aria-pressed',on);$(
 // ── 설정 화면: 필터(4시간·15분 따로)와 보조지표로 나눠 관리 (기본값 = 백테스트로 검증한 값). 기기에 저장 ──
 // k: 저장 이름, t: 탭(f 필터 · i 보조지표), g: 묶음, l: 이름, d: 기본값, lo/hi/st: 입력 범위, u: 단위, set: 값 적용, tog: 묶음 위에 이평 필터 켜기 칸(sw 스윙 · day 단타)
 let DI_SM=1,ADX_N=14,ADX_S=14,ADX_MIN=20,MA30_N=180,MA_D=30,MA_DEV=0.05,ATR_K=1.5,RE_MIN=0.02,ADD_MAX=3,ADD_SZ=0.5,FR_LONG=0.0003,FR_SHORT=0,GOLD_N=20,DAY_N=180,DAY_BUF=0.003,DAY_DEV=0.05,DAY_MA_D=30,DAY_ADX_MIN=22,
-  R_E180=true,R_EVB=false,R_FADX=true,R_FDEV=true,R_FDI=true,R_FTRIX=true,TRIX_N=15,R_XSTOP=true,HS_K=2,R_FVOL=true,VOL_K=1.5,R_XHOLD=true,HOLD_E=4,R_XHR=true,HR_GAP=5,R_XAV=true,AV_T=35,AV_D=2,AV_F=0.3,AV_MIN=3,R_FS100=true,S100_N=100,DAY_SC=90,DAY_SCV=90,R_EARLY=true,S_FADX=true,S_FVOL=true,S_FDEV=true,S_FMAC=true,S_FDI=false,S_FTRIX=false,S_RE=true,S_ADD=true,R_MADD=true,VB_K=0.5,VB_SL=0.75,VB_WIN=16,PYR_R=1,PYR_SZ=0.5,PYR_MAX=1;
-const F4='4시간 필터 (스윙)',F15='15분 필터 (단타)',FV='변동성 돌파 · 추가 진입 (단타)',RG={e:'단타 · 진입',f:'단타 · 필터',x:'단타 · 청산 (더하기)',m:'단타 · 자금관리'},SG={f:'스윙 · 필터',m:'스윙 · 재진입·추가 진입'};
+  R_E180=true,R_EVB=false,R_FADX=true,R_FDEV=true,R_FDI=true,R_FTRIX=true,TRIX_N=15,R_XSTOP=true,HS_K=2,R_FVOL=true,VOL_K=1.5,R_XHOLD=true,HOLD_E=4,R_XHR=true,HR_GAP=5,R_XAV=true,AV_T=35,AV_D=2,AV_F=0.3,AV_MIN=3,R_FS100=true,S100_N=100,DAY_SC=90,DAY_SCV=90,R_EARLY=true,S_FADX=true,S_FVOL=true,S_FDEV=true,S_FMAC=true,S_FDI=false,S_FTRIX=false,S_RE=true,S_ADD=true,R_MADD=true,VB_K=0.5,VB_SL=0.75,VB_WIN=16,PYR_R=1,PYR_SZ=0.5,PYR_MAX=1,
+  R_EBO=true,BO_D=8,BO_X=4,BO_MA=50,BO_SL=1,BO_SZ=50; // 8일 신고가 돌파 롱 (단타와 따로 포지션)
+const FB='신고가 돌파 롱 (단타와 따로)',F4='4시간 필터 (스윙)',F15='15분 필터 (단타)',FV='변동성 돌파 · 추가 진입 (단타)',RG={e:'단타 · 진입',f:'단타 · 필터',x:'단타 · 청산 (더하기)',m:'단타 · 자금관리'},SG={f:'스윙 · 필터',m:'스윙 · 재진입·추가 진입'};
 // 단타 180선 선진입 점수: 조건마다 무게(2024년까지 데이터에서, 그 조건을 뺐을 때 수익÷낙폭이 얼마나 나빠지는지로 정함).
 // 켜 둔 조건의 무게 합을 100으로 보고, 통과한 조건 점수 합이 DAY_SC 이상이면 진입. buf = 180선을 0.3% 넘게 돌파
 const DAY_W={buf:23.4,adx:11,di:3,trix:7.2,vol:10.4,side:14.2,dev:14.1,s100:11.8};
@@ -256,11 +257,17 @@ const CFG=[
   {k:'vbWin',t:'f',g:FV,l:'변동성 돌파 · 오전 9시부터 이 시간 안에만 진입',d:16,lo:1,hi:24,st:1,u:'시간',set:v=>VB_WIN=v},
   {k:'pyrR',t:'f',g:FV,l:'수익 중 추가 진입 · 수익이 이만큼 늘 때마다',d:1,lo:0.5,hi:20,st:0.5,u:'R',set:v=>PYR_R=v},
   {k:'pyrSz',t:'f',g:FV,l:'수익 중 추가 진입 · 1번 물량 (첫 진입 대비)',d:0.5,lo:0.05,hi:2,st:0.05,u:'배',set:v=>PYR_SZ=v},
+  {k:'boD',t:'f',g:FB,l:'신고가 돌파 롱 · 직전 이 기간 최고가를 종가로 넘으면',d:8,lo:1,hi:60,st:1,u:'일',set:v=>BO_D=v},
+  {k:'boX',t:'f',g:FB,l:'신고가 돌파 롱 · 종가가 직전 이 기간 최저가를 깨면 청산',d:4,lo:1,hi:60,st:1,u:'일',set:v=>BO_X=v},
+  {k:'boMa',t:'f',g:FB,l:'신고가 돌파 롱 · 전날 일봉 종가가 이 이평 위일 때만 (0 = 안 씀)',d:50,lo:0,hi:400,st:1,u:'일',set:v=>BO_MA=v},
+  {k:'boSl',t:'f',g:FB,l:'신고가 돌파 롱 · 손절 (1R = 15분봉 ATR×1.5)',d:1,lo:0.5,hi:10,st:0.5,u:'R',set:v=>BO_SL=v},
+  {k:'boSz',t:'f',g:FB,l:'신고가 돌파 롱 · 증거금 (단타 거래 대비, 복리 계산에 씀)',d:50,lo:5,hi:200,st:5,u:'%',set:v=>BO_SZ=v},
   {k:'pyrMax',t:'f',g:FV,l:'수익 중 추가 진입 · 최대 횟수',d:1,lo:1,hi:10,st:1,u:'번',set:v=>PYR_MAX=v},
   // 단타 규칙 (설정 > 단타 탭): 체크한 규칙끼리 조합. 진입은 하나 이상, 필터·청산·자금관리는 체크한 것만 더해짐
   {k:'rE180',t:'r',b:1,g:RG.e,l:'180선 돌파 (롱·숏)',x:'종가가 기준 이평(180봉)을 넘고 아래 선진입 점수가 기준 이상이면 진입 (100점이면 0.3% 돌파와 켜 둔 필터를 모두 채울 때만). 반대로 0.3% 넘게 벗어나면 청산 (고정 손절 없음). 승률 약 30%, 큰 추세에서 크게 버는 방식',d:1,set:v=>R_E180=!!v},
   {k:'rEarly',t:'r',b:1,g:RG.e,l:'선진입 (점수로 먼저 들어가기)',x:'켜면 아래 점수 기준(기본 90점)에 닿을 때 먼저 들어가요. 끄면 모든 조건을 채운 확정 신호(100점)에만 들어가요. 백테스트·신호·알림·알람 서버가 모두 따라요. BTC 15분봉: 켜면 176회 +921R 낙폭 31R, 끄면 115회 +844R 낙폭 19R',d:1,set:v=>{R_EARLY=!!v;DAY_SC=R_EARLY?DAY_SCV:100}},
   {k:'rEvb',t:'r',b:1,g:RG.e,l:'변동성 돌파 (롱만)',x:'15분봉 종가가 오늘 시가 + 어제 일봉 폭 × 0.5를 넘으면 롱 (오전 9시부터 16시간 안). 손절은 진입가 − 어제 폭 × 0.75, 다음날 오전 9시 일봉 마감 때 청산. 승률 약 54%',d:0,set:v=>R_EVB=!!v},
+  {k:'rEbo',t:'r',b:1,g:RG.e,l:'8일 신고가 돌파 롱 (단타와 따로 포지션)',x:'15분봉 종가가 직전 8일 최고가를 넘고 거래량이 20봉 평균의 1.5배 이상이면 롱. 전날 일봉 종가가 50일선 위일 때만. 손절 1R, 종가가 직전 4일 최저가를 깨고 거래량이 1.5배 이상이면 청산. 180선 단타와 따로 들고, 위 필터는 안 받아요. BTC 백테스트(2024년까지로 고르고 2025년 이후로 확인): 2025년 이후 49회 +71R 낙폭 15R, 승률 14%. 단타와 같이 쓰면 2025년 이후 +385R → +457R. 복리 계산에서는 단타 증거금의 50%로 들어가요',d:1,set:v=>R_EBO=!!v},
   {k:'rFadx',t:'r',b:1,g:RG.f,post:'maDay',l:'ADX 기준선 이상일 때만',x:'추세 힘(ADX)이 약하면 진입 안 함',d:1,set:v=>R_FADX=!!v},
   {k:'rFdev',t:'r',b:1,g:RG.f,l:'일봉 이평에서 너무 멀면 건너뜀',x:'일봉 이평에서 5% 넘게 떨어져 있으면 진입 안 함',d:1,set:v=>R_FDEV=!!v},
   {k:'rFdi',t:'r',b:1,g:RG.f,l:'+DI·−DI 방향이 맞을 때만',x:'롱은 +DI가 −DI 이상, 숏은 −DI가 +DI 이상일 때만 진입. BTC 백테스트: 2025년 이후 +109R → +117R, 낙폭 −36R → −30R. 2020년부터 전체로는 +619R → +532R로 줄어요',d:1,set:v=>R_FDI=!!v},
@@ -306,7 +313,7 @@ const LAY={ // 두 페이지 모두 거래 순서대로: 진입 신호 → 진�
     ['진입 필터 (이럴 땐 안 들어감)',[['@maSw','maD'],['sFdev','maDev'],['sFadx','adxMin'],['sFvol'],['sFmac','frL','frS','goldN'],['sFdi'],['sFtrix']]],
     ['손절',[['atrK']]],
     ['추가 진입·재진입',[['sRe','reMin'],['sAdd','addMax','addSz']]]],
-  day:[['진입 신호 (하나 이상)',[['rE180','dayN','dayBuf'],['rEarly','dayScore'],['rEvb','vbK','vbSl','vbWin']]],
+  day:[['진입 신호 (하나 이상)',[['rE180','dayN','dayBuf'],['rEarly','dayScore'],['rEvb','vbK','vbSl','vbWin'],['rEbo','boD','boX','boMa','boSl','boSz']]],
     ['진입 필터 (이럴 땐 안 들어감)',[['rFadx','dayAdxMin'],['@maDay','dayMaD'],['rFdev','dayDev'],['rFdi'],['rFtrix','trixN'],['rFvol','volK'],['rFs100','s100N']]],
     ['손절',[['rXstop','hsK'],['rXhold','holdE']]],
     ['청산·수익 보호',[['rXhr','hrGap'],['rXav','avT','avD','avF','avMin']]],
@@ -548,9 +555,15 @@ function dayAnalyse(B,opt){
   // 일봉(오전 9시 시작)의 오늘 시가와 어제 폭(고가−저가)을 15분봉으로 직접 계산 · hs: 하루 시작부터 지난 시간
   const dO=Array(N).fill(null),dR=Array(N).fill(null),hs=i=>((B[i].t-KST)%86400)/3600,eod=i=>hs(i)===24-DAY_IV/3600;
   {let D=null,o=0,h=0,l=0,cn=0,pr=null;B.forEach((b,i)=>{const d=dayOf(b.t);if(d!==D){pr=D!=null&&d===D+1&&cn>=80?h-l:null;D=d;o=b.o;h=b.h;l=b.l;cn=1}else{h=Math.max(h,b.h);l=Math.min(l,b.l);cn++}dO[i]=o;dR[i]=pr})}
+  // 신고가 돌파 롱: boH[i] = 직전 BO_D일(i 봉 제외) 최고가, boL[i] = 직전 BO_X일 최저가, boOk[i] = 전날 일봉 종가가 BO_MA일선 위
+  const boH=Array(N).fill(null),boL=Array(N).fill(null),boOk=Array(N).fill(!BO_MA),boV=Array(N).fill(null);
+  if(R_EBO){const win=(n,hi,out)=>{const q=[];for(let i=0;i<N;i++){if(i>=n&&q.length)out[i]=(hi?B[q[0]].h:B[q[0]].l);const x=hi?B[i].h:B[i].l;while(q.length&&(hi?B[q[q.length-1]].h<=x:B[q[q.length-1]].l>=x))q.pop();q.push(i);if(q[0]<=i-n)q.shift()}};
+    win(Math.round(BO_D*86400/DAY_IV),true,boH);win(Math.round(BO_X*86400/DAY_IV),false,boL);
+    {let s=0;for(let i=0;i<N;i++){if(i>=20)boV[i]=s/20;s+=B[i].v;if(i>=20)s-=B[i-20].v}for(let i=0;i<N;i++)if(boV[i]!=null)boV[i]=(boV[i]*20-B[i-20].v+B[i].v)/20}
+    if(BO_MA){const dmB=sma(daily.map(b=>b.c),BO_MA);let k=-1;B.forEach((b,i)=>{const D=dayOf(b.t);while(k+1<daily.length&&dayOf(daily[k+1].t)<D)k++;boOk[i]=k>=0&&dmB[k]!=null&&daily[k].c>dmB[k]})}}
   const useMa=maOnD,marks=[],log=[],trades=[],U=1+DAY_BUF,L=1-DAY_BUF;
   // 진입 규칙마다 포지션을 따로 둠 (180선 거래 중에도 변동성 돌파는 따로 진입 = 두 전략을 나눠 같이 돌리는 것과 같음)
-  const P={'180':null,vb:null};
+  const P={'180':null,vb:null,bo:null};
   const done=(x,i,px,why)=>{x.res=why;x.exit=px;x.xt=B[i].t;x.xi=i;x.adds.forEach(a=>{a.res='함께 정리';a.exit=px;a.xt=B[i].t});P[x.k]=null};
   // 진입 필터 하나하나 (신호를 낼 때와 임박·준비 상태에서 같이 씀). px: 30일선 비교에 쓸 가격 (신호 봉은 그 봉 종가)
   const chk=(i,up,kind,px)=>{const o=[],m3=m30[i];
@@ -577,14 +590,17 @@ function dayAnalyse(B,opt){
   const NL=opt.live?N-1:N,nearEv=[],nearSt={up:false,down:false};
   for(let i=R_E180?DAY_N+20:30;i<NL;i++){
     const m=ma[i],t=B[i].t,hm=m!=null&&ma[i-1]!=null;
-    for(const cur of [P['180'],P.vb]){if(!cur)continue;const u=cur.d==='up';
+    for(const cur of [P['180'],P.vb,P.bo]){if(!cur)continue;const u=cur.d==='up';
+      if(cur.k==='bo'){if(B[i].l<=cur.st){done(cur,i,Math.min(B[i].o,cur.st),'손절');continue}
+        if(boL[i]!=null&&c[i]<boL[i]&&boV[i]&&B[i].v>=VOL_K*boV[i]){done(cur,i,c[i],`${BO_X}일 저가 이탈`);continue}
+        cur.stl[t]=cur.st;continue}
       if(cur.k==='vb'&&(u?B[i].l<=cur.st:B[i].h>=cur.st)){done(cur,i,u?Math.min(B[i].o,cur.st):Math.max(B[i].o,cur.st),'손절');continue}
       const hs=R_XSTOP&&cur.k==='180'?(u?cur.en-HS_K*cur.r0:cur.en+HS_K*cur.r0):null;
       // 손절 보류: 반대 DI가 진입 봉의 순방향 DI를 넘기 전이면 손절선에 닿아도 버팀 (비상 손절은 바로)
       const hold=R_XHOLD&&cur.k==='180'&&i>cur.i,keep=hold&&(u?DX.q[i]<DX.p[cur.i]:DX.p[i]<DX.q[cur.i]);
       if(hold){const e=u?cur.en-HOLD_E*cur.r0:cur.en+HOLD_E*cur.r0;if(u?B[i].l<=e:B[i].h>=e){done(cur,i,u?Math.min(B[i].o,e):Math.max(B[i].o,e),'비상 손절');continue}}
       if(hs!=null&&i>cur.i&&(u?B[i].l<=hs:B[i].h>=hs)){if(!hold){done(cur,i,u?Math.min(B[i].o,hs):Math.max(B[i].o,hs),'고정 손절');continue}if(!keep){done(cur,i,c[i],'고정 손절 (DI 반대)');continue}}
-      let st=cur.k==='vb'?cur.st:hm?(u?m*L:m*U):cur.st;if(hs!=null)st=u?Math.max(st,hs):Math.min(st,hs);
+      let st=cur.k!=='180'?cur.st:hm?(u?m*L:m*U):cur.st;if(hs!=null)st=u?Math.max(st,hs):Math.min(st,hs);
       cur.st=st;cur.stl[t]=st;
       // ADX 꺾임 수익 보호: ADX가 AV_T를 넘었다가 AV_D 꺾이고 최대 수익이 AV_MIN R 이상이면, 최대 수익의 AV_F 아래로 종가가 내려올 때 정리
       if(R_XAV&&cur.k==='180'&&i>cur.i){cur.amx=Math.max(cur.amx||0,ad[i]);cur.hh=Math.max(cur.hh??cur.en,u?B[i].h:-Infinity);cur.ll=Math.min(cur.ll??cur.en,u?Infinity:B[i].l);
@@ -608,23 +624,24 @@ function dayAnalyse(B,opt){
     const S=[];
     // 점수 진입(DAY_SC<100)이면 180선을 넘는 것부터 후보, 0.3% 돌파는 점수 하나로 셈
     if(R_E180&&hm&&!P['180']){const sU=DAY_SC<100?1:U,sL=DAY_SC<100?1:L,d=c[i]>m*sU&&c[i-1]<=ma[i-1]*U?'up':c[i]<m*sL&&c[i-1]>=ma[i-1]*L?'down':null;if(d)S.push({d,k:'180',why:d==='up'?`${DAY_N}선 위로 ${+(DAY_BUF*100).toFixed(2)}% 돌파`:`${DAY_N}선 아래로 ${+(DAY_BUF*100).toFixed(2)}% 이탈`})}
+    if(R_EBO&&!P.bo&&boH[i]!=null&&c[i]>boH[i]&&boOk[i]&&boV[i]&&B[i].v>=VOL_K*boV[i])S.push({d:'up',k:'bo',why:`${BO_D}일 신고가 돌파 (${fmt(boH[i])})`});
     if(R_EVB&&!P.vb&&dR[i]!=null&&hs(i)<VB_WIN){const lv=dO[i]+VB_K*dR[i];if(c[i]>lv&&c[i-1]<=lv)S.push({d:'up',k:'vb',why:`변동성 돌파 (목표가 ${fmt(lv)})`})}
     S.forEach(({d:sig,k:kind,why})=>{
-    const up=sig==='up',ch=chk(i,up,kind,c[i]),fb=ch.find(x=>!x.ok);let blk=fb?fb.blk:'';
+    const up=sig==='up',ch=kind==='bo'?[]:chk(i,up,kind,c[i]),fb=ch.find(x=>!x.ok);let blk=fb?fb.blk:'';
     if(kind==='180'&&DAY_SC<100){const bo=up?c[i]>m*U:c[i]<m*L,sc=dayScore(ch,bo,false);
       if(sc>=DAY_SC-1e-9){if(fb||!bo){why+=` · 점수 ${Math.round(sc)} (${[...(bo?[]:[`${+(DAY_BUF*100).toFixed(2)}% 돌파 전`]),...ch.filter(x=>!x.ok).map(x=>x.blk)].join(', ')}에도 선진입)`}blk=''}
       else if(!bo)return; // 180선은 넘었지만 0.3% 돌파 전이고 점수도 모자람: 신호 후보로 안 봄
       else blk=(fb?fb.blk:'')+` · 점수 ${Math.round(sc)}`}
     const ok=!blk;
-    if(ok){const en=c[i],hs0=R_XSTOP&&kind==='180'?HS_K*1.5*atr[i]:null,st=kind==='vb'?en-VB_SL*dR[i]:up?(hs0?Math.max(m*L,en-hs0):m*L):(hs0?Math.min(m*U,en+hs0):m*U),side=sideOf(sig,en,m200[i],vw[i]);
-      P[kind]={t,i,d:sig,k:kind,en,st,r0:kind==='vb'?en-st:1.5*atr[i],ma:false,stl:{[t]:st},side,al:side==='순방향',res:null,adds:[],used:new Set(),pyr:R_MADD};if(kind==='180'){const bo=up?c[i]>m*U:c[i]<m*L;P[kind].full=DAY_SC>=100||(!fb&&bo);if(DAY_SC<100){P[kind].sc=Math.round(dayScore(ch,bo,false));P[kind].miss=dayMiss(ch,bo)}}trades.push(P[kind])}
-    const pe=P[kind]&&P[kind].t===t?P[kind]:null,sm=kind==='180'&&DAY_SC<100&&pe,tx=kind==='vb'?'롱 돌파':sm?(up?'롱':'숏')+(pe.full?' 확정 진입':` 선진입 ${pe.sc}점`):(up?'롱':'숏')+' 단타';
+    if(ok){const en=c[i],hs0=R_XSTOP&&kind==='180'?HS_K*1.5*atr[i]:null,st=kind==='vb'?en-VB_SL*dR[i]:kind==='bo'?en-BO_SL*1.5*atr[i]:up?(hs0?Math.max(m*L,en-hs0):m*L):(hs0?Math.min(m*U,en+hs0):m*U),side=sideOf(sig,en,m200[i],vw[i]);
+      P[kind]={t,i,d:sig,k:kind,en,st,r0:kind==='vb'?en-st:1.5*atr[i],ma:false,stl:{[t]:st},side,al:side==='순방향',res:null,adds:[],used:new Set(),pyr:R_MADD&&kind!=='bo'};if(kind==='180'){const bo=up?c[i]>m*U:c[i]<m*L;P[kind].full=DAY_SC>=100||(!fb&&bo);if(DAY_SC<100){P[kind].sc=Math.round(dayScore(ch,bo,false));P[kind].miss=dayMiss(ch,bo)}}trades.push(P[kind])}
+    const pe=P[kind]&&P[kind].t===t?P[kind]:null,sm=kind==='180'&&DAY_SC<100&&pe,tx=kind==='vb'?'롱 돌파':kind==='bo'?`${BO_D}일 돌파 롱`:sm?(up?'롱':'숏')+(pe.full?' 확정 진입':` 선진입 ${pe.sc}점`):(up?'롱':'숏')+' 단타';
     marks.push(ok?{time:t,position:up?'belowBar':'aboveBar',color:up?'#00e5ff':'#c13cff',shape:up?'arrowUp':'arrowDown',size:sm&&pe.full?2.4:2,text:tx}:{time:t,position:up?'belowBar':'aboveBar',color:'#6b7480',shape:up?'arrowUp':'arrowDown',size:1,text:blk});
     log.push({t,ok,d:sig,why:why+(blk?' · '+(blk==='추세 약함'?'ADX '+Math.round(ad[i]||0)+', ':'')+blk+', 진입 안 함':''),p:c[i]})});
     if(opt.near&&i+1<=N)for(const x of prepOf(i+1,i,c[i])){const r=nearStep(nearSt[x.d],x,!!P['180'],opt.near);nearSt[x.d]=r.fired;if(r.fire)nearEv.push({t,d:x.d,tp:x.tp,px:c[i]})}
   }
   const prep=opt.live&&N>DAY_N+1?{pos:P['180']?(()=>{const q=P['180'],u=q.d==='up',j=N-1,ch=ma[j]!=null?chk(j,u,'180',c[j]):[],bo=ma[j]!=null&&(u?c[j]>ma[j]*U:c[j]<ma[j]*L);return{d:q.d,en:q.en,t:q.t,full:!!q.full,cf:q.cf||null,sc:q.sc,score:DAY_SC<100,miss:q.full||q.cf?[]:[...(bo?[]:[`${+(DAY_BUF*100).toFixed(2)}% 돌파`]),...ch.filter(x=>!x.ok&&x.id!=='vol').map(x=>(DAY_WN[x.id==='m30'?'side':x.id]||x.lab)+` (지금 ${x.val})`)]}})():null,px:c[N-1],t:B[N-1].t,sides:prepOf(N-1,N-1,c[N-1])}:null;
-  const cur=[P['180'],P.vb].filter(Boolean).sort((x,y)=>y.t-x.t)[0]||null; // 지금 들고 있는 포지션 (둘 다면 나중에 들어간 것)
+  const cur=[P['180'],P.vb,P.bo].filter(Boolean).sort((x,y)=>y.t-x.t)[0]||null; // 지금 들고 있는 포지션 (둘 다면 나중에 들어간 것)
   trades.forEach(x=>{if(x.res)marks.push({time:x.xt,position:x.d==='up'?'aboveBar':'belowBar',color:'#ffd166',shape:'square',size:0.6,text:'청산'})});
   marks.sort((a,b)=>a.time-b.time);
   const n=N-1,mn=ma[n],nx=[],okD=(d,p)=>(!useMa||m30[n]!=null&&(d==='up'?p>m30[n]:p<m30[n]))&&!(R_FDEV&&DAY_DEV>0&&m30[n]!=null&&Math.abs(p-m30[n])/m30[n]>DAY_DEV)&&!(R_FS100&&d==='down'&&bear[n]!==true);
@@ -633,6 +650,7 @@ function dayAnalyse(B,opt){
     // 다음 봉이 새 날이면 시가를 아직 모름 → 목표가 대신 안내만
     if(nd)nx.push({d:'up',p:null,lab:`롱 변동성 돌파 · 오전 9시 시가 + ${fmt(VB_K*r)} 위`});
     else if(r!=null&&hs(n)+DAY_IV/3600<VB_WIN){const lv=o+VB_K*r;if(c[n]<=lv&&okD('up',lv))nx.push({d:'up',p:lv,lab:'롱 변동성 돌파'})}}
+  if(!P.bo&&R_EBO&&boOk[n]){const w=Math.round(BO_D*86400/DAY_IV);if(N>w){let hx=-Infinity;for(let j=N-w;j<N;j++)hx=Math.max(hx,B[j].h);nx.push({d:'up',p:hx,lab:`${BO_D}일 신고가 돌파 롱 (거래량 ${VOL_K}배)`})}}
   // 신호 점수: 봉마다 그 봉 종가로 본 롱·숏 진입 점수 (차트 아래 점수 칸과 게이지용, 최근 1500봉만)
   const score=opt.score?(()=>{const sL=Array(N).fill(null),sS=Array(N).fill(null);for(let i=Math.max(DAY_N+1,N-1500);i<N;i++){const m=ma[i];if(m==null)continue;
     for(const up of [true,false])(up?sL:sS)[i]=Math.round(dayScore(chk(i,up,'180',c[i]),up?c[i]>m*U:c[i]<m*L,false))}return{L:sL,S:sS}})():null;
@@ -822,11 +840,11 @@ async function scanOne(sym,day,exit,back){ // 한 종목의 최근 닫힌 봉 �
   const g={symbol,daily,fundT,fundR};let a;
   try{symbol=sym;daily=D;if(sym!==g.symbol){fundT=[];fundR=[]}a=day?dayAnalyse(B):analyse(B)}catch(e){a=null}finally{symbol=g.symbol;daily=g.daily;fundT=g.fundT;fundR=g.fundR}
   if(!a)return [];const lt=B[B.length-1].t,t0=lt-(back||0),mode=day?'단타':'스윙',ev=[];
-  a.trades.filter(x=>x.t>=t0).forEach(x=>ev.push({kind:'in',t:x.t,d:x.d,p:x.en,early:x.sc!=null&&!x.full,full:x.sc!=null&&x.full,sc:x.sc,miss:x.miss}));
+  a.trades.filter(x=>x.t>=t0).forEach(x=>ev.push({kind:'in',k:x.k,t:x.t,d:x.d,p:x.en,early:x.sc!=null&&!x.full,full:x.sc!=null&&x.full,sc:x.sc,miss:x.miss}));
   a.trades.filter(x=>x.cf&&x.cf>=t0).forEach(x=>ev.push({kind:'conf',t:x.cf,d:x.d,p:x.cfp,et:x.t}));
-  if(exit)a.trades.filter(x=>x.res&&x.xt>=t0).forEach(x=>ev.push({kind:'exit',t:x.xt,d:x.d,p:x.exit,why:x.res}));
+  if(exit)a.trades.filter(x=>x.res&&x.xt>=t0).forEach(x=>ev.push({kind:'exit',k:x.k,t:x.xt,d:x.d,p:x.exit,why:x.res}));
   return ev.map(e=>({...e,sym,day,mode,key:`${sym}|${day}|${e.t}|${e.kind}|${e.d}`,
-    title:`${nm(sym)} ${e.d==='up'?'롱':'숏'} ${e.kind==='exit'?'청산':e.kind==='conf'?'확정':e.early?'선진입':e.full?'확정 진입':'진입'} 신호`,
+    title:`${nm(sym)} ${e.k==='bo'?BO_D+'일 돌파 롱':e.d==='up'?'롱':'숏'} ${e.kind==='exit'?'청산':e.kind==='conf'?'확정':e.early?'선진입':e.full?'확정 진입':'진입'} 신호`,
     body:`${mode} · ${fmtT(e.t)} 봉 · ${pfmt(e.p)}${e.why?' · '+e.why:''}${e.early?` · ${e.sc}점 (기준 ${DAY_SC})${e.miss&&e.miss.length?' · 아직 안 맞음: '+e.miss.join(', '):''}`:''}${e.full?' · 처음부터 모든 조건 충족':''}${e.kind==='conf'?` · 모든 조건 충족 · ${fmtT(e.et).slice(-5)} 선진입 포지션 그대로, 새 진입 아님`:''}`}))}
 window.chartScan=scanOne;
 // 신호 준비 상태: 한 종목의 15분봉(만들어지는 봉 포함)으로 진입 조건을 계산
@@ -1259,7 +1277,7 @@ function sigCard(){const el=$('ppoc');if(!el)return;const T=plan;const p=T&&pocO
   const d=(p-T.en)/T.en*100;el.textContent=`${fmt(p)} (진입가 대비 ${d>=0?'+':''}${d.toFixed(2)}%)`}
 const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
 const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+')'} ${adxMinNow()} 이상`,ML=`${maDNow()}일선`,B=+(DAY_BUF*100).toFixed(2),cs=CFG.some(c=>!c.disp&&cfgV[c.k]!==c.d)?' · 설정 바꿈':'';if(dayOn)return dayRule(AX,ML,B,cs);const p=symP();return `스윙 돌파(앞뒤 ${PIV}봉)${S_FADX?' · '+AX:' · ADX 조건 없음'}${p.noVol||!S_FVOL?' · 거래량 조건 없음':''}${S_FDI?' · DI 방향 맞을 때만':''}${S_FTRIX?` · TRIX(${TRIX_N}) 0 위 롱만·아래 숏만`:''}${p.noMa?' · 손절 ATR×'+p.atr:` · ${ML} 위 롱만·아래 숏만${S_FDEV?` · ${ML}에서 ${+(MA_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`:''} · 손절은 종가 ${ML} 이탈`}${S_RE?` · 재진입은 ${+(RE_MIN*100).toFixed(1)}% 앞에서`:' · 재진입 안 함'}${S_ADD?` · 추가 진입 최대 ${ADD_MAX}번`:' · 추가 진입 안 함'}${p.noMacro||!S_FMAC?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}${cs}`};
-const dayRule=(AX,ML,B,cs)=>{const E=[R_E180&&`종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입${DAY_SC<100?` (${DAY_SC}점부터 선진입)`:' (선진입 끔)'}`,R_EVB&&`변동성 돌파 롱 (시가 + 어제 폭×${VB_K} 넘으면, 오전 9시부터 ${VB_WIN}시간 안)`].filter(Boolean);
+const dayRule=(AX,ML,B,cs)=>{const E=[R_E180&&`종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입${DAY_SC<100?` (${DAY_SC}점부터 선진입)`:' (선진입 끔)'}`,R_EVB&&`변동성 돌파 롱 (시가 + 어제 폭×${VB_K} 넘으면, 오전 9시부터 ${VB_WIN}시간 안)`,R_EBO&&`${BO_D}일 신고가 돌파 롱 (거래량 ${VOL_K}배${BO_MA?`, 일봉 ${BO_MA}일선 위`:''}, 단타와 따로 · 손절 ${BO_SL}R · ${BO_X}일 저가 이탈 청산 · 증거금 단타의 ${BO_SZ}%)`].filter(Boolean);
   const F=[R_FADX&&AX,maOnD&&`일봉 ${ML} 위 롱만·아래 숏만`,R_FDEV&&DAY_DEV>0&&`${ML}에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`,R_FDI&&'DI 방향 맞을 때만',R_FTRIX&&`TRIX(${dayTrixN()}) 0 위 롱만·아래 숏만${dayTrixN()!==TRIX_N?' ('+base()+' 전용 설정)':''}`,R_FVOL&&`돌파 봉 거래량 20봉 평균 ${VOL_K}배 이상`,R_FS100&&`숏은 일봉 ${S100_N}일선 아래에서만`].filter(Boolean);
   const X=[R_E180&&`종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산 (고정 손절 없음)`,R_EVB&&`변동성 돌파는 손절 진입가 − 어제 폭×${VB_SL} · 다음날 오전 9시 일봉 마감 때 청산`,R_XSTOP&&R_E180&&`180선 거래 고정 손절 ${HS_K}R`,R_XHOLD&&R_E180&&`반대 DI가 진입 봉 순방향 DI를 넘기 전엔 손절 보류 (비상 ${HOLD_E}R)`,R_XHR&&R_E180&&`진입 봉 고가(숏은 저가) 돌파 뒤 되돌릴 때 DI 차이 ${HR_GAP} 미만이면 청산`,R_XAV&&R_E180&&`ADX ${AV_T} 넘고 ${AV_D} 꺾이면 최대 수익(${AV_MIN}R 이상)의 ${Math.round(AV_F*100)}% 지키기`,R_MADD&&`수익 ${PYR_R}R마다 ${PYR_SZ}배 추가 진입 (최대 ${PYR_MAX}번)`].filter(Boolean);
   return ['단타 15분봉',E.join(' 또는 ')||'진입 규칙 없음',...F,...X,R_E180&&'1R = 15분봉 ATR×1.5',R_EVB&&'변동성 돌파 1R = 손절 폭'].filter(Boolean).join(' · ')+cs};
@@ -1353,8 +1371,9 @@ function compTable(){
   anList=t;compSimple=$('compKind').value==='simple';
   compG=new Map();compA=new Map();const liqD=1/L-0.005;let eq=1,peak=1,mdd=0,mddA=0,nLiq=0,nCut=0,marMax=0,lsMin=1e9,lsMax=0,lsSum=0;
   t.forEach(x=>{const sp=(x.r0||Math.abs(x.en-x.st))/x.en;let rf=p/100; // 단리: 물량을 매번 시작 시드 기준으로 정함 (번 돈은 다시 넣지 않음)
-    if(compSimple&&eq<=0){compG.set(x,0);compA.set(x,{seed,after:0,pnl:0,pos:0,liq:false,liqP:null});return}if(mode==='size')rf=L*q/100*sp; // 진입 비율: 물량 = 계좌×레버리지×q%, 손절 때 잃는 돈 = 물량×손절 폭
-    else if(rf/sp>L){rf=L*sp;nCut++} // 손절 비율: 물량 = 위험 ÷ 손절 폭, 계좌×레버리지까지만
+    const kz=x.k==='bo'?BO_SZ/100:1; // 신고가 돌파 롱은 단타 거래 증거금의 BO_SZ%
+    if(compSimple&&eq<=0){compG.set(x,0);compA.set(x,{seed,after:0,pnl:0,pos:0,liq:false,liqP:null});return}if(mode==='size')rf=L*q/100*sp*kz; // 진입 비율: 물량 = 계좌×레버리지×q%, 손절 때 잃는 돈 = 물량×손절 폭
+    else{rf*=kz;if(rf/sp>L){rf=L*sp;nCut++}} // 손절 비율: 물량 = 위험 ÷ 손절 폭, 계좌×레버리지까지만
     lsMin=Math.min(lsMin,rf);lsMax=Math.max(lsMax,rf);lsSum+=rf;
     const pos=rf/sp,mv=(x.d==='up'?1:-1)*(x.exit-x.en)/x.en;marMax=Math.max(marMax,pos/L);
     const g=L>1&&mv<=-liqD?(nLiq++,-pos/L):rf*rOf(x); // 청산가까지 밀렸으면 증거금 전부 잃음
