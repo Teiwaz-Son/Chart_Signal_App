@@ -423,6 +423,10 @@ function addSize(cur,en,rk){const s=cur.d==='up'?1:-1,ns=en-s*rk,F=0.001;let cus
   cur.adds.forEach(a=>{if(!a.res)cush+=a.sz*(s*(ns-a.en)/a.rk-F*a.en/a.rk)});return Math.min(ADD_SZ,Math.max(0,(cush-F*en/rk)/(1+F*en/rk)))} // 재진입은 원래 진입가보다 2% 이상 유리한 가격에서만
 // 종목별 설정: XRP는 거래량 조건 없이, 손절 ATR×2 (2020~2026 XRP 선물 백테스트에서 가장 큰 1건을 빼고도 덜 흔들렸음). 나머지는 기본 규칙
 const SYM_P={XRPUSDT:{atr:2,noVol:true,noMacro:true,noMa:true}}; // XRP는 30일선 필터도 안 씀(BTC로만 검증) // XRP는 펀딩·금 필터도 끔 (BTC로 고른 필터라 XRP에선 좋은 롱을 걸러냈음)
+// 단타 종목별 기본값: 공통 설정을 쓰고 TRIX 기간을 기본(15)으로 둔 종목에만 적용. '따로 저장'한 종목은 저장한 값을 씀
+// ZEC: TRIX 9 (2020~2026 ZEC 선물 15분봉 백테스트: 2024년까지 +23R→+144R, 2025년부터 +248R→+251R, 이웃값 8·10도 비슷)
+const DAY_SYM={ZECUSDT:{trixN:9}};
+const dayTrixN=()=>{const o=DAY_SYM[symbol];return o&&o.trixN&&TRIX_N===15&&!profHas(symbol)?o.trixN:TRIX_N};
 let maOn=true,maOnD=true; // 이평 필터 (maOn 스윙 4시간 · maOnD 단타 15분). 끄면 예전 규칙: ATR 손절, 방향 제한 없음
 const symP=()=>Object.assign({atr:ATR_K,noVol:false,noMacro:false},SYM_P[symbol]||{},maOn?{}:{noMa:true});
 // 펀딩·금 필터: 펀딩이 과열된 쪽(롱은 0.03% 초과, 숏은 0% 미만)이면서 금(PAXG) 20일 흐름도 반대면 진입 안 함
@@ -537,7 +541,7 @@ function dayAnalyse(B,opt){
   // opt.live: 마지막 봉은 아직 만들어지는 봉 → 거래는 그 앞 봉까지만 계산하고, 마지막 봉으로 '신호 준비 상태'(prep)를 만듦
   // opt.near: 과거 봉마다 '신호 임박'이 켜진 순간을 모음 (임박 기준 %)
   opt=opt||{};  // 설정 > 규칙에서 체크한 진입(180선 돌파 · 변동성 돌파)·필터·청산·자금관리 규칙을 조합
-  const c=B.map(b=>b.c),VA=R_FVOL?(()=>{const o=Array(B.length).fill(null);let s=0;for(let i=0;i<B.length;i++){if(i>=20)o[i]=s/20;s+=B[i].v;if(i>=20)s-=B[i-20].v}return o})():null,TX=R_FTRIX?trixOf(c,TRIX_N):null,DX=adxDi(B,ADX_N,ADX_S),ad=DX.ad,ma=smaFast(c,DAY_N),N=B.length;
+  const c=B.map(b=>b.c),VA=R_FVOL?(()=>{const o=Array(B.length).fill(null);let s=0;for(let i=0;i<B.length;i++){if(i>=20)o[i]=s/20;s+=B[i].v;if(i>=20)s-=B[i-20].v}return o})():null,TX=R_FTRIX?trixOf(c,dayTrixN()):null,DX=adxDi(B,ADX_N,ADX_S),ad=DX.ad,ma=smaFast(c,DAY_N),N=B.length;
   const atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27);
   const m200=ma200(B),vw=vwapDaily(B);
   const dm=sma(daily.map(b=>b.c),DAY_MA_D),m30=Array(N).fill(null),dmS=R_FS100?smaFast(daily.map(b=>b.c),S100_N):null,bear=Array(N).fill(null);{let k=-1;B.forEach((b,i)=>{const D=dayOf(b.t);while(k+1<daily.length&&dayOf(daily[k+1].t)<D)k++;if(k>=0){m30[i]=dm[k];if(dmS&&dmS[k]!=null)bear[i]=daily[k].c<dmS[k]}})}
@@ -552,7 +556,7 @@ function dayAnalyse(B,opt){
   const chk=(i,up,kind,px)=>{const o=[],m3=m30[i];
     if(R_FADX)o.push({id:'adx',lab:`ADX ${DAY_ADX_MIN} 이상`,ok:ad[i]>=DAY_ADX_MIN,val:ad[i]==null?'—':ad[i].toFixed(1),blk:'추세 약함'});
     if(R_FDI)o.push({id:'di',lab:`DI 방향 (${up?'+DI':'−DI'}가 위)`,ok:!(up?DX.p[i]<DX.q[i]:DX.p[i]>DX.q[i]),val:`+${(DX.p[i]||0).toFixed(1)} / −${(DX.q[i]||0).toFixed(1)}`,blk:'DI 반대'});
-    if(TX)o.push({id:'trix',lab:`TRIX(${TRIX_N}) 0 ${up?'위':'아래'}`,ok:up?TX[i]>0:TX[i]<0,val:TX[i]==null?'—':(TX[i]>0?'+':'')+(+TX[i].toPrecision(2)),blk:'TRIX 반대'});
+    if(TX)o.push({id:'trix',lab:`TRIX(${dayTrixN()}) 0 ${up?'위':'아래'}`,ok:up?TX[i]>0:TX[i]<0,val:TX[i]==null?'—':(TX[i]>0?'+':'')+(+TX[i].toPrecision(2)),blk:'TRIX 반대'});
     if(VA&&kind==='180')o.push({id:'vol',lab:`거래량 20봉 평균의 ${VOL_K}배 이상`,ok:VA[i]!=null&&B[i].v>=VOL_K*VA[i],val:VA[i]?(B[i].v/VA[i]).toFixed(1)+'배':'—',blk:'거래량 부족'});
     if(useMa&&m3==null)o.push({id:'m30',lab:`${DAY_MA_D}일선 데이터`,ok:false,val:'부족',blk:`${DAY_MA_D}일선 데이터 부족`});
     else if(useMa)o.push({id:'side',lab:`${DAY_MA_D}일선 ${up?'위':'아래'} (이평 필터)`,ok:!(up?px<=m3:px>=m3),val:`${fmt(m3)} ${px>m3?'위':'아래'}`,blk:`${DAY_MA_D}일선 반대쪽`});
@@ -1256,7 +1260,7 @@ function sigCard(){const el=$('ppoc');if(!el)return;const T=plan;const p=T&&pocO
 const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
 const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+')'} ${adxMinNow()} 이상`,ML=`${maDNow()}일선`,B=+(DAY_BUF*100).toFixed(2),cs=CFG.some(c=>!c.disp&&cfgV[c.k]!==c.d)?' · 설정 바꿈':'';if(dayOn)return dayRule(AX,ML,B,cs);const p=symP();return `스윙 돌파(앞뒤 ${PIV}봉)${S_FADX?' · '+AX:' · ADX 조건 없음'}${p.noVol||!S_FVOL?' · 거래량 조건 없음':''}${S_FDI?' · DI 방향 맞을 때만':''}${S_FTRIX?` · TRIX(${TRIX_N}) 0 위 롱만·아래 숏만`:''}${p.noMa?' · 손절 ATR×'+p.atr:` · ${ML} 위 롱만·아래 숏만${S_FDEV?` · ${ML}에서 ${+(MA_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`:''} · 손절은 종가 ${ML} 이탈`}${S_RE?` · 재진입은 ${+(RE_MIN*100).toFixed(1)}% 앞에서`:' · 재진입 안 함'}${S_ADD?` · 추가 진입 최대 ${ADD_MAX}번`:' · 추가 진입 안 함'}${p.noMacro||!S_FMAC?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}${cs}`};
 const dayRule=(AX,ML,B,cs)=>{const E=[R_E180&&`종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입${DAY_SC<100?` (${DAY_SC}점부터 선진입)`:' (선진입 끔)'}`,R_EVB&&`변동성 돌파 롱 (시가 + 어제 폭×${VB_K} 넘으면, 오전 9시부터 ${VB_WIN}시간 안)`].filter(Boolean);
-  const F=[R_FADX&&AX,maOnD&&`일봉 ${ML} 위 롱만·아래 숏만`,R_FDEV&&DAY_DEV>0&&`${ML}에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`,R_FDI&&'DI 방향 맞을 때만',R_FTRIX&&`TRIX(${TRIX_N}) 0 위 롱만·아래 숏만`,R_FVOL&&`돌파 봉 거래량 20봉 평균 ${VOL_K}배 이상`,R_FS100&&`숏은 일봉 ${S100_N}일선 아래에서만`].filter(Boolean);
+  const F=[R_FADX&&AX,maOnD&&`일봉 ${ML} 위 롱만·아래 숏만`,R_FDEV&&DAY_DEV>0&&`${ML}에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`,R_FDI&&'DI 방향 맞을 때만',R_FTRIX&&`TRIX(${dayTrixN()}) 0 위 롱만·아래 숏만${dayTrixN()!==TRIX_N?' ('+base()+' 전용 설정)':''}`,R_FVOL&&`돌파 봉 거래량 20봉 평균 ${VOL_K}배 이상`,R_FS100&&`숏은 일봉 ${S100_N}일선 아래에서만`].filter(Boolean);
   const X=[R_E180&&`종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산 (고정 손절 없음)`,R_EVB&&`변동성 돌파는 손절 진입가 − 어제 폭×${VB_SL} · 다음날 오전 9시 일봉 마감 때 청산`,R_XSTOP&&R_E180&&`180선 거래 고정 손절 ${HS_K}R`,R_XHOLD&&R_E180&&`반대 DI가 진입 봉 순방향 DI를 넘기 전엔 손절 보류 (비상 ${HOLD_E}R)`,R_XHR&&R_E180&&`진입 봉 고가(숏은 저가) 돌파 뒤 되돌릴 때 DI 차이 ${HR_GAP} 미만이면 청산`,R_XAV&&R_E180&&`ADX ${AV_T} 넘고 ${AV_D} 꺾이면 최대 수익(${AV_MIN}R 이상)의 ${Math.round(AV_F*100)}% 지키기`,R_MADD&&`수익 ${PYR_R}R마다 ${PYR_SZ}배 추가 진입 (최대 ${PYR_MAX}번)`].filter(Boolean);
   return ['단타 15분봉',E.join(' 또는 ')||'진입 규칙 없음',...F,...X,R_E180&&'1R = 15분봉 ATR×1.5',R_EVB&&'변동성 돌파 1R = 손절 폭'].filter(Boolean).join(' · ')+cs};
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st),s=x.d==='up'?1:-1;let r=s*(x.exit-x.en)/risk-x.en*FEE/risk;
@@ -1597,7 +1601,7 @@ function anExport(){
     format:'chart-signal-analysis',version:1,saved:new Date().toISOString(),
     guide:'백테스트 거래별 분석. 각 trade의 R은 수수료(왕복 0.1%) 반영, 1R=최초 손절 폭. mfeR/maeR은 진입~종료 사이 고가·저가 기준 최대 유리/불리 움직임(R). entry.* 지표는 신호 봉 마감 기준. pct 값은 진입 방향 기준(+면 유리)이 표시된 항목만 방향 기준. 시각은 한국 시각(KST).',
     symbol,market,mode:dayOn?'day-15m':'swing-4h',barInterval:dayOn?'15m':'4h',rule:ruleOf(),
-    settings:{cfg:typeof cfgV==='object'?cfgV:null,adx:{n:ADX_N,smooth:ADX_S,min:adxMinNow()},maDays:maDNow(),maFilter:maOnNow(),fee:FEE},
+    settings:{cfg:typeof cfgV==='object'?cfgV:null,dayTrixN:dayOn?dayTrixN():undefined,adx:{n:ADX_N,smooth:ADX_S,min:adxMinNow()},maDays:maDNow(),maFilter:maOnNow(),fee:FEE},
     period:{from:D&&D.length?fmtDT(D[0].t):null,to:D&&D.length?fmtDT(D[D.length-1].t):null,bars:D?D.length:0},
     analysisPeriod:{choice:$('compPer').selectedOptions[0].textContent,text:$('perInfo').textContent},
     compounding:{seedKind:compSimple?'simple':'compound',seedUSDT:parseFloat(String($('compSeed').value).replace(/,/g,''))||0,mode:$('compMode').value,entryPct:+$('compSize').value||null,riskPct:+$('compPct').value||null,leverage:L0,result:$('compInfo').textContent+' | '+tableText('compTab').replace(/\n/g,' / ')},
