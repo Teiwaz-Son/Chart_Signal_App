@@ -594,6 +594,23 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
       <div class="scroll"><table id="btTab" class="tab" hidden></table></div>
       <p class="btd help">신호가 난 해·달 기준(한국 시각)이에요. 연도를 누르면 월별, 월을 누르면 그달 거래가 하나씩 나오고, 거래를 누르면 그 구간 캔들 차트에 진입·손절·종료가 표시돼요. 신호 시각은 신호 봉이 마감된 때이고 그 종가에 진입한 걸로 계산해요. 손절가는 진입 때 값이고, 이평선을 따라 움직였으면 종료 때 값도 같이 보여요. 청산가는 레버리지로 계산한 대략적인 값이에요. 종료 시각은 정리된 봉이 마감된 때라, 손절가에 닿아 정리된 경우 실제로는 그 봉 안의 어느 시점이에요. 수익금(USDT)은 위 복리 계산의 시드·물량 방법·레버리지 그대로 거래했을 때 금액이고, 수수료 0.1%는 빼고 펀딩비는 빠져 있어요.</p>
     </div>
+    <div id="optBox" data-ptab="opt">
+      <h2 style="margin-top:18px">설정 최적화</h2>
+      <p class="btd help">불러온 과거 봉으로 지금 켜 둔 규칙의 숫자 값(손절 R·기간·기준선 등)을 하나씩 0.6·0.8·1.25·1.5배로 바꿔 보고, 나아진 값을 좋은 순서로 하나씩 쌓아요. 과거에만 맞춘 값을 거르려고 기간을 앞·뒤로 나눠(보통 2025년 1월 1일) <b>둘 다</b> 나아진 값만 고르고, 낙폭이 처음보다 25% 넘게 커지거나 거래가 40% 넘게 줄면 버려요. 고른 뒤엔 값마다 그 값 하나만 되돌렸을 때 앞·뒤 기간에서 얼마나 줄어드는지(이 값의 몫)와 바로 옆 값도 좋은지(이웃 값)를 다시 확인해서 믿을 만한 정도를 매겨요. 물량·추가 진입 횟수처럼 위험을 더 지는 값과 0(끔)인 값은 안 건드리고, 규칙을 켜고 끄는 건 바꾸지 않아요. 몇 분 걸릴 수 있어요 (화면을 켜 두세요).</p>
+      <p class="btd help">과거 성적은 그 과거로 고른 값이라 앞으로는 이보다 덜 나오는 게 보통이에요. 특히 '이웃 값'에 ✗가 있으면 그 값 하나만 운 좋게 맞은 뾰족한 자리일 수 있어요.</p>
+      <div class="saverow"><button id="optRun" class="btn" type="button">최적화 시작</button><span id="optMsg" class="live"></span></div>
+      <div id="optRes" hidden>
+        <p class="btd" id="optInfo" style="margin-top:12px"></p>
+        <h3>지금 vs 추천</h3>
+        <div class="scroll"><table id="optSum" class="tab"></table></div>
+        <h3 style="margin-top:14px">바꿀 값</h3>
+        <div class="scroll"><table id="optTab" class="tab"></table></div>
+        <p class="btd" id="optNote" style="margin-top:8px"></p>
+        <div class="saverow"><button id="optApply" class="btn" type="button">적용·저장</button></div>
+        <p class="btd help" style="margin-top:8px">적용하면 설정에 저장되고(종목 전용 설정을 켰으면 그 종목에만) 과거 데이터 분석을 새 설정으로 다시 계산해요. 체크를 바꾸면 위 '추천' 칸이 체크한 값만으로 다시 계산돼요.</p>
+      </div>
+      <div class="saverow"><button id="optUndo" class="btn2" type="button" hidden>최적화 적용 전으로 되돌리기</button></div>
+    </div>
     <div class="pgfoot"><button class="btn2 closebtn" id="anClose" type="button">닫기</button></div>
   </div>
 </div>
