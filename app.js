@@ -2366,7 +2366,7 @@ function setSymbol(v){scaleSync(true);
   $('symBtnT').textContent=(NAMES[base()]?NAMES[base()]+' ':'')+base();symRecent(v);
   $('symName').textContent=NAMES[base()]||base();
   document.title=(NAMES[base()]||base())+' · Chart Signal';
-  btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];sbars=[];daily=[];vpMap=new Map();sigVp=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);anClear();$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
+  btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];sbars=[];daily=[];vpMap=new Map();sigVp=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);anClear();anTabs();optDraw();$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석'; // 결과를 지웠으니 탭도 '설정'으로 (안 그러면 빈 성적 탭만 남음)
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
   $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);$('ohlc').innerHTML='';stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);mpS&&mpS.setData([]);taDraw();['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   if(topList.length)topDraw();
@@ -2735,7 +2735,7 @@ function optParams(dm){const pg=dm?'day':'sw',by=Object.fromEntries(CFG.map(c=>[
     ks.forEach(k=>{const c=by[k];if(!c||c.b||OPT_SKIP.has(k))return;if((k==='avF2'&&!cfgV.avR2)||(k==='avF3'&&!cfgV.avR3))return;
       if(dm&&off180&&['dayScore','hsK','holdE','hrGap','avT','avD','avF','avMin','avR2','avF2','avR3','avF3','pyrR'].includes(k))return;out.push(c)})}
   ['adxN','adxS'].forEach(k=>out.push(by[k])); // ADX·DI 기간 (보조지표 탭에 있지만 진입·청산에 씀)
-  return out.filter(c=>cfgV[c.k]!==0)} // 0 = 그 기능을 안 쓰는 값: 켜고 끄는 건 따로 판단할 일이라 뺌
+  return out.filter(c=>cfgEff(c)!==0)} // 0 = 그 기능을 안 쓰는 값: 켜고 끄는 건 따로 판단할 일이라 뺌
 const optSnap=(c,v)=>{v=Math.round(v/c.st)*c.st;v=Math.min(c.hi,Math.max(c.lo,v));return +v.toFixed(4)};
 function optCands(c,v){const s=new Set();OPT_MUL.forEach(m=>{const x=optSnap(c,v*m);if(x!==v&&x>0)s.add(x)});
   for(let k=1;s.size<4&&k<=3;k++)[v-k*c.st,v+k*c.st].forEach(x=>{x=optSnap(c,x);if(x!==v&&x>0&&s.size<4)s.add(x)});return [...s].sort((a,b)=>a-b)}
@@ -2745,9 +2745,9 @@ function optStats(T,sp,th){let R=0,A=0,Bk=0,pk=0,dd=0,w=0,mx=-1e9;const t3=[0,0,
     if(x.t<sp)A+=r;else Bk+=r;t3[x.t<th[0]?0:x.t<th[1]?1:2]+=r});
   return{n:T.length,R,A,B:Bk,dd,win:T.length?w/T.length*100:0,top:T.length?R-mx:0,t3}}
 function optEval(S,ov){ // ov: 바꿀 값만 {키: 값}. 바꾸고 → 분석 → 바로 되돌림 (한 번에)
-  const vals=Object.assign({},cfgV,ov);let T;
+  const vals=Object.assign(Object.fromEntries(CFG.map(c=>[c.k,cfgEff(c)])),ov);let T; // 종목별 기본값(PR 168)까지 들어간 실제 값
   try{CFG.forEach(c=>c.set(cfgFix(c,vals[c.k])));T=(S.dm?dayAnalyse(S.B):analyse(S.B)).trades.filter(x=>x.res)}
-  finally{CFG.forEach(c=>c.set(cfgV[c.k]))}
+  finally{CFG.forEach(c=>c.set(cfgEff(c)))}
   S.runs++;return optStats(T,S.sp,S.th)}
 // 기준(base)보다 나아졌나: 앞·뒤 기간 둘 다 +, 낙폭은 처음 낙폭의 1.25배까지, 거래 수는 처음의 60% 이상
 const optBetter=(S,x,ref)=>x.A>ref.A+0.5&&x.B>ref.B+0.5&&x.dd<=S.base.dd*1.25+1&&x.n>=S.base.n*0.6;
@@ -2763,7 +2763,7 @@ async function optRun(){
     const S={B,dm,runs:0,sym,cfg0},T0=lastData.a.trades.filter(x=>x.res),y25=Date.UTC(2025,0,1)/1000,f0=B[0].t,f1=B[B.length-1].t;
     const nA=T0.filter(x=>x.t<y25).length;S.sp=nA>=T0.length*0.25&&T0.length-nA>=T0.length*0.25?y25:Math.round(f0+(f1-f0)*0.6);
     S.th=[f0+(f1-f0)/3,f0+(f1-f0)*2/3];
-    const P=optParams(dm),nos=optNos(dm?'day':'sw'),C=P.map(c=>({c,v:cfgV[c.k],xs:optCands(c,cfgV[c.k])}));
+    const P=optParams(dm),nos=optNos(dm?'day':'sw'),C=P.map(c=>({c,v:cfgEff(c),xs:optCands(c,cfgEff(c))}));
     const total=1+C.reduce((a,x)=>a+x.xs.length,0);
     const tick=async(t)=>{msg.textContent=t;await optSleep();if(gone())throw 'stop'};
     await tick('지금 설정 계산 중…');S.base=optEval(S,{});
@@ -2782,7 +2782,7 @@ async function optRun(){
       const s=optEval(S,Object.assign({},ch,{[t.c.k]:t.v}));if(optBetter(S,s,cur)){ch[t.c.k]=t.v;cur=s;break}}}
     // 3단계: 고른 값마다 확인 (그 값 하나만 되돌리면 · 이웃 값)
     const keys=Object.keys(ch),rows=[];let ck=0;
-    for(const key of keys){const c=CFG.find(z=>z.k===key),v0=cfgV[key],v=ch[key];ck++;
+    for(const key of keys){const c=CFG.find(z=>z.k===key),v0=cfgEff(c),v=ch[key];ck++;
       await tick(`3/3 과최적화 확인 중… ${ck}/${keys.length}`);
       const rest=Object.assign({},ch);delete rest[key];const drop=optEval(S,rest);
       const nb=[...new Set([optSnap(c,(v0+v)/2),optSnap(c,v+(v-v0)/2)])].filter(x=>x!==v&&x!==v0&&x>0);
@@ -2823,7 +2823,7 @@ async function optToggle(k,on){const S=optSt;if(!S||optBusy)return;on?S.sel.add(
   if(S.sel.size===Object.keys(S.ch).length)S.selS=null;else if(S.sel.size){$('optMsg').textContent='체크한 값으로 다시 계산 중…';await optSleep();
     if(S.sym!==symbol||S.dm!==dayOn||!lastData)return;S.selS=optEval(S,optSelOv(S))}else S.selS=null;$('optMsg').textContent='체크한 값 기준으로 다시 계산했어요.';optDraw()}
 function optApply(){const S=optSt;if(!S||!S.sel.size||optBusy)return;optPrev={v:Object.assign({},cfgV),sym:S.sym};
-  cfgApply(Object.assign({},cfgV,optSelOv(S)),true);
+  const nv=Object.assign({},cfgV);Object.entries(optSelOv(S)).forEach(([k,v])=>{const c=CFG.find(z=>z.k===k);nv[k]=v===cfgDef(c)?c.d:v});cfgApply(nv,true); // 종목 기본값과 같으면 공통 기본값으로 (cfgSave와 같게)
   const n=S.sel.size;optSt=null;optDraw();$('optUndo').hidden=false;
   $('optMsg').textContent=`${n}개 값을 설정에 저장했어요. 새 설정으로 과거 데이터 분석을 다시 계산하고 있어요.`;toast(`최적화 값 ${n}개를 저장했어요`);backtest()}
 function optUndo(){if(!optPrev||optPrev.sym!==symbol){$('optUndo').hidden=true;return}cfgApply(optPrev.v,true);optPrev=null;$('optUndo').hidden=true;
