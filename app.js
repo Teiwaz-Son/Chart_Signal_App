@@ -5,7 +5,7 @@ let symbol='BTCUSDT',PD=2,plan=null,interval='1h', bars=[], daily=[], ws=null, c
 interval='4h';
 // 종목별 설정: '따로 저장'을 켠 종목은 아래 키(필터·보조지표·이평선·그물망·표시 켜기)를 'btcP.<종목>.<키>'에 따로 저장
 // 켜지 않은 종목은 지금처럼 모두 같은 공통 설정을 씀
-const PK=new Set(['btcCfg','btcAdxCfg','btcMyMa','btcMyOn','btcShow','btcNetCfg','btcNet','btcAdx','btcEarly','btcVp','btcHm','btcMa30','btcMa30d','btcTa']);
+const PK=new Set(['btcCfg','btcAdxCfg','btcMyMa','btcMyOn','btcShow','btcNetCfg','btcNet','btcAdx','btcEarly','btcVp','btcHm','btcMpoc','btcMa30','btcMa30d','btcTa']);
 let profSyms=[];try{const a=JSON.parse(localStorage.getItem('btcProf')||'[]');if(Array.isArray(a))profSyms=a.filter(x=>typeof x==='string')}catch(e){}
 const profHas=s=>profSyms.includes(s);
 const lsKey=k=>PK.has(k)&&profHas(symbol)?'btcP.'+symbol+'.'+k:k;
@@ -847,7 +847,7 @@ function render(){
   stopS.setData(seg(sv));entS.setData(seg(ev));
   const cm=ma200(bars),cv=vwapDaily(bars);
   {const sm=myCalc({tf:'1d',kind:'S',n:200},bars);maS.setData(bars.map((b,i)=>sm[i]==null?{time:b.t}:{time:b.t,value:sm[i]}))} // 화면용은 부드럽게, 신호·카드 값은 마감 일봉 기준 그대로
-  myDraw();
+  myDraw();mpDraw();mpLoad();
   vwS.setData(bars.map((b,i)=>{const o={time:b.t,value:cv[i]},nx=bars[i+1];if(nx&&dayOf(nx.t)!==dayOf(b.t))o.color='rgba(0,0,0,0)';return o}));
   {const n=bars.length-1,lp=bars[n].c,ma=cm[n],vv=cv[n],pct=x=>{const d=(lp-x)/x*100;return ` (${d>=0?'+':''}${d.toFixed(2)}%)`};
    $('rMa').textContent=ma==null?'데이터 부족':fmt(ma)+pct(ma);$('rVw').textContent=fmt(vv)+pct(vv);
@@ -1571,7 +1571,7 @@ function setFs(on,fromPop){const w=$('chartWrap');if(!w)return;const was=w.class
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('chartWrap').classList.contains('fs'))setFs(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('chartWrap').classList.contains('fs'))setFs(false)});
 function setMode(day){if(day===dayOn)return;dayOn=day;alarmLast=null;setTimeout(()=>{alarmTick();alarmDraw()},0);try{lsSet('btcDay',dayOn?'1':'0')}catch(e){}dayUi();setSymbol(symbol)}
-function nav(a){if(a==='bt'){if($('chartWrap').classList.contains('fs'))setFs(false);anOpen(true);if(!lastData&&!$('btRun').disabled&&!$('btMsg').textContent)$('btMsg').textContent='설정을 고른 뒤 과거 데이터 분석을 눌러 주세요.';return}if(a==='alarm'){alarmSet(!alarmOn);return}if(a==='split'){sideSet(!splitOn);return}if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{lsSet('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='scp'){scpOn=!scpOn;$('scpBtn').setAttribute('aria-pressed',scpOn);try{lsSet('btcScp',scpOn?'1':'0')}catch(e){}scpDraw(true);return}if(a==='ma30'){maSet(dayOn,!maOnNow());return}if(a==='top'){if(pgCur==='pgTop'){pgOpen(null);return}topOn=true;$('topCfg').hidden=false;pgOpen('pgTop');topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{lsSet('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){myOn=!myOn;$('maBtn').setAttribute('aria-pressed',myOn);try{lsSet('btcMyOn',myOn?'1':'0')}catch(e){}myApply(false);return}if(a==='now')goLatest();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);try{lsSet('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{lsSet('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{lsSet('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+function nav(a){if(a==='bt'){if($('chartWrap').classList.contains('fs'))setFs(false);anOpen(true);if(!lastData&&!$('btRun').disabled&&!$('btMsg').textContent)$('btMsg').textContent='설정을 고른 뒤 과거 데이터 분석을 눌러 주세요.';return}if(a==='alarm'){alarmSet(!alarmOn);return}if(a==='split'){sideSet(!splitOn);return}if(a==='adx'){adxOn=!adxOn;$('adxBtn').setAttribute('aria-pressed',adxOn);try{lsSet('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='scp'){scpOn=!scpOn;$('scpBtn').setAttribute('aria-pressed',scpOn);try{lsSet('btcScp',scpOn?'1':'0')}catch(e){}scpDraw(true);return}if(a==='ma30'){maSet(dayOn,!maOnNow());return}if(a==='top'){if(pgCur==='pgTop'){pgOpen(null);return}topOn=true;$('topCfg').hidden=false;pgOpen('pgTop');topLoad(false);return}if(a==='early'){earlyOn=!earlyOn;$('earlyBtn').setAttribute('aria-pressed',earlyOn);try{lsSet('btcEarly',earlyOn?'1':'0')}catch(e){}earlyApply();earlyReq();return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){myOn=!myOn;$('maBtn').setAttribute('aria-pressed',myOn);try{lsSet('btcMyOn',myOn?'1':'0')}catch(e){}myApply(false);return}if(a==='now')goLatest();if(a==='net'){netOn=!netOn;$('netBtn').setAttribute('aria-pressed',netOn);try{lsSet('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{lsSet('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='mpoc'){mpOn=!mpOn;$('mpBtn').setAttribute('aria-pressed',mpOn);try{lsSet('btcMpoc',mpOn?'1':'0')}catch(e){}mpDraw();mpLoad();return}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{lsSet('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
@@ -1599,6 +1599,25 @@ async function vpFetch(list,iv=interval){ // list: 캔들들(시간순), 작은 
     grp.forEach(B=>{const e=bEnd(B.t,iv),p=vpCompute(B,sb.filter(x=>x.t>=B.t&&x.t<e));if(p)M.set(B.t,p)});
     vpReq&&vpReq();hmReq&&hmReq();
   }
+}
+// 월봉 POC (참고용): 직전 달(바이낸스 월봉과 같은 UTC 1일 기준) 1시간봉 거래량을 가격 24칸에 나눠 담고, 가장 많은 칸 가운데 가격을 이번 달 내내 청록 점선으로
+// 백테스트(BTC 15분 단타, 2019~2026.12): 180선 롱은 POC 위에서 평균 +8.2R · 아래 +1.1R, 숏은 대부분 POC 아래에서 나옴. 필터로 걸면 이득이 없어 표시만 함
+let mpOn=true,mpS=null,mpMap=new Map(),mpBusy=false,mpSym='',mpFail=0;
+const mpKey=t=>{const d=new Date((t-KST)*1000);return d.getUTCFullYear()*12+d.getUTCMonth()};
+const mpStart=k=>Date.UTC(Math.floor(k/12),k%12,1);
+const mpUse=()=>mpOn&&ivSec(interval)<604800; // 주봉·월봉 차트에선 안 그림
+function mpPoc(sb){let lo=Infinity,hi=-Infinity;sb.forEach(b=>{if(b.l<lo)lo=b.l;if(b.h>hi)hi=b.h});const p=vpCompute({l:lo,h:hi},sb);return p&&p.max?p.lo+(p.v.indexOf(p.max)+0.5)*p.step:null}
+function mpDraw(){if(!mpS)return;if(!mpUse()||mpSym!==symbol){mpS.setData([]);return}
+  mpS.setData(bars.map((b,i)=>{const p=mpMap.get(mpKey(b.t)-1);if(p==null)return{time:b.t};const o={time:b.t,value:p},nx=bars[i+1];if(nx&&mpKey(nx.t)!==mpKey(b.t))o.color='rgba(0,0,0,0)';return o}))}
+async function mpLoad(){
+  if(!mpUse()||mpBusy||!bars.length||Date.now()-mpFail<60e3)return;
+  if(mpSym!==symbol){mpSym=symbol;mpMap=new Map()}
+  const k1=mpKey(bars[bars.length-1].t),k0=Math.max(mpKey(bars[0].t),k1-35),need=[];
+  for(let k=k1;k>=k0;k--)if(!mpMap.has(k-1))need.push(k-1);
+  if(!need.length)return;
+  mpBusy=true;const sym=symbol;
+  try{for(const k of need){const d=await klines(`&startTime=${mpStart(k)}&endTime=${mpStart(k+1)-1}`,'1h');if(sym!==symbol)return;if(!d){mpFail=Date.now();break}
+    mpMap.set(k,d.length?mpPoc(d.map(toBar)):null);mpDraw()}}finally{mpBusy=false}
 }
 // 그릴 선 목록: 거래량 급증 캔들의 선 + 돌파되면 돌파 봉까지 최근 30봉 중 거래량이 가장 큰 캔들의 선을 이어서(그것도 돌파되면 또 이어서)
 // 계산 시작점을 시간 기준 고정 칸(약 33일 단위)에 맞춰서, 새 봉이 생기거나 화면을 조금 옮겨도 시작점이 흔들리지 않게
@@ -2262,10 +2281,10 @@ function profLoad(){
   cfgApply(c||{},false);maUi();
   let a=null,sh=null;try{myOn=lsGet('btcMyOn')!=='0';a=JSON.parse(lsGet('btcMyMa')||'null');sh=JSON.parse(lsGet('btcShow')||'null')}catch(e){}
   myMA=(Array.isArray(a)?a:MY_DEF).slice(0,MY_MAX).map(myFix);show200=!sh||sh.s200!==false;showVw=!sh||sh.vw!==false;myBuildSeries();myEd=null;myPanel();
-  try{hmOn=lsGet('btcHm')==='1';netOn=lsGet('btcNet')==='1';vpOn=lsGet('btcVp')!=='0';earlyOn=lsGet('btcEarly')!=='0';adxOn=lsGet('btcAdx')!=='0'}catch(e){}
+  try{hmOn=lsGet('btcHm')==='1';netOn=lsGet('btcNet')==='1';vpOn=lsGet('btcVp')!=='0';earlyOn=lsGet('btcEarly')!=='0';adxOn=lsGet('btcAdx')!=='0';mpOn=lsGet('btcMpoc')!=='0'}catch(e){}
   let n=null;try{n=JSON.parse(lsGet('btcNetCfg')||'null')}catch(e){}netApply(n||NET_DEF,false);
-  [['maBtn',myOn],['netBtn',netOn],['hmBtn',hmOn],['vpBtn',vpOn],['earlyBtn',earlyOn],['adxBtn',adxOn]].forEach(([id,v])=>$(id).setAttribute('aria-pressed',v));
-  adxLayout();if(!vpOn)vpStatus(0);if(window.TA&&chart)taReload();
+  [['maBtn',myOn],['netBtn',netOn],['hmBtn',hmOn],['vpBtn',vpOn],['earlyBtn',earlyOn],['adxBtn',adxOn],['mpBtn',mpOn]].forEach(([id,v])=>$(id).setAttribute('aria-pressed',v));
+  adxLayout();if(!vpOn)vpStatus(0);if(window.TA&&chart)taReload();mpDraw();mpLoad();
 }
 function symStratUi(){const nm=base(),ss=symStrat(),a=$('symE180'),b=$('symEbo');if(!a)return;a.checked=ss.e180;b.checked=ss.ebo;$('symStNm').textContent=nm;
   const dd=[ss.def.e180?'':'180선 단타 끔',ss.def.ebo?'':'8일 돌파 롱 끔'].filter(Boolean).join(' · ');
@@ -2325,7 +2344,7 @@ function setSymbol(v){scaleSync(true);
   document.title=(NAMES[base()]||base())+' · Chart Signal';
   btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];sbars=[];daily=[];vpMap=new Map();sigVp=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);anClear();$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석';
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
-  $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);$('ohlc').innerHTML='';stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);taDraw();['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
+  $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);$('ohlc').innerHTML='';stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);mpS&&mpS.setData([]);taDraw();['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   if(topList.length)topDraw();
   load();
 }
@@ -2346,7 +2365,7 @@ async function load(){
   if(!data){$('msg').textContent=`${symbol} 시세를 불러오지 못했어요. 종목 이름이 맞는지, 인터넷이 연결됐는지 확인해 주세요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.`;setLive('off','연결 안 됨');return}
   bars=data.map(toBar);$('msg').hidden=true;try{lsSet('btcSym',symbol)}catch(e){}
   const lp=bars[bars.length-1].c;PD=lp>=1000?2:lp>=10?3:lp>=1?4:lp>=0.01?5:7;
-  const pf={type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)};candle.applyOptions({priceFormat:pf});d180S.applyOptions({priceFormat:pf});stopS.applyOptions({priceFormat:pf});entS.applyOptions({priceFormat:pf});maS.applyOptions({priceFormat:pf});myS.forEach(x=>x.applyOptions({priceFormat:pf}));vwS.applyOptions({priceFormat:pf});
+  const pf={type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)};candle.applyOptions({priceFormat:pf});d180S.applyOptions({priceFormat:pf});stopS.applyOptions({priceFormat:pf});entS.applyOptions({priceFormat:pf});maS.applyOptions({priceFormat:pf});myS.forEach(x=>x.applyOptions({priceFormat:pf}));vwS.applyOptions({priceFormat:pf});mpS&&mpS.applyOptions({priceFormat:pf});
   // 새 종목에 맞게 화면 초기화: 세로 가격 눈금 자동 맞춤, 가로 확대·위치를 기본값으로 되돌리고 최신 봉으로
   chart.priceScale('right').applyOptions({autoScale:true});
   render();head();
@@ -2611,6 +2630,7 @@ function init(){
   chart.subscribeCrosshairMove(p=>{ohlcT=p&&p.time!=null?p.time:null;ohlcMain()});ichart.subscribeCrosshairMove(p=>{ohlcT=p&&p.time!=null?p.time:null;ohlcMain()})
 }
   vwS=chart.addLineSeries({title:'VWAP',color:'rgba(255,159,67,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+  mpS=chart.addLineSeries({title:'월 POC',color:'#2dd4bf',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   {let a=null,sh=null;try{a=JSON.parse(lsGet('btcMyMa')||'null');sh=JSON.parse(lsGet('btcShow')||'null')}catch(e){}
    myMA=(Array.isArray(a)?a:MY_DEF).slice(0,MY_MAX).map(myFix);if(sh){show200=sh.s200!==false;showVw=sh.vw!==false}myBuildSeries();myPanel();$('maBtn').setAttribute('aria-pressed',myOn)}
   $('myList').addEventListener('change',e=>{const r=e.target.closest('.myrow'),f=e.target.dataset.f;if(!r||!f)return;const d=myEd.l[+r.dataset.j];d[f]=f==='on'?e.target.checked:e.target.value;cfgMark()});
@@ -2659,6 +2679,7 @@ function init(){
   $('netCfg').addEventListener('click',e=>{const b=e.target.closest('[data-np]');if(!b)return;const m=b.dataset.np.match(/^([ES])(\d+)\/(\d+)\/(\d+)$/);$('netKind').value=m[1];$('netStart').value=m[2];$('netStep').value=m[3];$('netCount').value=m[4];cfgMark()});
   $('hmBtn').setAttribute('aria-pressed',hmOn);
   try{vpOn=lsGet('btcVp')!=='0'}catch(e){}$('vpBtn').setAttribute('aria-pressed',vpOn);
+  try{mpOn=lsGet('btcMpoc')!=='0'}catch(e){}$('mpBtn').setAttribute('aria-pressed',mpOn);
   chart.timeScale().subscribeVisibleLogicalRangeChange(vpSchedule);
   chart.subscribeClick(vpExplain);
   let sv='BTCUSDT';try{sv=lsGet('btcSym')||sv}catch(e){}
