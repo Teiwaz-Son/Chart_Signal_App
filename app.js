@@ -859,13 +859,77 @@ function render(){
   const done=a.trades.filter(x=>x.res),win=done.filter(x=>rOf(x)>0).length,sumR=done.reduce((q,x)=>q+rOf(x),0);
   $('pstat').textContent=done.length?`${done.length}번 중 이익 ${win} · 손실 ${done.length-win} · ${sumR>=0?'+':''}${sumR.toFixed(1)}R`:'—';
   const s=$('state');s.textContent=a.state==='up'?'상승 추세':'하락 추세';s.style.color=a.state==='up'?'var(--up)':'var(--dn)';
-  const L=a.log.slice(-12).reverse();
-  $('logMore')&&($('logMore').hidden=L.length<=8||!$('log').classList.contains('short'));$('log').innerHTML=L.length?L.map(x=>{const col=x.cf?'#0ecb81':x.ok?(x.d==='up'?'#00e5ff':'#c13cff'):'#6b7480';return `<li><span class="tag" style="background:${col};color:#0b0e11">${x.cf?(x.d==='up'?'● 롱 확정':'● 숏 확정'):(x.d==='up'?'▲ 롱':'▼ 숏')+(x.ok?'':' 패스')}</span><span>${fmtT(x.t)} · ${x.why}</span><span>${fmt(x.p)}</span></li>`}).join(''):'<li><span></span><span style="color:var(--mute)">이 구간엔 신호 없음</span><span></span></li>';
+  sigLog(a,closed);
 }
 
 // ── 지금 상황 분석: 마감된 봉 기준으로 추세·필터·돌파 힘·보유 중 거래 상태를 한눈에 (봉이 닫힐 때마다 갱신) ──
 // 기준은 BTC 2019.09~ 백테스트에서 찾은 것: 약한 돌파(A 패턴)는 DI 차이·거래량·180선 거리가 모두 작았고,
 // 손절 거래는 진입 4시간 뒤에도 손실인 경우가 많았음(손절 68%, 수익 19%). 단타 숏은 7년 합계가 거의 0R.
+// 최근 신호: 줄을 누르면 그 신호 봉 기준으로 '지금 상황 분석'처럼 자세히 (추세 위치 · 돌파 힘 · 그 뒤 흐름). 연 신호는 다시 그려도 열린 채로
+const sigOpen=new Set();let sigCtx=null;
+function sigLog(a,B){sigCtx={a,B,S:null};const L=a.log.slice(-12).reverse(),ul=$('log');
+  $('logMore')&&($('logMore').hidden=L.length<=8||!ul.classList.contains('short'));ul.replaceChildren();
+  if(!L.length){ul.innerHTML='<li><span></span><span style="color:var(--mute)">이 구간엔 신호 없음</span><span></span></li>';return}
+  L.forEach(x=>{const li=document.createElement('li'),k=x.t+'|'+x.d+'|'+(x.cf?1:0)+'|'+x.why;li.className='sigli';li.dataset.k=k;
+    const col=x.cf?'#0ecb81':x.ok?(x.d==='up'?'#00e5ff':'#c13cff'):'#6b7480',tg=document.createElement('span');tg.className='tag';tg.style.background=col;tg.style.color='#0b0e11';
+    tg.textContent=x.cf?(x.d==='up'?'● 롱 확정':'● 숏 확정'):(x.d==='up'?'▲ 롱':'▼ 숏')+(x.ok?'':' 패스');
+    const m=document.createElement('span');m.textContent=`${fmtT(x.t)} · ${x.why}`;const p=document.createElement('span');p.className='sigp';p.textContent=fmt(x.p);
+    const ar=document.createElement('i');ar.className='sigar';ar.textContent=sigOpen.has(k)?'▾':'▸';p.append(ar);li.append(tg,m,p);
+    if(sigOpen.has(k))li.append(sigDetail(x));ul.append(li)})}
+function sigSeries(){const c=sigCtx;if(c.S)return c.S;const B=c.B,cl=B.map(b=>b.c),N=dayOn?DAY_N:MA30_N;
+  c.S={D:adxDi(B,ADX_N,ADX_S),atr:ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-cl[i-1]),Math.abs(b.l-cl[i-1])):b.h-b.l),27),ma:smaFast(cl,N),N};return c.S}
+function sigDetail(x){const box=document.createElement('div');box.className='sigd';const {a,B}=sigCtx,i=B.findIndex(b=>b.t===x.t);
+  if(i<30){box.textContent='이 신호 봉의 데이터가 모자라요.';return box}
+  const {D,atr,ma,N}=sigSeries(),n=B.length-1,lp=B[i].c,at=atr[i],m=ma[i],mOld=ma[Math.max(0,i-16)],ad=D.ad[i],adP=D.ad[Math.max(0,i-8)],pd=D.p[i],md=D.q[i];
+  const fs=x.d==='up'?1:-1,C={up:'var(--up)',dn:'var(--dn)',w:'var(--warn)',m:'var(--mute)'},pct=v=>(v>=0?'+':'')+v.toFixed(2)+'%';
+  const T=a.trades.find(q=>q.t===x.t&&q.d===x.d)||(x.cf?a.trades.find(q=>q.cf===x.t&&q.d===x.d):null);
+  const G=[];let cur;const grp=t=>{cur=[];G.push([t,cur])};
+  const row=(k,v,col,sub)=>{const r=document.createElement('div');r.className='row';const s1=document.createElement('span'),s2=document.createElement('span');s1.textContent=k;
+    if(sub){const sm=document.createElement('small');sm.textContent=sub;s1.append(sm)}s2.textContent=v;if(col)s2.style.color=col;r.append(s1,s2);cur.push(r)};
+  let va=0;for(let j=Math.max(0,i-20);j<i;j++)va+=B[j].v;va/=Math.min(20,i)||1;const vr=va?B[i].v/va:0;
+  // 신호
+  grp('신호');
+  row('종류',x.why,x.ok?'':C.m);
+  row('신호 봉 종가',fmt(x.p));
+  if(T){const r0=T.r0||Math.abs(T.en-T.st);row('진입가',fmt(T.en)+(T.sc!=null?(T.full?' · 확정 진입':' · 선진입'):''));
+    row('손절가',`${fmt(T.st)} (${pct((T.st-T.en)/T.en*100)})`,'',`1R = ${fmt(r0)} (${(r0/T.en*100).toFixed(2)}%)`)}
+  else if(!x.ok)row('진입','안 함 (필터에 걸림)',C.m);
+  // 추세 위치
+  grp('추세 위치 (신호 봉 기준)');
+  if(m!=null&&at){const dA=(lp-m)/at,sl=mOld?(m-mOld)/mOld*100:0;row(dayOn?`${N}선 위치`:`${MA_D}일선(4시간 ${N}봉)`,`${lp>=m?'위':'아래'} ${Math.abs(dA).toFixed(1)}ATR · 선 ${sl>0.02?'오르는 중':sl<-0.02?'내리는 중':'평평'}`,lp>=m?C.up:C.dn)}
+  {const MD=maDNow(),dd=daily.filter(b=>b.t+86400<=x.t).map(b=>b.c);if(dd.length>=MD){const m30=dd.slice(-MD).reduce((p,q)=>p+q,0)/MD,g=(lp-m30)/m30;
+    row(`일봉 ${MD}일선`,`${g>=0?'위':'아래'} ${Math.abs(g*100).toFixed(1)}%`,g>=0?C.up:C.dn)}}
+  if(ad!=null)row('추세 힘 (ADX)',`${ad.toFixed(1)} · ${ad>=adxMinNow()?'충분':'약함'} · ${adP!=null&&ad>adP+0.5?'커지는 중':adP!=null&&ad<adP-0.5?'줄어드는 중':'그대로'}`,ad>=adxMinNow()?'':C.w,`기준 ${adxMinNow()}`);
+  // 돌파 힘
+  grp('돌파 힘 (DI·거래량)');
+  let weak=0;const why=[];
+  if(pd!=null&&md!=null){row('+DI / −DI',`${pd.toFixed(1)} / ${md.toFixed(1)} · ${pd>=md?'매수':'매도'} 쪽이 ${Math.abs(pd-md).toFixed(1)} 앞섬`,pd>=md?C.up:C.dn);if((pd-md)*fs<5){weak++;why.push('DI 차이 작음')}}
+  row('거래량',`20봉 평균의 ${vr.toFixed(1)}배`,vr<1.2?C.m:'');if(vr<1.2){weak++;why.push('거래량 적음')}
+  if(m!=null&&at&&(lp-m)*fs<1.1*at){weak++;why.push(`${dayOn?N+'선':MA_D+'일선'}에 붙어 있음`)}
+  row(`${x.d==='up'?'롱':'숏'} 쪽 돌파 힘`,weak>=2?`약함 · ${why.join(', ')}`:weak===1?`보통 · ${why.join(', ')}`:'강함',weak>=2?C.w:weak===1?'':C.up);
+  // 그 뒤 흐름
+  grp('그 뒤 흐름');
+  const hrs=h=>h<48?`${Math.floor(h)?Math.floor(h)+'시간':''}${h%1?' '+Math.round(h%1*60)+'분':''}`.trim()||'0분':(h/24).toFixed(1)+'일',bh=dayOn?0.25:4;
+  if(T){const r0=T.r0||Math.abs(T.en-T.st),k=B.findIndex(b=>b.t===T.t),e=T.res&&T.xt?B.findIndex(b=>b.t>=T.xt):n,end=e<0?n:e;let mf=0,ma2=0;
+    for(let j=k+1;j<=end;j++){const f=(T.d==='up'?B[j].h-T.en:T.en-B[j].l)/r0,g=(T.d==='up'?B[j].l-T.en:T.en-B[j].h)/r0;if(f>mf)mf=f;if(g<ma2)ma2=g}
+    if(T.res){const r=rOf(T);row('결과',`${T.res}${T.why?' ('+T.why+')':''} · ${r>=0?'+':''}${r.toFixed(2)}R`,r>=0?C.up:C.dn,`청산 ${fmt(T.exit)} · ${fmtT(T.xt)}`)}
+    else{const R=fs*(B[n].c-T.en)/r0;row('지금',`보유 중 · ${R>=0?'+':''}${R.toFixed(2)}R (${pct(fs*(B[n].c-T.en)/T.en*100)})`,R>=0?C.up:C.dn)}
+    row('최대 수익 / 최대 손실',`+${mf.toFixed(1)}R / ${ma2.toFixed(1)}R`,'',`보유 ${hrs((end-k)*bh)}`)}
+  else{const H=dayOn?16:6,e=Math.min(n,i+H);if(e>i){let hi=-1e9,lo=1e9;for(let j=i+1;j<=e;j++){hi=Math.max(hi,B[j].h);lo=Math.min(lo,B[j].l)}
+      const up=fs*((x.d==='up'?hi:lo)-lp)/lp*100,dn=fs*((x.d==='up'?lo:hi)-lp)/lp*100;
+      row(`${hrs((e-i)*bh)} 뒤`,`${pct(fs*(B[e].c-lp)/lp*100)} (신호 방향)`,(B[e].c-lp)*fs>=0?C.up:C.dn,'신호 봉 종가 기준');
+      row('그 사이 최대 / 최소',`${pct(up)} / ${pct(dn)}`,'','신호 방향으로 가장 유리·불리했던 폭')}
+    else row('아직','신호 뒤에 닫힌 봉이 없어요',C.m)}
+  // 한 줄 요약
+  const s=document.createElement('div');s.className='state sigsum';
+  const res=T&&T.res?rOf(T):null;
+  s.textContent=x.cf?`${x.d==='up'?'롱':'숏'} 확정 · 선진입 포지션 그대로`:!x.ok?`패스 · ${x.d==='up'?'롱':'숏'} 진입 안 함`:`${x.d==='up'?'롱':'숏'} 진입 · 돌파 힘 ${weak>=2?'약함':weak===1?'보통':'강함'}${res!=null?` · ${res>=0?'+':''}${res.toFixed(1)}R`:T?' · 보유 중':''}`;
+  s.style.color=!x.ok?C.m:res!=null?(res>=0?C.up:C.dn):x.d==='up'?'#00e5ff':'#c13cff';box.append(s);
+  G.forEach(([t,rows])=>{if(!rows.length)return;const h=document.createElement('div');h.className='sigh';h.textContent=t;box.append(h,...rows)});
+  return box}
+function sigInit(){$('log').addEventListener('click',e=>{if(e.target.closest('.sigd'))return;const li=e.target.closest('.sigli');if(!li||!sigCtx)return;const k=li.dataset.k;
+  if(sigOpen.has(k)){sigOpen.delete(k);const d=li.querySelector('.sigd');d&&d.remove();li.querySelector('.sigar').textContent='▸';return}
+  sigOpen.add(k);const x=sigCtx.a.log.find(q=>q.t+'|'+q.d+'|'+(q.cf?1:0)+'|'+q.why===k);if(!x)return;li.append(sigDetail(x));li.querySelector('.sigar').textContent='▾'})}
 function nowCard(a,B){
   const box=$('nowRows'),sum=$('nowSum'),note=$('nowNote');if(!box||!sum)return;box.replaceChildren();
   const n=B.length-1;if(n<200){sum.textContent='데이터 부족';sum.style.color='var(--mute)';return}
@@ -2439,7 +2503,7 @@ function init(){
   dayUi();$('ivBar').addEventListener('click',e=>{const b=e.target.closest('[data-iv]');if(b)setIv(b.dataset.iv)});setInterval(sigPoll,15e3);
   try{adxOn=lsGet('btcAdx')!=='0';scpOn=lsGet('btcScp')!=='0'}catch(e){}$('adxBtn').setAttribute('aria-pressed',adxOn);$('scpBtn').setAttribute('aria-pressed',scpOn);adxLayout();scpLayout();$('mcAdd').addEventListener('click',()=>{mcPick='new';symOpen(true)});try{if(lsGet('btcSplit')==='1')sideSet(true)}catch(e){}alarmPanel();nearUi();$('nearOn').addEventListener('change',nearRead);$('nearPct').addEventListener('change',nearRead);$('alarmCfg').addEventListener('change',alarmCfgRead);$('alarmAdd').addEventListener('click',()=>{const v=String($('alarmIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;const sym=/USDT$/.test(v)?v:v+'USDT';if(!alarmCfg.syms.includes(sym))alarmCfg.syms.push(sym);$('alarmIn').value='';alarmSave();alarmPanel();alarmDraw()});$('alarmTest').addEventListener('click',alarmTestRun);try{if(lsGet('btcAlarm')==='1')alarmSet(true);else alarmDraw()}catch(e){}
   cfgBuild();{let c=null;try{c=JSON.parse(lsGet('btcCfg')||'null');const a=JSON.parse(lsGet('btcAdxCfg')||'null');if(a&&!c)c={adxN:a.n,adxMin:a.min};if(c){if(c.dayMaD==null&&c.maD!=null)c.dayMaD=c.maD;if(c.dayAdxMin==null&&c.adxMin!=null)c.dayAdxMin=c.adxMin}}catch(e){}cfgApply(c||{},false);maUi()} // 예전 공통값은 15분 필터에도 그대로 이어받음
-  $('setBtn').addEventListener('click',()=>cfgOpen(true));menuInit();jnInit();$('setClose').addEventListener('click',()=>cfgOpen(false));
+  $('setBtn').addEventListener('click',()=>cfgOpen(true));menuInit();jnInit();sigInit();$('setClose').addEventListener('click',()=>cfgOpen(false));
   $('cfgReset').addEventListener('click',()=>{CFG.forEach(c=>cfgPut(c,$('cfg_'+c.k),c.d));['sw','day'].forEach(k=>$('maTog_'+k).checked=true);cfgSubUi();cfgMark()});$('cfgSave').addEventListener('click',cfgSave);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('setPage').hidden)cfgOpen(false)});
   try{earlyOn=lsGet('btcEarly')!=='0'}catch(e){}$('earlyBtn').setAttribute('aria-pressed',earlyOn);setInterval(earlyReq,20e3);
