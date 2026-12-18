@@ -668,7 +668,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 </div>
 <div id="setPage" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
   <div class="setbox">
-    <div class="sethead"><b id="setTitle">설정</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="규칙마다 붙은 긴 설명 보이기·숨기기">설명</button><button class="btn2" id="setClose">닫기</button></div>
+    <div class="sethead"><b id="setTitle">설정</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="규칙마다 붙은 긴 설명 보이기·숨기기">설명</button></div>
     <p class="live" id="cfgInfo">모두 기본값이에요</p>
     <label class="profbox" for="profOn"><span><b><span id="profNm">BTC</span> 전용 설정으로 따로 저장</b><small id="profSub">꺼져 있으면 이 종목도 공통 설정을 써요</small><small id="profList"></small></span><input type="checkbox" id="profOn"></label>
     <div class="tabs" id="setTabs" role="group" aria-label="설정 묶음" style="margin-top:8px"><button data-t="sw" aria-pressed="true">스윙</button><button data-t="day" aria-pressed="false">단타</button><button data-t="i" aria-pressed="false">보조지표</button><button data-t="a" aria-pressed="false">알람</button></div>
@@ -729,7 +729,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
           <p class="btd" id="nearInfo" style="margin:6px 0 0">알람 페이지의 신호 알람이 켜져 있을 때 감시 종목을 3분마다 확인해요. 같은 쪽은 신호가 나거나, 가격이 기준의 2배 넘게 멀어지거나, 돌파 조건이 깨질 때까지 다시 알리지 않아요. 앱이 닫혀 있을 땐 알람 서버가 15분마다 공통 설정으로 확인해서 보내요.</p>
     </div>
     </div>
-    <div class="cfgfoot"><button class="btn2" id="cfgReset" title="필터·ADX 값을 기본값으로 채워요 (저장해야 반영)">기본값으로</button><span id="cfgSaveMsg" class="live"></span><button class="btn" id="cfgSave" disabled>저장</button></div>
+    <div class="cfgfoot"><button class="btn2" id="cfgReset" title="필터·ADX 값을 기본값으로 채워요 (저장해야 반영)">기본값으로</button><span id="cfgSaveMsg" class="live"></span><button class="btn2" id="setClose">닫기</button><button class="btn" id="cfgSave" disabled>저장</button></div>
   </div>
 </div>
 <div id="symPage" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="symTitle">
