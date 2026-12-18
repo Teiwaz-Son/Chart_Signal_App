@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.exchange.coinbase.com https://data-api.binance.vision https://api.binance.com wss://data-stream.binance.vision https://fapi.binance.com wss://fstream.binance.com https://cryptocurrency.cv; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.exchange.coinbase.com https://data-api.binance.vision https://api.binance.com wss://data-stream.binance.vision https://fapi.binance.com wss://fstream.binance.com https://cryptocurrency.cv https://api.coingecko.com https://api.coinpaprika.com https://api.alternative.me; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Chart Signal</title>
@@ -495,7 +495,24 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 .anhead{flex-wrap:wrap;row-gap:2px}.anhead .ptabs{flex-basis:100%;order:9;border-bottom:0;margin:0 0 -8px;font-size:15px}
 .pgsub,#anSub{margin:4px 0 2px}
 .anpage .anbox{padding-bottom:calc(var(--botnav) + max(10px,env(safe-area-inset-bottom)))}
+/* 창 닫기 버튼: 화면 아래에 고정 (엄지로 바로 닫기) */
+.pgfoot{position:fixed;left:0;right:0;bottom:calc(var(--botnav) + env(safe-area-inset-bottom,0px));z-index:44;display:flex;justify-content:center;padding:8px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));background:var(--bg);border-top:1px solid var(--line)}
+.closebtn{flex:1;max-width:720px;min-height:44px;font-size:15px}
+.anpage .anbox{padding-bottom:calc(var(--botnav) + 72px + env(safe-area-inset-bottom,0px))}
+@media(min-width:901px){.pgfoot{bottom:0;padding-bottom:max(10px,env(safe-area-inset-bottom))}.anpage .anbox{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}.cfgfoot .closebtn{flex:0 1 240px;margin:0 auto}}
+@media (orientation:landscape) and (max-height:520px){.pgfoot{bottom:0;padding-bottom:max(8px,env(safe-area-inset-bottom))}.anpage .anbox{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}}
+@media(max-width:600px){.sheet .setbox{display:flex;flex-direction:column}.sheet .setbox>.cfgfoot{margin-top:auto}}
 .ptoff{display:none!important}
+.evwarn{border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px;background:rgba(246,70,93,.14);border:1px solid var(--dn);color:var(--ink)}
+.evwarn>div+div{margin-top:6px;padding-top:6px;border-top:1px solid rgba(246,70,93,.3)}.evwarn b{display:block;color:var(--dn);font-size:14px}.evwarn small{display:block;color:var(--ink);font-size:12px;margin-top:2px}
+.evwarn.calm{background:var(--panel);border-color:var(--line);color:var(--mute);font-size:12px}
+.evday{font-size:12px;color:var(--mute);margin:10px 0 2px}.evday:first-child{margin-top:4px}
+.evi{border-left:3px solid #474d57;padding:2px 0 2px 8px;margin:3px 0}.evi.lv3{border-left-color:var(--dn)}.evi.lv2{border-left-color:var(--warn)}
+.evi summary{display:flex;justify-content:space-between;gap:10px;font-size:14px;cursor:pointer;list-style:none}.evi summary::-webkit-details-marker{display:none}
+.evi summary span:first-child{flex:1;min-width:0;color:var(--ink);max-width:none}.evi summary span:last-child{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}.evi.lv3 summary span:first-child{font-weight:700}
+.evi p{font-size:12px;color:var(--mute);margin:4px 0 2px;line-height:1.45}
+.nbadge.ev{background:var(--warn);color:#0b0e11}
+
 .pg .card,.pg .pgcard{margin-top:10px}
 #calcCard .cin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;margin-top:4px}
 #calcCard .cin .crow{flex-direction:column;align-items:stretch;gap:3px;padding:0}
@@ -508,13 +525,15 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 #calcCard .cout .row>span:last-child{color:var(--ink);font-size:14px;text-align:left}#calcCard .cout .row small{text-align:left}#calcCard .cout{margin-top:8px}
 /* 추세 분석: 탭 이름이 곧 제목이라 카드의 접기 제목은 숨기고 늘 펼침 */
 #pgTrend .pgcard>.cfgsech{display:none}#pgTrend .pgcard.fold>.cfgsecb{display:block}#pgTrend .pgcard>.cfgsecb{padding-top:10px}
+.whbar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--in);margin:6px 0 2px}.whbar i{display:block;height:100%}
+#whLog li{grid-template-columns:auto 1fr auto}#whLog .whv{font-weight:700}#whLog small{color:var(--mute);font-size:11px;margin-left:6px;font-weight:400}#whLog li.big{background:color-mix(in srgb,var(--warn) 10%,transparent)}
 .pg .row{padding:3px 0}#nowRows .cfgsech,#mkRows .cfgsech{padding:8px 10px}#nowRows .cfgsec,#mkRows .cfgsec{margin-top:8px}
 #log.short li:nth-child(n+9){display:none}.logmore{width:100%;margin-top:6px}
 </style>
 
 <div id="anPage" class="anpage" hidden role="dialog" aria-modal="true" aria-labelledby="anTitle">
   <div class="anbox">
-    <div class="sethead anhead"><b id="anTitle">과거 데이터 분석</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button><button class="btn2" id="anClose" type="button">닫기</button></div>
+    <div class="sethead anhead"><b id="anTitle">과거 데이터 분석</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button></div>
     <p class="live clamp" id="anSub" title="눌러서 전체 보기"></p>
     <div class="perbox" id="perBox" data-ptab="set">
       <b class="perttl">분석 설정</b>
@@ -574,21 +593,23 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
       <div class="scroll"><table id="btTab" class="tab" hidden></table></div>
       <p class="btd help">신호가 난 해·달 기준(한국 시각)이에요. 연도를 누르면 월별, 월을 누르면 그달 거래가 하나씩 나오고, 거래를 누르면 그 구간 캔들 차트에 진입·손절·종료가 표시돼요. 신호 시각은 신호 봉이 마감된 때이고 그 종가에 진입한 걸로 계산해요. 손절가는 진입 때 값이고, 이평선을 따라 움직였으면 종료 때 값도 같이 보여요. 청산가는 레버리지로 계산한 대략적인 값이에요. 종료 시각은 정리된 봉이 마감된 때라, 손절가에 닿아 정리된 경우 실제로는 그 봉 안의 어느 시점이에요. 수익금(USDT)은 위 복리 계산의 시드·물량 방법·레버리지 그대로 거래했을 때 금액이고, 수수료 0.1%는 빼고 펀딩비는 빠져 있어요.</p>
     </div>
+    <div class="pgfoot"><button class="btn2 closebtn" id="anClose" type="button">닫기</button></div>
   </div>
 </div>
 <div id="trPage" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="trTitle">
   <div class="setbox trbox">
-    <div class="sethead"><b id="trTitle">거래</b><button class="btn2" id="trClose" type="button">닫기</button></div>
+    <div class="sethead"><b id="trTitle">거래</b></div>
     <div id="trInfo" class="btd" style="color:var(--ink);margin-top:8px"></div>
     <div id="trChart" class="anch" style="height:360px"></div>
     <div class="np" style="display:flex;gap:8px;margin-top:10px"><button class="btn2" id="trPrev" type="button">‹ 이전 거래</button><button class="btn2" id="trNext" type="button">다음 거래 ›</button></div>
     <div id="trAn" class="tran"></div>
     <p class="btd" style="margin-top:10px">노란 점선은 진입가, 빨간 선은 손절선(움직였으면 그대로 따라가요), 흰 점선은 종료가, 주황 점선은 청산가(대략)예요. 화살표가 진입, 동그라미가 종료 봉이에요(손절로 끝나면 빨간색).</p>
+    <div class="cfgfoot"><button class="btn2 closebtn" id="trClose" type="button">닫기</button></div>
   </div>
 </div>
 <div id="pgTrend" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgTrendT">
   <div class="anbox">
-    <div class="sethead anhead"><b id="pgTrendT">추세 분석</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button><button class="btn2" data-close type="button">닫기</button></div>
+    <div class="sethead anhead"><b id="pgTrendT">추세 분석</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button></div>
     <p class="live pgsub"></p>
       <div class="card" id="trendCard" data-ptab="tr">
         <h2>현재 추세 판정</h2>
@@ -631,11 +652,12 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <p class="btd help" style="margin:6px 0 4px">지금 보고 있는 차트에서 난 신호예요. 필터에 걸려 패스한 신호도 함께 보여요. 신호를 누르면 그 봉 기준의 추세 위치·돌파 힘·그 뒤 흐름을 지금 상황 분석처럼 자세히 보여 줘요.</p>
         <ul class="log short" id="log"><li><span></span><span style="color:var(--mute)">아직 없음</span><span></span></li></ul>
       </div>
+    <div class="pgfoot"><button class="btn2 closebtn" data-close type="button">닫기</button></div>
   </div>
 </div>
 <div id="pgCalc" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgCalcT">
   <div class="anbox">
-    <div class="sethead anhead"><b id="pgCalcT">진입 물량·손절 계산기</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button><button class="btn2" data-close type="button">닫기</button></div>
+    <div class="sethead anhead"><b id="pgCalcT">진입 물량·손절 계산기</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button></div>
     <p class="live pgsub"></p>
       <div class="card" id="calcCard">
                 <p class="btd" id="cSrc" style="margin:0 0 6px">—</p>
@@ -652,33 +674,51 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <p class="btd help" id="cNote" style="margin:8px 0"></p>
         <button class="btn2" id="cReset" type="button" style="width:100%">지금 신호·분석 설정으로 다시 채우기</button>
       </div>
+    <div class="pgfoot"><button class="btn2 closebtn" data-close type="button">닫기</button></div>
   </div>
 </div>
 <div id="pgMkt" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgMktT">
   <div class="anbox">
-    <div class="sethead anhead"><b id="pgMktT">시황 분석</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button><button class="btn2" data-close type="button">닫기</button></div>
+    <div class="sethead anhead"><b id="pgMktT">시황 분석</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button></div>
     <p class="live pgsub"></p>
-      <div class="card" id="mktCard" data-ptab="px fut">
+      <div id="evWarn" class="evwarn calm" hidden role="status"></div>
+      <div class="card" id="evCard" data-ptab="ev">
+        <h2>경제 일정 <small>한국 시각 · 앞으로 60일</small></h2>
+        <div id="evRows"></div>
+        <p class="cnote" id="evEnd"></p>
+        <p class="btd help" style="margin:8px 0 0">미국 연준·노동통계국·경제분석국의 공식 발표 일정이에요. 일정을 누르면 왜 조심해야 하는지 나와요. 빨간 줄은 크게 흔들리는 일정(FOMC·CPI·고용지표), 노란 줄은 주의할 일정이에요. 24시간 안에 주의할 일정이 있으면 이 페이지 맨 위에 띠가 뜨고, 아래 탭 바의 시황 분석에 느낌표가 붙어요. 연준 회의 날짜는 바뀔 수 있어요.</p>
+      </div>
+      <div class="card" id="mktCard" data-ptab="px fut all">
         <h2>시장 데이터 <small id="mkSub">바이낸스 선물 · 1분마다 갱신</small></h2>
         <div class="state" id="mkSum" style="font-size:16px">—</div>
         <div id="mkRows"></div>
-        <p class="cnote" id="mkNote" data-ptab="fut" hidden></p>
+        <p class="cnote" id="mkNote" data-ptab="fut all" hidden></p>
       </div>
+      <div class="card" id="whCard" data-ptab="wh">
+        <h2>고래 체결 <small id="whSub">바이낸스 선물 · 실시간</small></h2>
+        <div class="state" id="whSum" style="font-size:16px">—</div>
+        <div class="jnwhy" id="whSet" role="group" aria-label="고래 기준 금액"></div>
+        <div id="whRows" style="margin-top:6px"></div>
+        <ul class="log" id="whLog"></ul>
+        <p class="btd help" style="margin:8px 0 0">한 번에 큰 금액을 시장가로 사거나 판 체결만 모아요. 같은 순간 같은 방향으로 여러 가격에 나뉘어 체결된 건 한 주문으로 합쳐요. 시황 분석을 연 동안만 실시간으로 모이고, 열 때 바로 전 체결 1000건을 먼저 훑어요. 매수는 시장가로 산 쪽(위로 미는 힘), 매도는 시장가로 판 쪽이에요.</p>
+      </div>
+    <div class="pgfoot"><button class="btn2 closebtn" data-close type="button">닫기</button></div>
   </div>
 </div>
 <div id="pgTop" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgTopT">
   <div class="anbox">
-    <div class="sethead anhead"><b id="pgTopT">실시간 Top10</b><button class="btn2" data-close type="button">닫기</button></div>
+    <div class="sethead anhead"><b id="pgTopT">실시간 Top10</b></div>
     <p class="live pgsub"></p>
       <div id="topCfg" class="netcfg">
         <div class="np"><b>추세 강한 종목 TOP 10</b> <span id="topInfo" class="live"></span> <button class="btn2" id="topRe">새로고침</button></div>
         <div id="topList"></div>
       </div>
+    <div class="pgfoot"><button class="btn2 closebtn" data-close type="button">닫기</button></div>
   </div>
 </div>
 <div id="pgAlarm" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgAlarmT">
   <div class="anbox">
-    <div class="sethead anhead"><b id="pgAlarmT">알람</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button><button class="btn2" data-close type="button">닫기</button></div>
+    <div class="sethead anhead"><b id="pgAlarmT">알람</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button></div>
     <p class="live pgsub"></p>
       <div class="card" id="alarmCard">
         <div class="sethead" style="font-size:15px"><h2 style="margin:0">신호 알람</h2><span class="alarmtog" id="alarmTog"><button data-a="alarm" id="alarmBtn" aria-pressed="false" title="감시 종목에 신호가 나면 알림">🔔 알람 켜기</button></span></div>
@@ -686,11 +726,12 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <ul class="log" id="alarmLog"></ul>
         <p class="btd help" style="margin:8px 0 0">감시 종목·알림 종류·신호 임박 알람은 ⚙ 설정 &gt; 알람에서 바꿔요. 신호 준비 상태와 최근 신호는 추세 분석에 있어요.</p>
       </div>
+    <div class="pgfoot"><button class="btn2 closebtn" data-close type="button">닫기</button></div>
   </div>
 </div>
 <div id="pgJournal" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgJournalT">
   <div class="anbox">
-    <div class="sethead anhead"><b id="pgJournalT">매매일지</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button><button class="btn2" data-close type="button">닫기</button></div>
+    <div class="sethead anhead"><b id="pgJournalT">매매일지</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button></div>
     <p class="btd help" style="margin:6px 0">진입 신호가 나면 여기에 자동으로 적혀요. 신호마다 <b>진입함</b> · <b>안 함</b>을 누르고, 들어갔으면 실제 진입가·청산가·손익을, 안 들어갔으면 이유를 남겨요. <b>규칙대로</b> 칸은 신호대로 했을 때 결과(R)로, 거래가 끝나면 자동으로 채워져요. 그래서 놓친 신호가 얼마를 벌었거나 피했는지 볼 수 있어요. 신호는 알람(감시 종목, 앱이 열려 있을 때)과 지금 보는 차트(최근 24시간)에서 모아요. 기록은 이 기기에만 저장돼요.</p>
       <div class="card" id="jnCard">
         <h2>요약</h2>
@@ -703,6 +744,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <label class="crow" style="margin-top:8px"><span>보는 차트 신호도 자동으로 적기<small>끄면 알람으로 받은 신호만 적어요</small></span><input type="checkbox" id="jnChart" style="width:auto"></label>
         <div class="jnft" style="margin-top:6px"><button class="btn2" id="jnCsv" type="button">CSV로 내보내기</button><button class="btn2" id="jnClear" type="button">안 적은 신호 지우기</button></div>
       </div>
+    <div class="pgfoot"><button class="btn2 closebtn" data-close type="button">닫기</button></div>
   </div>
 </div>
 <div id="setPage" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
@@ -774,12 +816,13 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 </div>
 <div id="symPage" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="symTitle">
   <div class="setbox symbox">
-    <div class="sethead"><b id="symTitle">종목</b><button class="btn2" id="symClose">닫기</button></div>
+    <div class="sethead"><b id="symTitle">종목</b></div>
     <input id="symQ" type="search" placeholder="검색 (예: BTC, 솔라나, SUI)" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
     <div class="tabs" id="symTabs" role="group" aria-label="종목 목록"><button data-t="fav" aria-pressed="true">즐겨찾기</button><button data-t="all" aria-pressed="false">전체 (거래량 순)</button></div>
     <div class="symrow symhd"><span></span><div class="go"><span>종목</span><span>현재가</span><span>24시간</span></div></div>
     <div id="symList"></div>
     <p class="live" id="symInfo"></p>
+    <div class="cfgfoot"><button class="btn2 closebtn" id="symClose" type="button">닫기</button></div>
   </div>
 </div>
 <div id="toast" class="toast" hidden></div>
@@ -848,6 +891,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=2"></script>
-<script src="app.js?v=135"></script>
+<script src="app.js?v=138"></script>
+<script src="econ.js?v=1"></script>
 
 </html>
