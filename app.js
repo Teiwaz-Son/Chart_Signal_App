@@ -251,12 +251,12 @@ const CFG=[
   {k:'hrGap',t:'f',g:'15분 진입·청산 (단타)',l:'고가 되돌림 청산 · DI 차이(진입 방향 − 반대)가 이 값보다 작으면 청산',d:5,lo:0,hi:50,st:1,u:'',set:v=>HR_GAP=v},
   {k:'avT',t:'f',g:'15분 진입·청산 (단타)',l:'ADX 꺾임 수익 보호 · ADX가 이 값을 넘은 뒤',d:35,lo:10,hi:80,st:1,u:'',set:v=>AV_T=v},
   {k:'avD',t:'f',g:'15분 진입·청산 (단타)',l:'ADX 꺾임 수익 보호 · 최고 ADX에서 이만큼 내려오면 꺾임',d:2,lo:0.5,hi:20,st:0.5,u:'',set:v=>AV_D=v},
-  {k:'avF',t:'f',g:'15분 진입·청산 (단타)',l:'ADX 꺾임 수익 보호 · 최대 수익 중 지킬 몫',d:30,lo:5,hi:95,st:5,u:'%',set:v=>AV_F=v/100},
-  {k:'avMin',t:'f',g:'15분 진입·청산 (단타)',l:'ADX 꺾임 수익 보호 · 최대 수익이 이만큼 넘은 거래만',d:3,lo:0,hi:20,st:0.5,u:'R',set:v=>AV_MIN=v},
+  {k:'avF',t:'f',g:'15분 진입·청산 (단타)',l:'ADX 꺾임 수익 보호 · 최대 수익 중 지킬 몫',d:30,lo:5,hi:95,st:5,u:'% 지킴',set:v=>AV_F=v/100},
+  {k:'avMin',t:'f',g:'15분 진입·청산 (단타)',l:'ADX 꺾임 수익 보호 · 최대 수익이 이만큼 넘은 거래만',d:3,lo:0,hi:20,st:0.5,u:'R 이상',set:v=>AV_MIN=v},
   {k:'avR2',t:'f',g:'15분 진입·청산 (단타)',l:'ADX 꺾임 수익 보호 · 2단계: 최대 수익이 이만큼 넘으면',d:0,lo:0,hi:200,st:0.5,u:'R 이상',x:'최대 수익이 이 R을 넘은 거래는 아래 2단계 몫만큼 지켜요 (0 = 안 씀)',set:v=>AV_R2=v},
-  {k:'avF2',t:'f',g:'15분 진입·청산 (단타)',l:'ADX 꺾임 수익 보호 · 2단계: 최대 수익 중 지킬 몫',d:50,lo:5,hi:95,st:5,u:'%',set:v=>AV_F2=v/100},
+  {k:'avF2',t:'f',g:'15분 진입·청산 (단타)',l:'ADX 꺾임 수익 보호 · 2단계: 최대 수익 중 지킬 몫',d:50,lo:5,hi:95,st:5,u:'% 지킴',set:v=>AV_F2=v/100},
   {k:'avR3',t:'f',g:'15분 진입·청산 (단타)',l:'ADX 꺾임 수익 보호 · 3단계: 최대 수익이 이만큼 넘으면',d:0,lo:0,hi:200,st:0.5,u:'R 이상',x:'최대 수익이 이 R을 넘은 거래는 아래 3단계 몫만큼 지켜요 (0 = 안 씀)',set:v=>AV_R3=v},
-  {k:'avF3',t:'f',g:'15분 진입·청산 (단타)',l:'ADX 꺾임 수익 보호 · 3단계: 최대 수익 중 지킬 몫',d:70,lo:5,hi:95,st:5,u:'%',set:v=>AV_F3=v/100},
+  {k:'avF3',t:'f',g:'15분 진입·청산 (단타)',l:'ADX 꺾임 수익 보호 · 3단계: 최대 수익 중 지킬 몫',d:70,lo:5,hi:95,st:5,u:'% 지킴',set:v=>AV_F3=v/100},
   {k:'s100N',t:'f',g:'15분 진입·청산 (단타)',l:'숏은 일봉 장기 이평 아래에서만 · 이평 기간',d:100,lo:10,hi:400,st:1,u:'일',set:v=>S100_N=v},
   {k:'vbK',t:'f',g:FV,l:'변동성 돌파 · 목표가 = 오늘 시가 + 어제 일봉 폭 ×',d:0.5,lo:0.1,hi:3,st:0.05,u:'배',set:v=>VB_K=v},
   {k:'vbSl',t:'f',g:FV,l:'변동성 돌파 · 손절 = 진입가 − 어제 일봉 폭 ×',d:0.75,lo:0.1,hi:5,st:0.05,u:'배',set:v=>VB_SL=v},
@@ -310,7 +310,7 @@ function cfgApply(vals,save){
   const diff=CFG.filter(c=>!c.disp&&cfgV[c.k]!==c.d);
   $('cfgInfo').textContent=diff.length?`기본값과 다른 항목 ${diff.length}개 · 백테스트 성적은 기본값 기준으로 검증했어요`:'모두 기본값이에요';$('cfgInfo').style.color=diff.length?'var(--warn)':'';
   $('setDot').hidden=!diff.length;
-  CFG.forEach(c=>{const e=$('cfg_'+c.k);if(e)cfgPut(c,e,cfgV[c.k]);const r=e&&e.closest('.cfgrow');if(r)r.classList.toggle('chg',cfgV[c.k]!==c.d)});
+  document.querySelectorAll('#setPage .cfgrow.chg').forEach(r=>r.classList.remove('chg'));CFG.forEach(c=>{const e=$('cfg_'+c.k);if(e)cfgPut(c,e,cfgV[c.k]);const r=e&&e.closest('.cfgrow');if(r&&cfgV[c.k]!==c.d)r.classList.add('chg')});
   if(save&&bars.length){render();head();btStale()}}
 // 설정 화면: 스윙·단타 두 페이지. 페이지마다 규칙(켜고 끄기) 바로 아래에 그 규칙의 숫자 값을 붙여 둠
 // '@maSw'·'@maDay' = 이평 필터 켜기 칸 (차트 아래 이평 필터 버튼과 같은 값). 저장 이름(k)은 그대로라 저장된 설정·종목 전용 설정이 그대로 쓰여요
@@ -322,7 +322,7 @@ const LAY={ // 두 페이지 모두 거래 순서대로: 진입 신호 → 진�
   day:[['진입 신호 (하나 이상)',[['rE180','dayN','dayBuf'],['rEarly','dayScore'],['rEvb','vbK','vbSl','vbWin'],['rEbo','boD','boX','boMa','boSl','boSz']]],
     ['진입 필터 (이럴 땐 안 들어감)',[['rFadx','dayAdxMin'],['@maDay','dayMaD'],['rFdev','dayDev','dayBelowL','dayAboveS'],['rFdi'],['rFtrix','trixN'],['rFvol','volK'],['rFs100','s100N']]],
     ['손절',[['rXstop','hsK'],['rXhold','holdE']]],
-    ['청산·수익 보호',[['rXhr','hrGap'],['rXav','avT','avD','avF','avMin','avR2','avF2','avR3','avF3']]],
+    ['청산·수익 보호',[['rXhr','hrGap'],['rXav','avT','avD',['avMin','avF','1단계: 최대 수익이 넘으면 → 지킬 몫'],['avR2','avF2','2단계 (0 = 안 씀)'],['avR3','avF3','3단계 (0 = 안 씀)']]]],
     ['추가 진입 (피라미딩)',[['rMadd','pyrR','pyrSz','pyrMax']]]]};
 const MA_TOG={'@maSw':['maTog_sw','이평 필터 켜기','4시간 이평(기본 30일선) 위면 롱만, 아래면 숏만. 손절은 종가가 이평을 벗어날 때. 끄면 ATR 손절을 써요. 차트 아래 이평 필터 버튼과 같아요'],
   '@maDay':['maTog_day','일봉 이평 방향 (위 롱만·아래 숏만)','일봉 이평(기본 30일선, 전날까지) 위면 롱만, 아래면 숏만. 차트 아래 이평 필터 버튼과 같아요']};
@@ -341,6 +341,9 @@ function cfgBuild(){const boxes={sw:$('cfgSw'),day:$('cfgDay'),i:$('cfgI')};Obje
         if(!t||!isFinite(v)||v===0){i.value='-';i.focus();return} // 0이면 − 만 넣고 숫자를 이어서 치게
         i.value=+Math.min(c.hi,Math.max(c.lo,-v)).toFixed(4);['input','change'].forEach(t=>i.dispatchEvent(new Event(t,{bubbles:true})))});w.append(pm)}
     w.append(i,u);r.append(n,w);if(c.x){const x=document.createElement('small');x.className='cfgx';x.textContent=c.x;n.append(x)}return r};
+  // 짝 칸: [R 칸, % 칸, 이름] 을 한 줄에 나란히 (값은 각자 저장 이름 그대로)
+  const pair=(a,b,nm,no)=>{const r=document.createElement('div');r.className='cfgrow cfgsub cfgpairrow';const n=document.createElement('span');n.textContent=nm;tag(n,no);
+    const w=document.createElement('span');w.className='cfgpair';[a,b].forEach(c=>{const x=num(c,true).querySelector('.cfgin'),u=x.querySelector('small');u.textContent=c.u;x.title=`기본 ${c.d}`;w.append(x)});r.append(n,w);return r};
   let fold={};try{fold=JSON.parse(lsGet('btcCfgFold2')||'{}')||{}}catch(e){}
   const gn={sw:0,day:0};
   for(const pg of ['sw','day'])for(const [sec,items] of LAY[pg]){const key=pg+':'+sec.replace(/ \(.*$/,''),wrap=document.createElement('section');wrap.className='cfgsec';
@@ -354,7 +357,7 @@ function cfgBuild(){const boxes={sw:$('cfgSw'),day:$('cfgDay'),i:$('cfgI')};Obje
     for(const [head,...subs] of items){const grp=document.createElement('div');grp.className='cfggrp';let pid=null;const G=++gn[pg];
       if(MA_TOG[head]){const [id,nm,ex]=MA_TOG[head];grp.append(chk(id,nm,ex,G+'.'));pid=id}
       else{const c=by[head];used.add(head);if(c.b){grp.append(chk('cfg_'+c.k,c.l,c.x,G+'.'));pid='cfg_'+c.k}else grp.append(num(c,false,G+'.'))}
-      subs.forEach((k,j)=>{used.add(k);grp.append(num(by[k],true,`${G}-${j+1}`))});if(pid)grp.dataset.p=pid;box.append(grp)}}
+      subs.forEach((k,j)=>{if(Array.isArray(k)){used.add(k[0]);used.add(k[1]);grp.append(pair(by[k[0]],by[k[1]],k[2],`${G}-${j+1}`))}else{used.add(k);grp.append(num(by[k],true,`${G}-${j+1}`))}});if(pid)grp.dataset.p=pid;box.append(grp)}}
   let g='';CFG.forEach(c=>{if(c.t!=='i'&&used.has(c.k))return;const box=c.t==='i'?boxes.i:boxes.day; // 자리를 못 정한 값은 단타 페이지 끝에라도 보여 줌
     if(c.t!=='i'&&g!=='기타'){g='기타';const h=document.createElement('h3');h.textContent=g;box.append(h)}
     else if(c.t==='i'&&c.g!==g){g=c.g;const h=document.createElement('h3');h.textContent=g;box.append(h)}
