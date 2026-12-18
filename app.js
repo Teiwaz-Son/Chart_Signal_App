@@ -2425,14 +2425,17 @@ function bsSaved(){let v=8;try{v=+lsGet('btcBs')||8}catch(e){}return Math.min(40
 function bsKeep(){if(!chart||Date.now()-bsAt<1500)return;const ts=chart.timeScale(),r=ts.getVisibleLogicalRange(),w=ts.width();if(!r||!w)return;
   const v=w/Math.max(1,r.to-r.from);clearTimeout(bsKeep.h);bsKeep.h=setTimeout(()=>{try{lsSet('btcBs',v.toFixed(2))}catch(e){}},400)}
 
-// 차트 위 떠 있는 버튼: 지난 봉을 보고 있으면 » (최신으로), 가격 눈금을 손으로 바꿨으면 자동 (다시 맞춤)
+// 차트 위 떠 있는 버튼: 지난 봉을 보고 있으면 » (최신으로), 가격 눈금·확대·위치를 바꿨으면 자동 (기본 보기로 다시 맞춤)
 function fabUpd(){if(!chart)return;const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();
   const away=!!(r&&bars.length&&r.to<bars.length-1.5),manual=chart.priceScale('right').options().autoScale===false;
-  if($('fabNow').hidden===away)$('fabNow').hidden=!away;if($('fabAuto').hidden===manual)$('fabAuto').hidden=!manual;
+  if($('fabNow').hidden===away)$('fabNow').hidden=!away;const off=manual||away||!!(r&&ts.width()&&Math.abs(ts.width()/Math.max(1,r.to-r.from)/8-1)>.15);if($('fabAuto').hidden===off)$('fabAuto').hidden=!off;
   const f=$('fab'),pw=chart.priceScale('right').width(),th=ts.height();if(pw&&f._pw!==pw){f._pw=pw;f.style.right=(pw+8)+'px'}if(th&&f._th!==th){f._th=th;f.style.bottom=(th+8)+'px'}}
 // 최신 봉으로: 위아래 칸(ADX)이 서로 범위를 맞추느라 움직이는 애니메이션이 멈춰 버려서, 한 번에 이동
 function goLatest(){if(chart)chart.timeScale().scrollToPosition(6,false);fabUpd()}
-function autoFit(){[chart,ichart,schart,...mcCharts(),...[...taObj.values()].map(o=>o.pc)].forEach(c=>{if(c)c.priceScale('right').applyOptions({autoScale:true})});fabUpd()}
+// 자동: 화면 전체를 기본 보기로 되돌림. 가로(확대·위치)는 기본 봉 간격으로 최신 봉에 붙이고, 세로 가격 눈금은 보이는 봉에 맞춤
+function autoFit(){[chart,ichart,schart,...mcCharts(),...[...taObj.values()].map(o=>o.pc)].forEach(c=>{if(c)c.priceScale('right').applyOptions({autoScale:true})});
+  if(chart){const ts=chart.timeScale();bsAt=Date.now();try{lsSet('btcBs','8')}catch(e){}ts.applyOptions({barSpacing:8,rightOffset:6});ts.resetTimeScale();ts.scrollToPosition(6,false)}
+  mcCharts().forEach(c=>{try{c.timeScale().resetTimeScale();c.timeScale().scrollToRealTime()}catch(e){}});fabUpd()}
 
 // 종목 고르기 시트: 검색 · 즐겨찾기(★) · 최근 본 종목 · 바이낸스 선물 전체(거래량 순)와 현재가·24시간 등락
 const FAV_DEF=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT'];
