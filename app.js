@@ -488,6 +488,12 @@ const DAY_SYM={ZECUSDT:{trixN:9}};
 // 기본값: 2020~2026.12 바이낸스 선물 15분봉 백테스트에서 2024년까지와 2025년 이후가 둘 다 플러스인 전략만 켬 (표에 없는 종목은 둘 다 켬)
 // 단타(2024까지/2025~): ETH −72/+59 · XRP +46/−2 · POL +9/−21 · SOL +3/−37 · ADA +76/−28 → 끔 | DOT +61/+5 · ZEC +14/+131 · LINK +50/+38 → 켬
 // 롱: DOT −6/−45 · ZEC −149/+252 → 끔 | ETH +283/+128 · XRP +136/+81 · SOL +197/+58 · ADA +427/+10 · POL +36/+11 · LINK +59/+71 → 켬 · RIVER는 2025년 10월부터라 2025~만 봄
+// ADX 보완 CHOP: ADX가 기준 아래여도 CHOP(28)이 이 값 이하(추세가 깔끔)면 ADX 칸 통과. 0 = 끔. 기본값은 12/18 백테스트에서 2019~22·2023~ 두 기간 모두 나아진 종목만 켬
+const CHOP_N=28,SYM_CHOP_DEF={ETHUSDT:55,DOGEUSDT:55};let symChopV={};try{symChopV=JSON.parse(localStorage.getItem('btcSymChop')||'{}')||{}}catch(e){}
+const chopMaxNow=(s=symbol)=>symChopV[s]!=null?symChopV[s]:SYM_CHOP_DEF[s]||0;
+function chopOf(B,n){const N=B.length,o=Array(N).fill(null),qh=[],ql=[];let s=0;for(let i=0;i<N;i++){const b=B[i],tr=i?Math.max(b.h-b.l,Math.abs(b.h-B[i-1].c),Math.abs(b.l-B[i-1].c)):b.h-b.l;s+=tr;if(i>=n){const p=B[i-n];s-=i-n?Math.max(p.h-p.l,Math.abs(p.h-B[i-n-1].c),Math.abs(p.l-B[i-n-1].c)):p.h-p.l}
+  while(qh.length&&B[qh[qh.length-1]].h<=b.h)qh.pop();qh.push(i);if(qh[0]<=i-n)qh.shift();while(ql.length&&B[ql[ql.length-1]].l>=b.l)ql.pop();ql.push(i);if(ql[0]<=i-n)ql.shift();
+  if(i>=n){const r=B[qh[0]].h-B[ql[0]].l;o[i]=r>0?100*Math.log10(s/r)/Math.log10(n):100}}return o}
 const SYM_STRAT_DEF={ETHUSDT:{e180:0},XRPUSDT:{e180:0},POLUSDT:{e180:0},SOLUSDT:{e180:0},ADAUSDT:{e180:0},DOTUSDT:{ebo:0},ZECUSDT:{ebo:0}};
 let symStratV={};try{symStratV=JSON.parse(localStorage.getItem('btcSymStrat')||'{}')||{}}catch(e){}
 const symStrat=(s=symbol)=>{const d=SYM_STRAT_DEF[s]||{},u=symStratV[s]||{},g=k=>u[k]!=null?!!u[k]:d[k]!=null?!!d[k]:true;return{e180:g('e180'),ebo:g('ebo'),def:{e180:d.e180!=null?!!d.e180:true,ebo:d.ebo!=null?!!d.ebo:true}}};
@@ -612,7 +618,7 @@ function dayAnalyse0(B,opt){
   // opt.live: 마지막 봉은 아직 만들어지는 봉 → 거래는 그 앞 봉까지만 계산하고, 마지막 봉으로 '신호 준비 상태'(prep)를 만듦
   // opt.near: 과거 봉마다 '신호 임박'이 켜진 순간을 모음 (임박 기준 %)
   opt=opt||{};  // 설정 > 규칙에서 체크한 진입(180선 돌파 · 변동성 돌파)·필터·청산·자금관리 규칙을 조합
-  const c=B.map(b=>b.c),VA=R_FVOL?(()=>{const o=Array(B.length).fill(null);let s=0;for(let i=0;i<B.length;i++){if(i>=20)o[i]=s/20;s+=B[i].v;if(i>=20)s-=B[i-20].v}return o})():null,TX=R_FTRIX?trixOf(c,dayTrixN()):null,DX=adxDi(B,ADX_N,ADX_S),ad=DX.ad,ma=smaFast(c,DAY_N),N=B.length;
+  const c=B.map(b=>b.c),VA=R_FVOL?(()=>{const o=Array(B.length).fill(null);let s=0;for(let i=0;i<B.length;i++){if(i>=20)o[i]=s/20;s+=B[i].v;if(i>=20)s-=B[i-20].v}return o})():null,TX=R_FTRIX?trixOf(c,dayTrixN()):null,DX=adxDi(B,ADX_N,ADX_S),ad=DX.ad,CHM=R_FADX?chopMaxNow():0,CH=CHM>0?chopOf(B,CHOP_N):null,ma=smaFast(c,DAY_N),N=B.length;
   const atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27);
   const m200=ma200(B),vw=vwapDaily(B);
   const dm=sma(daily.map(b=>b.c),DAY_MA_D),m30=Array(N).fill(null),dmS=R_FS100?smaFast(daily.map(b=>b.c),S100_N):null,bear=Array(N).fill(null);{let k=-1;B.forEach((b,i)=>{const D=dayOf(b.t);while(k+1<daily.length&&dayOf(daily[k+1].t)<D)k++;if(k>=0){m30[i]=dm[k];if(dmS&&dmS[k]!=null)bear[i]=daily[k].c<dmS[k]}})}
@@ -636,7 +642,7 @@ function dayAnalyse0(B,opt){
   const done=(x,i,px,why)=>{x.res=why;x.exit=px;x.xt=B[i].t;x.xi=i;x.adds.forEach(a=>{a.res='함께 정리';a.exit=px;a.xt=B[i].t});P[x.k]=null};
   // 진입 필터 하나하나 (신호를 낼 때와 임박·준비 상태에서 같이 씀). px: 30일선 비교에 쓸 가격 (신호 봉은 그 봉 종가)
   const chk=(i,up,kind,px)=>{const o=[],m3=m30[i];
-    if(R_FADX)o.push({id:'adx',lab:`ADX ${DAY_ADX_MIN} 이상`,ok:ad[i]>=DAY_ADX_MIN,val:ad[i]==null?'—':ad[i].toFixed(1),blk:'추세 약함'});
+    if(R_FADX)o.push({id:'adx',lab:`ADX ${DAY_ADX_MIN} 이상${CH?` 또는 CHOP(${CHOP_N}) ${CHM} 이하`:''}`,ok:ad[i]>=DAY_ADX_MIN||!!CH&&CH[i]!=null&&CH[i]<=CHM,val:(ad[i]==null?'—':ad[i].toFixed(1))+(CH&&CH[i]!=null?` · CHOP ${CH[i].toFixed(1)}`:''),blk:'추세 약함'});
     if(R_FDI)o.push({id:'di',lab:`DI 방향 (${up?'+DI':'−DI'}가 위)`,ok:!(up?DX.p[i]<DX.q[i]:DX.p[i]>DX.q[i]),val:`+${(DX.p[i]||0).toFixed(1)} / −${(DX.q[i]||0).toFixed(1)}`,blk:'DI 반대'});
     if(TX)o.push({id:'trix',lab:`TRIX(${dayTrixN()}) 0 ${up?'위':'아래'}`,ok:up?TX[i]>0:TX[i]<0,val:TX[i]==null?'—':(TX[i]>0?'+':'')+(+TX[i].toPrecision(2)),blk:'TRIX 반대'});
     if(VA&&kind==='180')o.push({id:'vol',lab:`거래량 20봉 평균의 ${VOL_K}배 이상`,ok:VA[i]!=null&&B[i].v>=VOL_K*VA[i],val:VA[i]?(B[i].v/VA[i]).toFixed(1)+'배':'—',blk:'거래량 부족'});
@@ -1794,7 +1800,7 @@ const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
 const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+')'} ${adxMinNow()} 이상`,ML=`${maDNow()}일선`,B=+(DAY_BUF*100).toFixed(2),cs=CFG.some(c=>!c.disp&&cfgV[c.k]!==c.d)?' · 설정 바꿈':'';if(dayOn)return dayRule(AX,ML,B,cs);const p=symP();return `스윙 돌파(앞뒤 ${PIV}봉)${S_FADX?' · '+AX:' · ADX 조건 없음'}${p.noVol||!S_FVOL?' · 거래량 조건 없음':''}${S_FDI?' · DI 방향 맞을 때만':''}${S_FTRIX?` · TRIX(${TRIX_N}) 0 위 롱만·아래 숏만`:''}${p.noMa?' · 손절 ATR×'+p.atr:` · ${ML} 위 롱만·아래 숏만${S_FDEV?` · ${ML}에서 ${+(MA_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`:''} · 손절은 종가 ${ML} 이탈`}${S_RE?` · 재진입은 ${+(RE_MIN*100).toFixed(1)}% 앞에서`:' · 재진입 안 함'}${S_ADD?` · 추가 진입 최대 ${ADD_MAX}번`:' · 추가 진입 안 함'}${p.noMacro||!S_FMAC?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}${cs}`};
 const dayRule=(AX,ML,B,cs)=>{const ss=symStrat(),e=R_E180,b=R_EBO;R_E180=e&&ss.e180;R_EBO=b&&ss.ebo;try{return dayRule0(AX,ML,B,cs)}finally{R_E180=e;R_EBO=b}};
 const dayRule0=(AX,ML,B,cs)=>{const E=[R_E180&&`종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입${DAY_SC<100?` (${DAY_SC}점부터 선진입)`:' (선진입 끔)'}`,R_EVB&&`변동성 돌파 롱 (시가 + 어제 폭×${VB_K} 넘으면, 오전 9시부터 ${VB_WIN}시간 안)`,R_EBO&&`${BO_D}일 신고가 돌파 롱 (거래량 ${VOL_K}배${BO_MA?`, 일봉 ${BO_MA}일선 위`:''}${BO_DEV?`, ${ML}에서 위로 ${+(BO_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`:''}, 단타와 따로 · 손절 ${BO_SL}R · ${BO_X}일 저가 이탈 청산 · 증거금 단타의 ${BO_SZ}%)`].filter(Boolean);
-  const F=[R_FADX&&AX,maOnD&&`일봉 ${ML} 위 롱만·아래 숏만${R_FDEV&&(DAY_SIDE_L||DAY_SIDE_S||DAY_FAR_L)?` (${[DAY_SIDE_L<0&&`롱은 아래 ${+(-DAY_SIDE_L*100).toFixed(1)}% 이상도`,DAY_FAR_L>0&&`롱은 아래 ${+(DAY_FAR_L*100).toFixed(1)}% 이상도`,DAY_SIDE_S>0&&`숏은 위 ${+(DAY_SIDE_S*100).toFixed(1)}% 이상도`].filter(Boolean).join(' · ')})`:''}`,R_FDEV&&DAY_DEV>0&&`${ML}에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀${DAY_DEV_RL>0||DAY_DEV_RS>0?` (다시 허용: ${[DAY_DEV_RL>0&&`롱 ${+(DAY_DEV_RL*100).toFixed(1)}%`,DAY_DEV_RS>0&&`숏 ${+(DAY_DEV_RS*100).toFixed(1)}%`].filter(Boolean).join(' · ')} 이상)`:''}`,R_FDI&&'DI 방향 맞을 때만',R_FTRIX&&`TRIX(${dayTrixN()}) 0 위 롱만·아래 숏만${dayTrixN()!==TRIX_N?' ('+base()+' 전용 설정)':''}`,R_FVOL&&`돌파 봉 거래량 20봉 평균 ${VOL_K}배 이상`,R_FS100&&`숏은 일봉 ${S100_N}일선 아래에서만`,R_E180&&SV_P>0&&`180선 숏은 일봉 변동성이 1년 중 상위 ${Math.round(100-SV_P*100)}%면 건너뜀`].filter(Boolean);
+  const F=[R_FADX&&(AX+(chopMaxNow()>0?` 또는 CHOP(${CHOP_N}) ${chopMaxNow()} 이하`:'')),maOnD&&`일봉 ${ML} 위 롱만·아래 숏만${R_FDEV&&(DAY_SIDE_L||DAY_SIDE_S||DAY_FAR_L)?` (${[DAY_SIDE_L<0&&`롱은 아래 ${+(-DAY_SIDE_L*100).toFixed(1)}% 이상도`,DAY_FAR_L>0&&`롱은 아래 ${+(DAY_FAR_L*100).toFixed(1)}% 이상도`,DAY_SIDE_S>0&&`숏은 위 ${+(DAY_SIDE_S*100).toFixed(1)}% 이상도`].filter(Boolean).join(' · ')})`:''}`,R_FDEV&&DAY_DEV>0&&`${ML}에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀${DAY_DEV_RL>0||DAY_DEV_RS>0?` (다시 허용: ${[DAY_DEV_RL>0&&`롱 ${+(DAY_DEV_RL*100).toFixed(1)}%`,DAY_DEV_RS>0&&`숏 ${+(DAY_DEV_RS*100).toFixed(1)}%`].filter(Boolean).join(' · ')} 이상)`:''}`,R_FDI&&'DI 방향 맞을 때만',R_FTRIX&&`TRIX(${dayTrixN()}) 0 위 롱만·아래 숏만${dayTrixN()!==TRIX_N?' ('+base()+' 전용 설정)':''}`,R_FVOL&&`돌파 봉 거래량 20봉 평균 ${VOL_K}배 이상`,R_FS100&&`숏은 일봉 ${S100_N}일선 아래에서만`,R_E180&&SV_P>0&&`180선 숏은 일봉 변동성이 1년 중 상위 ${Math.round(100-SV_P*100)}%면 건너뜀`].filter(Boolean);
   const X=[R_E180&&`종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산 (고정 손절 없음)`,R_EVB&&`변동성 돌파는 손절 진입가 − 어제 폭×${VB_SL} · 다음날 오전 9시 일봉 마감 때 청산`,R_XSTOP&&R_E180&&`180선 거래 고정 손절 ${HS_K}R`,R_XHOLD&&R_E180&&`반대 DI가 진입 봉 순방향 DI를 넘기 전엔 손절 보류 (비상 ${HOLD_E}R)`,R_XHR&&R_E180&&`진입 봉 고가(숏은 저가) 돌파 뒤 되돌릴 때 DI 차이 ${HR_GAP} 미만이면 청산`,R_XAV&&R_E180&&`ADX ${AV_T} 넘고 ${AV_D} 꺾이면 최대 수익(${AV_MIN}R 이상)의 ${Math.round(AV_F*100)}%${AV_R2>0?` · ${AV_R2}R 이상 ${Math.round(AV_F2*100)}%`:''}${AV_R3>0?` · ${AV_R3}R 이상 ${Math.round(AV_F3*100)}%`:''} 지키기`,R_MADD&&`수익 ${PYR_R}R마다 ${PYR_SZ}배 추가 진입 (최대 ${PYR_MAX}번)`].filter(Boolean);
   return ['단타 15분봉',E.join(' 또는 ')||'진입 규칙 없음',...F,...X,R_E180&&'1R = 15분봉 ATR×1.5',R_EVB&&'변동성 돌파 1R = 손절 폭'].filter(Boolean).join(' · ')+cs};
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st),s=x.d==='up'?1:-1;let r=s*(x.exit-x.en)/risk-x.en*FEE/risk;
@@ -2293,7 +2299,10 @@ function profLoad(){
 }
 function symStratUi(){const nm=base(),ss=symStrat(),a=$('symE180'),b=$('symEbo');if(!a)return;a.checked=ss.e180;b.checked=ss.ebo;$('symStNm').textContent=nm;
   const dd=[ss.def.e180?'':'180선 단타 끔',ss.def.ebo?'':'8일 돌파 롱 끔'].filter(Boolean).join(' · ');
-  $('symStSub').textContent=`종목마다 따로, 누르면 바로 반영돼요 · 백테스트 기본값: ${dd||'둘 다 켬'}${ss.e180!==ss.def.e180||ss.ebo!==ss.def.ebo?' · 지금은 직접 바꾼 값이에요':''}${!R_E180||!R_EBO?' · 아래 진입 규칙에서 끈 전략은 모든 종목에서 꺼져요':''}`}
+  $('symStSub').textContent=`종목마다 따로, 누르면 바로 반영돼요 · 백테스트 기본값: ${dd||'둘 다 켬'}${ss.e180!==ss.def.e180||ss.ebo!==ss.def.ebo?' · 지금은 직접 바꾼 값이에요':''}${!R_E180||!R_EBO?' · 아래 진입 규칙에서 끈 전략은 모든 종목에서 꺼져요':''}`;
+  const ci=$('symChop');if(ci){const d=SYM_CHOP_DEF[symbol]||0;if(document.activeElement!==ci)ci.value=chopMaxNow();$('symChopSub').textContent=`ADX가 약해도 CHOP(${CHOP_N})이 이 값 이하면 180선 진입 허용 · 0이면 끔 · 기본값 ${d}${d?'':' (이 종목은 백테스트에서 효과가 없거나 나빠짐)'}${symChopV[symbol]!=null&&symChopV[symbol]!==d?' · 지금은 직접 바꾼 값이에요':''}`}}
+function symChopSet(){const el=$('symChop');let v=parseFloat(el.value);if(!isFinite(v)||v<0)v=0;v=Math.min(100,Math.round(v));const d=SYM_CHOP_DEF[symbol]||0;
+  if(v===d)delete symChopV[symbol];else symChopV[symbol]=v;try{localStorage.setItem('btcSymChop',JSON.stringify(symChopV))}catch(e){}symStratUi();if(bars.length){render();head();btStale()}}
 function symStratSet(){const s=symbol,ss=symStrat(),v={e180:$('symE180').checked?1:0,ebo:$('symEbo').checked?1:0};
   if(!!v.e180===ss.def.e180&&!!v.ebo===ss.def.ebo)delete symStratV[s];else symStratV[s]=v;try{localStorage.setItem('btcSymStrat',JSON.stringify(symStratV))}catch(e){}
   symStratUi();if(bars.length){render();head();btStale()}}
@@ -2334,7 +2343,7 @@ function menuInit(){
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pgCur&&$('setPage').hidden&&$('symPage').hidden)pgOpen(null)});
   $('pgTop').addEventListener('click',e=>{if(e.target.closest('.toprow:not(.tophead)'))setTimeout(()=>pgOpen(null),0)}); // Top10에서 종목을 고르면 차트로
   $('profOn').addEventListener('change',e=>profSet(e.target.checked));
-  ['symE180','symEbo'].forEach(id=>$(id)&&$(id).addEventListener('change',symStratSet));
+  ['symE180','symEbo'].forEach(id=>$(id)&&$(id).addEventListener('change',symStratSet));$('symChop')&&$('symChop').addEventListener('change',symChopSet);
   // 큰 가격이 화면 밖으로 나가면 메뉴 줄 옆에 작은 가격
   const px=$('px'),mini=$('pxMini'),cp=()=>{mini.textContent=px.textContent==='—'?'':px.textContent;mini.style.color=$('chg').style.color||''};
   new MutationObserver(cp).observe(px,{childList:true,characterData:true,subtree:true});new MutationObserver(cp).observe($('chg'),{attributes:true,childList:true,subtree:true});
