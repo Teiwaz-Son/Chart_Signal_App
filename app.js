@@ -2822,11 +2822,13 @@ function optDraw(){const S=optSt,box=$('optRes');
 async function optToggle(k,on){const S=optSt;if(!S||optBusy)return;on?S.sel.add(k):S.sel.delete(k);
   if(S.sel.size===Object.keys(S.ch).length)S.selS=null;else if(S.sel.size){$('optMsg').textContent='체크한 값으로 다시 계산 중…';await optSleep();
     if(S.sym!==symbol||S.dm!==dayOn||!lastData)return;S.selS=optEval(S,optSelOv(S))}else S.selS=null;$('optMsg').textContent='체크한 값 기준으로 다시 계산했어요.';optDraw()}
-function optApply(){const S=optSt;if(!S||!S.sel.size||optBusy)return;optPrev={v:Object.assign({},cfgV),sym:S.sym};
+function optApply(){const S=optSt;if(!S||!S.sel.size||optBusy)return;const made=!profHas(symbol);if(made)profSet(true); // 최적화 값은 그 종목에만: 전용 설정이 없으면 지금 값으로 만들고 거기에 저장 (다른 종목은 공통 설정 그대로)
+  optPrev={v:Object.assign({},cfgV),sym:S.sym,made};
   const nv=Object.assign({},cfgV);Object.entries(optSelOv(S)).forEach(([k,v])=>{const c=CFG.find(z=>z.k===k);nv[k]=v===cfgDef(c)?c.d:v});cfgApply(nv,true); // 종목 기본값과 같으면 공통 기본값으로 (cfgSave와 같게)
   const n=S.sel.size;optSt=null;optDraw();$('optUndo').hidden=false;
-  $('optMsg').textContent=`${n}개 값을 설정에 저장했어요. 새 설정으로 과거 데이터 분석을 다시 계산하고 있어요.`;toast(`최적화 값 ${n}개를 저장했어요`);backtest()}
-function optUndo(){if(!optPrev||optPrev.sym!==symbol){$('optUndo').hidden=true;return}cfgApply(optPrev.v,true);optPrev=null;$('optUndo').hidden=true;
+  $('optMsg').textContent=`${n}개 값을 ${base()} 전용 설정에 저장했어요${made?' (전용 설정을 새로 만들었어요 · 다른 종목은 그대로)':''}. 새 설정으로 과거 데이터 분석을 다시 계산하고 있어요.`;toast(`최적화 값 ${n}개를 ${base()} 전용 설정에 저장했어요`);backtest()}
+function optUndo(){if(!optPrev||optPrev.sym!==symbol){$('optUndo').hidden=true;return}if(optPrev.made&&profHas(symbol))profSet(false);else cfgApply(optPrev.v,true);optPrev=null; // 적용하면서 만든 전용 설정이면 지워서 공통 설정으로
+  $('optUndo').hidden=true;
   $('optMsg').textContent='적용 전 설정으로 되돌렸어요. 과거 데이터 분석을 다시 계산하고 있어요.';toast('최적화 전 설정으로 되돌렸어요');backtest()}
 (function optInit(){const r=$('optRun');if(!r)return;r.addEventListener('click',optRun);$('optApply').addEventListener('click',optApply);$('optUndo').addEventListener('click',optUndo);
   $('optTab').addEventListener('change',e=>{const i=e.target.closest('input[data-k]');if(i)optToggle(i.dataset.k,i.checked)})})();
