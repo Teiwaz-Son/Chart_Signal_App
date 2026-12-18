@@ -237,12 +237,9 @@ const CFG=[
   {k:'addMax',t:'f',g:'4시간 진입·손절 (스윙)',l:'추가 진입 최대 횟수',d:3,lo:0,hi:10,st:1,u:'번',set:v=>ADD_MAX=v},
   {k:'addSz',t:'f',g:'4시간 진입·손절 (스윙)',l:'추가 1번 최대 물량 (첫 진입 대비)',d:0.5,lo:0.05,hi:2,st:0.05,u:'배',set:v=>ADD_SZ=v},
   {k:'dayMaD',t:'f',g:F15,l:'이평 필터 · 일봉 이평 기간',d:30,lo:2,hi:400,st:1,u:'일',set:v=>DAY_MA_D=v},
-  {k:'dayDev',t:'f',g:F15,l:'이평 필터 · 이평선 이격거리 기준 진입 제외(롱/숏 모두)',d:5,lo:0,hi:50,st:0.5,u:'% 초과',x:'롱은 이평 위로, 숏은 이평 아래로 이 % 넘게 멀면 진입 안 함 (0 = 안 씀). "이평선 위 롱진입 기준"·"이평선 아래 숏진입 기준"을 넘으면 다시 허용',set:v=>DAY_DEV=v/100},
-  {k:'dayDevReL',t:'f',g:F15,l:'이평 필터 · 롱: 이평선 위 롱진입 기준',d:0,lo:0,hi:100,st:0.5,u:'% 이상',x:'이평에서 이 % 넘게 멀어지면 다시 롱 허용 (0 = 안 씀). 백테스트: 2025년 이후 효과 없음',set:v=>DAY_DEV_RL=v/100},
-  {k:'dayDevReS',t:'f',g:F15,l:'이평 필터 · 숏: 이평선 아래 숏진입 기준',d:0,lo:0,hi:100,st:0.5,u:'% 이상',x:'이평에서 이 % 넘게 멀어지면 다시 숏 허용 (0 = 안 씀). 백테스트: 10%면 2025년 이후 +53R (거의 한 거래)',set:v=>DAY_DEV_RS=v/100},
+  {k:'dayDev',t:'f',g:F15,l:'이평 필터 · 이평선 이격거리 기준 진입 제외(롱/숏 모두)',d:5,lo:0,hi:50,st:0.5,u:'% 초과',x:'롱은 이평 위로, 숏은 이평 아래로 이 % 넘게 멀면 진입 안 함 (0 = 안 씀). 반대쪽(롱은 이평 아래, 숏은 이평 위)은 7-2·7-3이 정함',set:v=>DAY_DEV=v/100},
   {k:'dayBelowL',t:'f',g:F15,l:'이평 필터 · 이평선 아래에서 롱 진입 허용 거리',d:0,lo:0,hi:100,st:0.5,u:'% 이상',x:'이평 아래로 이 % 이상 떨어졌을 때 롱 허용 (0 = 이평 위에서만). 이평 아래 0%~이 % 사이에선 롱 안 함',set:v=>DAY_SIDE_L=-v/100},
-  {k:'dayFarL',t:'f',g:F15,l:'이평 필터 · 롱: 이평선 아래 롱진입 기준 (과매도 역진입)',d:0,lo:0,hi:100,st:0.5,u:'% 이상',x:'이평 아래로 이 % 이상 떨어지면 롱 허용 (0 = 안 씀). 7-2 "이평선 아래에서 롱 진입 허용 거리"와 같은 동작이라 둘 중 하나만 쓰면 돼요 (둘 다 넣으면 작은 값 기준). 백테스트: 20%면 7년에 7번 +5R',set:v=>DAY_FAR_L=v/100},
-  {k:'dayAboveS',t:'f',g:F15,l:'이평 필터 · 숏: 이평선 위 숏진입 허용',d:0,lo:0,hi:100,st:0.5,u:'% 이하',x:'이평 위 이 %까지 숏 허용 (0 = 이평 아래에서만). 백테스트: 차이 거의 없음',set:v=>DAY_SIDE_S=v/100},
+  {k:'dayAboveS',t:'f',g:F15,l:'이평 필터 · 이평선 위에서 숏진입 허용 거리',d:0,lo:0,hi:100,st:0.5,u:'% 이상',x:'이평 위로 이 % 이상 올라갔을 때 숏 허용 (0 = 이평 아래에서만). 이평 위 0%~이 % 사이에선 숏 안 함',set:v=>DAY_SIDE_S=v/100},
   {k:'trixN',t:'f',g:F15,l:'TRIX 필터 · TRIX 기간',d:15,lo:2,hi:200,st:1,u:'봉',set:v=>TRIX_N=v},
   {k:'volK',t:'f',g:F15,l:'거래량 필터 · 돌파 봉 거래량이 직전 20봉 평균의 이만큼 이상',d:1.5,lo:0.5,hi:10,st:0.1,u:'배',set:v=>VOL_K=v},
   {k:'dayAdxMin',t:'f',g:F15,l:'ADX 진입 허용 기준선',d:22,lo:1,hi:80,st:1,u:'이상',set:v=>DAY_ADX_MIN=v},
@@ -319,7 +316,7 @@ const LAY={ // 두 페이지 모두 거래 순서대로: 진입 신호 → 진�
     ['손절',[['atrK']]],
     ['추가 진입·재진입',[['sRe','reMin'],['sAdd','addMax','addSz']]]],
   day:[['진입 신호 (하나 이상)',[['rE180','dayN','dayBuf'],['rEarly','dayScore'],['rEvb','vbK','vbSl','vbWin'],['rEbo','boD','boX','boMa','boSl','boSz']]],
-    ['진입 필터 (이럴 땐 안 들어감)',[['rFadx','dayAdxMin'],['@maDay','dayMaD'],['rFdev','dayDev','dayBelowL','dayFarL','dayAboveS','dayDevReL','dayDevReS'],['rFdi'],['rFtrix','trixN'],['rFvol','volK'],['rFs100','s100N']]],
+    ['진입 필터 (이럴 땐 안 들어감)',[['rFadx','dayAdxMin'],['@maDay','dayMaD'],['rFdev','dayDev','dayBelowL','dayAboveS'],['rFdi'],['rFtrix','trixN'],['rFvol','volK'],['rFs100','s100N']]],
     ['손절',[['rXstop','hsK'],['rXhold','holdE']]],
     ['청산·수익 보호',[['rXhr','hrGap'],['rXav','avT','avD','avF','avMin']]],
     ['추가 진입 (피라미딩)',[['rMadd','pyrR','pyrSz','pyrMax']]]]};
@@ -595,7 +592,7 @@ const trixOf=(c,n)=>{const e=ema(ema(ema(c.map(Math.log),n),n),n);return e.map((
 // 신호 임박: 포지션이 없고, 이번 봉에 새로 돌파할 수 있고, 거래량 말고 필터를 모두 통과하고, 진입가까지 pct% 이내면 알림.
 // 한 번 알리면 신호가 나거나, 가격이 2×pct% 넘게 멀어지거나, 돌파 조건이 깨질 때까지 같은 쪽으로는 다시 안 알림 (필터가 깜빡여도 반복 안 함)
 // 일봉 이평 거리 조건: g = (가격−이평)/이평. 거리 기준 이내면 통과, 다시 허용 거리(롱·숏 따로, 0 = 안 씀) 이상 벌어져도 통과
-const sideOk=(g,up)=>{const sl=R_FDEV?DAY_SIDE_L:0,ss=R_FDEV?DAY_SIDE_S:0;return up?(g>0||(sl<0&&g<=sl)||(R_FDEV&&DAY_FAR_L>0&&g<=-DAY_FAR_L)):g<ss},sideTxt=up=>{const v=R_FDEV?(up?DAY_SIDE_L:DAY_SIDE_S):0,a=+(Math.abs(v)*100).toFixed(1);return v===0?(up?'위':'아래'):up?`위 또는 아래 ${a}% 이상`:`위 ${a}%부터 아래`};
+const sideOk=(g,up)=>{const sl=R_FDEV?DAY_SIDE_L:0,ss=R_FDEV?DAY_SIDE_S:0;return up?(g>0||(sl<0&&g<=sl)||(R_FDEV&&DAY_FAR_L>0&&g<=-DAY_FAR_L)):(g<0||(ss>0&&g>=ss))},sideTxt=up=>{const v=R_FDEV?(up?DAY_SIDE_L:DAY_SIDE_S):0,a=+(Math.abs(v)*100).toFixed(1);return v===0?(up?'위':'아래'):up?`위 또는 아래 ${a}% 이상`:`아래 또는 위 ${a}% 이상`};
 const devRe=up=>up?DAY_DEV_RL:DAY_DEV_RS,devOk=(g,up)=>{if(up?g<0:g>0)return true; // 반대쪽(롱 이평 아래·숏 이평 위) 거리는 '이평선 아래 롱진입 허용·위 숏진입 허용' 칸이 정함
   const a=Math.abs(g),re=devRe(up);return !(a>DAY_DEV)||(re>0&&a>=re)},devTxt=up=>{const re=devRe(up);return `${+(DAY_DEV*100).toFixed(1)}% 이내${re>0?` 또는 ${+(re*100).toFixed(1)}% 이상`:''}`};
 function dayScore(ch,bo,volOk){let sc=bo?DAY_W.buf:0,tot=DAY_W.buf;ch.forEach(x=>{const w=DAY_W[x.id==='m30'?'side':x.id]||0;tot+=w;if(x.ok||(volOk&&x.id==='vol'))sc+=w});return tot?sc/tot*100:100}
@@ -1480,7 +1477,7 @@ const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
 const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+')'} ${adxMinNow()} 이상`,ML=`${maDNow()}일선`,B=+(DAY_BUF*100).toFixed(2),cs=CFG.some(c=>!c.disp&&cfgV[c.k]!==c.d)?' · 설정 바꿈':'';if(dayOn)return dayRule(AX,ML,B,cs);const p=symP();return `스윙 돌파(앞뒤 ${PIV}봉)${S_FADX?' · '+AX:' · ADX 조건 없음'}${p.noVol||!S_FVOL?' · 거래량 조건 없음':''}${S_FDI?' · DI 방향 맞을 때만':''}${S_FTRIX?` · TRIX(${TRIX_N}) 0 위 롱만·아래 숏만`:''}${p.noMa?' · 손절 ATR×'+p.atr:` · ${ML} 위 롱만·아래 숏만${S_FDEV?` · ${ML}에서 ${+(MA_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`:''} · 손절은 종가 ${ML} 이탈`}${S_RE?` · 재진입은 ${+(RE_MIN*100).toFixed(1)}% 앞에서`:' · 재진입 안 함'}${S_ADD?` · 추가 진입 최대 ${ADD_MAX}번`:' · 추가 진입 안 함'}${p.noMacro||!S_FMAC?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}${cs}`};
 const dayRule=(AX,ML,B,cs)=>{const ss=symStrat(),e=R_E180,b=R_EBO;R_E180=e&&ss.e180;R_EBO=b&&ss.ebo;try{return dayRule0(AX,ML,B,cs)}finally{R_E180=e;R_EBO=b}};
 const dayRule0=(AX,ML,B,cs)=>{const E=[R_E180&&`종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입${DAY_SC<100?` (${DAY_SC}점부터 선진입)`:' (선진입 끔)'}`,R_EVB&&`변동성 돌파 롱 (시가 + 어제 폭×${VB_K} 넘으면, 오전 9시부터 ${VB_WIN}시간 안)`,R_EBO&&`${BO_D}일 신고가 돌파 롱 (거래량 ${VOL_K}배${BO_MA?`, 일봉 ${BO_MA}일선 위`:''}, 단타와 따로 · 손절 ${BO_SL}R · ${BO_X}일 저가 이탈 청산 · 증거금 단타의 ${BO_SZ}%)`].filter(Boolean);
-  const F=[R_FADX&&AX,maOnD&&`일봉 ${ML} 위 롱만·아래 숏만${R_FDEV&&(DAY_SIDE_L||DAY_SIDE_S||DAY_FAR_L)?` (${[DAY_SIDE_L<0&&`롱은 아래 ${+(-DAY_SIDE_L*100).toFixed(1)}% 이상도`,DAY_FAR_L>0&&`롱은 아래 ${+(DAY_FAR_L*100).toFixed(1)}% 이상도`,DAY_SIDE_S>0&&`숏은 위 ${+(DAY_SIDE_S*100).toFixed(1)}%까지`].filter(Boolean).join(' · ')})`:''}`,R_FDEV&&DAY_DEV>0&&`${ML}에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀${DAY_DEV_RL>0||DAY_DEV_RS>0?` (다시 허용: ${[DAY_DEV_RL>0&&`롱 ${+(DAY_DEV_RL*100).toFixed(1)}%`,DAY_DEV_RS>0&&`숏 ${+(DAY_DEV_RS*100).toFixed(1)}%`].filter(Boolean).join(' · ')} 이상)`:''}`,R_FDI&&'DI 방향 맞을 때만',R_FTRIX&&`TRIX(${dayTrixN()}) 0 위 롱만·아래 숏만${dayTrixN()!==TRIX_N?' ('+base()+' 전용 설정)':''}`,R_FVOL&&`돌파 봉 거래량 20봉 평균 ${VOL_K}배 이상`,R_FS100&&`숏은 일봉 ${S100_N}일선 아래에서만`].filter(Boolean);
+  const F=[R_FADX&&AX,maOnD&&`일봉 ${ML} 위 롱만·아래 숏만${R_FDEV&&(DAY_SIDE_L||DAY_SIDE_S||DAY_FAR_L)?` (${[DAY_SIDE_L<0&&`롱은 아래 ${+(-DAY_SIDE_L*100).toFixed(1)}% 이상도`,DAY_FAR_L>0&&`롱은 아래 ${+(DAY_FAR_L*100).toFixed(1)}% 이상도`,DAY_SIDE_S>0&&`숏은 위 ${+(DAY_SIDE_S*100).toFixed(1)}% 이상도`].filter(Boolean).join(' · ')})`:''}`,R_FDEV&&DAY_DEV>0&&`${ML}에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀${DAY_DEV_RL>0||DAY_DEV_RS>0?` (다시 허용: ${[DAY_DEV_RL>0&&`롱 ${+(DAY_DEV_RL*100).toFixed(1)}%`,DAY_DEV_RS>0&&`숏 ${+(DAY_DEV_RS*100).toFixed(1)}%`].filter(Boolean).join(' · ')} 이상)`:''}`,R_FDI&&'DI 방향 맞을 때만',R_FTRIX&&`TRIX(${dayTrixN()}) 0 위 롱만·아래 숏만${dayTrixN()!==TRIX_N?' ('+base()+' 전용 설정)':''}`,R_FVOL&&`돌파 봉 거래량 20봉 평균 ${VOL_K}배 이상`,R_FS100&&`숏은 일봉 ${S100_N}일선 아래에서만`].filter(Boolean);
   const X=[R_E180&&`종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산 (고정 손절 없음)`,R_EVB&&`변동성 돌파는 손절 진입가 − 어제 폭×${VB_SL} · 다음날 오전 9시 일봉 마감 때 청산`,R_XSTOP&&R_E180&&`180선 거래 고정 손절 ${HS_K}R`,R_XHOLD&&R_E180&&`반대 DI가 진입 봉 순방향 DI를 넘기 전엔 손절 보류 (비상 ${HOLD_E}R)`,R_XHR&&R_E180&&`진입 봉 고가(숏은 저가) 돌파 뒤 되돌릴 때 DI 차이 ${HR_GAP} 미만이면 청산`,R_XAV&&R_E180&&`ADX ${AV_T} 넘고 ${AV_D} 꺾이면 최대 수익(${AV_MIN}R 이상)의 ${Math.round(AV_F*100)}% 지키기`,R_MADD&&`수익 ${PYR_R}R마다 ${PYR_SZ}배 추가 진입 (최대 ${PYR_MAX}번)`].filter(Boolean);
   return ['단타 15분봉',E.join(' 또는 ')||'진입 규칙 없음',...F,...X,R_E180&&'1R = 15분봉 ATR×1.5',R_EVB&&'변동성 돌파 1R = 손절 폭'].filter(Boolean).join(' · ')+cs};
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st),s=x.d==='up'?1:-1;let r=s*(x.exit-x.en)/risk-x.en*FEE/risk;
