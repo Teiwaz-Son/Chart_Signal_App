@@ -46,7 +46,8 @@ function mockKlines(url) {
 
 async function push(e) {
   const body = { topic: TOPIC, title: e.title, message: e.body + (usedSpot ? ' (현물 시세 기준)' : ''), tags: [e.kind === 'near' ? 'hourglass_flowing_sand' : e.kind === 'conf' ? 'white_check_mark' : e.kind === 'exit' ? 'checkered_flag' : e.d === 'up' ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'], priority: e.kind === 'exit' ? 3 : 4 };
-  if (CFG.click) body.click = CFG.click;
+  // 알림을 누르면 앱이 그 종목·모드의 차트로 열림
+  if (CFG.click) { const u = new URL(CFG.click); if (e.sym) { u.searchParams.set('s', e.sym); u.searchParams.set('m', e.day ? 'day' : 'swing'); } body.click = u.toString(); }
   if (DRY || !TOPIC) { console.log('[DRY]', JSON.stringify(body)); return; }
   const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   console.log('ntfy', r.status, e.key);

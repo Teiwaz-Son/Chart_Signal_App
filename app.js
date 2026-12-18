@@ -1188,11 +1188,16 @@ async function alarmTestRun(){
     return alarmStat(alarmIOS()?'알림이 꺼져 있어요. 아이폰 설정 > 알림 > 이 앱에서 알림 허용을 켜 주세요':'알림이 차단돼 있어요. 휴대폰 설정 > 애플리케이션 > 이 앱(또는 Chrome) > 알림 허용, 또는 주소창 옆 자물쇠(사이트 설정) > 알림 > 허용으로 바꿔 주세요',true)}
   const err=await wait(alarmNotify('알람 시험','이렇게 알려 드려요','test'),8000);
   alarmStat(err==='timeout'?'휴대폰이 알림 요청에 답하지 않아요. 휴대폰 설정 > 애플리케이션 > 이 앱(또는 Chrome) > 알림이 켜져 있는지 확인해 주세요':err?'알림을 보내지 못했어요: '+err:'알림을 보냈어요. 안 오면 휴대폰 방해금지 모드와 앱 알림 설정을 확인해 주세요',!!err)}
-async function alarmNotify(title,body,tag,d){
-  const t=$('toast');if(t){const ml=body.includes('\n');t.textContent=title+(ml?'\n':' · ')+body;t.classList.toggle('tlong',ml);t.style.background=d==='up'?'#00e5ff':d==='down'?'#c13cff':'';t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,ml?20000:8000)}
+async function alarmNotify(title,body,tag,d,go){
+  const t=$('toast');if(t){t._go=go||null;t.classList.toggle('tgo',!!go);const ml=body.includes('\n');t.textContent=title+(ml?'\n':' · ')+body;t.classList.toggle('tlong',ml);t.style.background=d==='up'?'#00e5ff':d==='down'?'#c13cff':'';t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,ml?20000:8000)}
   alarmBeep();
   try{if('Notification' in window&&Notification.permission==='granted'){const reg=navigator.serviceWorker&&(await navigator.serviceWorker.getRegistration()||await Promise.race([navigator.serviceWorker.ready,new Promise(z=>setTimeout(z,3000))]));
-    const o={body,tag,icon:'icons/icon-192.png',badge:'icons/icon-192.png',renotify:true};if(reg)await reg.showNotification(title,o);else new Notification(title,o)}}catch(e){return (e&&e.message)||String(e)}}
+    const o={body,tag,icon:'icons/icon-192.png',badge:'icons/icon-192.png',renotify:true,data:go?{sym:go.sym,day:!!go.day}:{}};if(reg)await reg.showNotification(title,o);else new Notification(title,o)}}catch(e){return (e&&e.message)||String(e)}}
+// 알람(알림·앱 안 알림·알람 기록)을 누르면 그 종목·모드의 차트로: 열린 페이지를 닫고 차트를 보여 줌
+function alarmGo(sym,day){sym=String(sym||'').toUpperCase();if(!/^[A-Z0-9]+USDT$/.test(sym))return;
+  if(pgCur)pgOpen(null);if(!$('anPage').hidden)anOpen(false);if(!$('setPage').hidden)cfgOpen(false);if(!$('symPage').hidden)symOpen(false);
+  if(day!=null&&!!day!==dayOn)setMode(!!day);if(sym!==symbol)setSymbol(sym);
+  setTimeout(()=>{scrollTo({top:0,behavior:'smooth'})},50)}
 function alarmDraw(){const ul=$('alarmLog'),inf=$('alarmInfo');if(!ul)return;
   if(inf)inf.textContent=alarmOn?`켜짐 · ${dayOn?'단타 15분봉':'스윙 4시간봉'} · ${alarmCfg.syms.length}종목 감시${alarmLast?' · 마지막 검사 '+fmtT(alarmLast+KST):''}`:'꺼짐 (위 알람 켜기 버튼)';
   ul.replaceChildren();if(!alarmLog.length){const li=document.createElement('li');li.innerHTML='<span></span><span style="color:var(--mute)">아직 없음</span><span></span>';ul.append(li);return}
@@ -1200,7 +1205,7 @@ function alarmDraw(){const ul=$('alarmLog'),inf=$('alarmInfo');if(!ul)return;
     a.className='tag';const nd=x.d==='up'?'롱':'숏';const xs=x.kind==='exit'&&/손절/.test(x.why||'');a.textContent=x.kind==='exit'?(xs?'손절':'청산'):x.kind==='near'?nd+' 임박':x.kind==='conf'?'● '+nd+' 확정':(x.d==='up'?'▲ ':'▼ ')+nd+(x.early?' 선진입':x.full?' 확정 진입':'');a.style.background=x.kind==='exit'?(xs?'#f6465d':x.d==='up'?'#00e5ff':'#c13cff'):x.kind==='near'?'#f0b90b':x.kind==='conf'?'#0ecb81':x.d==='up'?'#00e5ff':'#c13cff';a.style.color='#0b0e11';
     b.textContent=`${fmtT(x.t)} · ${nm(x.sym)} · ${x.mode}`;c.textContent=pfmt(x.p);li.append(a,b,c);
     if(x.kind==='in'&&x.seed){li.classList.add('alin');li.style.setProperty('--c',x.d==='up'?'#00e5ff':'#c13cff');const q=document.createElement('div');q.className='aldet';
-      q.textContent=[`진입 ${pfmt(x.p)}`,x.st!=null?`손절 ${pfmt(x.st)}`:'손절 없음',x.sc!=null?`${x.sc}점`:'',`시드 ${cU(x.seed)} · ${+x.lev.toFixed(2)}배`,x.pos?`진입 금액 ${cU(x.pos)} USDT`:'',x.loss!=null?`손절 시 −${cU(x.loss)}`:''].filter(Boolean).join(' · ');li.append(q)}li.addEventListener('click',()=>{if(x.day!==dayOn)setMode(x.day);setSymbol(x.sym)});ul.append(li)})}
+      q.textContent=[`진입 ${pfmt(x.p)}`,x.st!=null?`손절 ${pfmt(x.st)}`:'손절 없음',x.sc!=null?`${x.sc}점`:'',`시드 ${cU(x.seed)} · ${+x.lev.toFixed(2)}배`,x.pos?`진입 금액 ${cU(x.pos)} USDT`:'',x.loss!=null?`손절 시 −${cU(x.loss)}`:''].filter(Boolean).join(' · ');li.append(q)}li.addEventListener('click',()=>alarmGo(x.sym,x.day));ul.append(li)})}
 // 진입 때 거래소에 걸어 둘 손절 주문 (백테스트에서 봉 중에 닿으면 바로 정리하는 손절만 주문으로. 2R 손절 보류·180선 이탈은 봉 마감을 보고 청산 알림으로)
 function stopOrd(x){const r=x.r0||Math.abs(x.en-x.st),sg=x.d==='up'?-1:1,R=k=>x.en+sg*k*r,dn="";
   if(x.k==='bo')return{p:R(BO_SL),lab:`${dn}${BO_SL}R`,note:`${BO_X}일 저가 이탈은 청산 알림 보고`};
@@ -1261,7 +1266,7 @@ const nearSave=()=>{try{lsSet('btcNear',JSON.stringify(nearCfg));lsSet('btcNearS
 async function nearScan(){if(!alarmOn||!dayOn||!nearCfg.on||nearBusy)return;nearBusy=true;
   try{for(const sym of alarmCfg.syms){if(!alarmOn||!dayOn||!nearCfg.on)break;
       const r=await nearOne(sym,nearCfg.pct,nearSt[sym]);nearSt[sym]=r.st;
-      for(const e of r.ev){alarmLog.unshift({sym,day:true,mode:e.mode,t:e.t,kind:'near',d:e.d,p:e.p});alarmLog=alarmLog.slice(0,30);alarmNotify(e.title,e.body,e.key,e.d)}}
+      for(const e of r.ev){alarmLog.unshift({sym,day:true,mode:e.mode,t:e.t,kind:'near',d:e.d,p:e.p});alarmLog=alarmLog.slice(0,30);alarmNotify(e.title,e.body,e.key,e.d,{sym,day:true})}}
   }finally{nearBusy=false;nearSave();alarmSave();alarmDraw()}}
 // 신호 준비 상태 칸 (알람 탭): 지금 보는 종목, 3초에 한 번까지만 다시 계산
 let prepAt=0,prepTm=null;
@@ -1319,7 +1324,7 @@ async function alarmScan(){
         if(e.kind==='exit'&&!alarmCfg.exit)continue;
         if((e.early&&alarmCfg.early===false)||(e.kind==='conf'&&alarmCfg.conf===false))continue; // 선진입·확정 알림을 꺼 두면 건너뜀
         alarmLog.unshift({sym,day,mode:e.mode,t:e.t,kind:e.kind,d:e.d,p:e.p,early:!!e.early,full:!!e.full,...(e.kind==='in'?{st:e.stop,sc:e.score,lev:e.acct.lev,seed:e.acct.seed,pos:e.pos,loss:e.loss,body:e.body}:{})});alarmLog=alarmLog.slice(0,30);
-        alarmNotify(e.title,e.body,e.key,e.d)}
+        alarmNotify(e.title,e.body,e.key,e.d,{sym,day})}
     }}finally{alarmBusy=false;alarmSave();jnSave();alarmDraw()}}
 function alarmTick(){if(!alarmOn)return;const P=dayOn?900:14400,now=Date.now()/1000,lc=Math.floor(now/P)*P;
   if(alarmLast!==lc&&now-lc>=8){alarmLast=lc;alarmScan()}
@@ -2646,6 +2651,10 @@ function init(){
   tick();setInterval(tick,1000);
   try{maOn=lsGet('btcMa30')!=='0';const d=lsGet('btcMa30d');maOnD=d==null?maOn:d!=='0'}catch(e){} // 예전엔 하나였던 켜기를 단타에도 그대로 이어받음
   try{dayOn=lsGet('btcDay')==='1'}catch(e){}
+  // 알림을 눌러 열면 주소에 ?s=종목&m=day|swing 이 붙어 옴: 그 차트로 열고 주소는 깨끗하게
+  let goSym=null;try{const q=new URLSearchParams(location.search),qs=(q.get('s')||'').toUpperCase(),qm=q.get('m');
+    if(/^[A-Z0-9]+USDT$/.test(qs))goSym=qs;if(qm==='day'||qm==='swing'){dayOn=qm==='day';lsSet('btcDay',dayOn?'1':'0')}
+    if(q.has('s')||q.has('m'))history.replaceState(history.state,'',location.pathname+location.hash)}catch(e){}
   {let v=null;try{v=lsGet('btcIv')}catch(e){}interval=IVS.some(x=>x[0]===v)?v:modeIv()} // 처음엔 모드 봉 그대로
   dayUi();$('ivBar').addEventListener('click',e=>{const b=e.target.closest('[data-iv]');if(b)setIv(b.dataset.iv)});setInterval(sigPoll,15e3);
   try{adxOn=lsGet('btcAdx')!=='0';scpOn=lsGet('btcScp')!=='0'}catch(e){}$('adxBtn').setAttribute('aria-pressed',adxOn);$('scpBtn').setAttribute('aria-pressed',scpOn);adxLayout();scpLayout();$('mcAdd').addEventListener('click',()=>{mcPick='new';symOpen(true)});try{if(lsGet('btcSplit')==='1')sideSet(true)}catch(e){}alarmPanel();nearUi();$('nearOn').addEventListener('change',nearRead);$('nearPct').addEventListener('change',nearRead);$('alarmCfg').addEventListener('change',alarmCfgRead);$('alarmAdd').addEventListener('click',()=>{const v=String($('alarmIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;const sym=/USDT$/.test(v)?v:v+'USDT';if(!alarmCfg.syms.includes(sym))alarmCfg.syms.push(sym);$('alarmIn').value='';alarmSave();alarmPanel();alarmDraw()});$('alarmTest').addEventListener('click',alarmTestRun);try{if(lsGet('btcAlarm')==='1')alarmSet(true);else alarmDraw()}catch(e){}
@@ -2686,9 +2695,12 @@ function init(){
   chart.timeScale().subscribeVisibleLogicalRangeChange(vpSchedule);
   chart.subscribeClick(vpExplain);
   let sv='BTCUSDT';try{sv=lsGet('btcSym')||sv}catch(e){}
-  setSymbol(sv);
+  setSymbol(goSym||sv);
 }
 init();
+{const t=$('toast');if(t)t.addEventListener('click',()=>{const g=t._go;t.hidden=true;if(g)alarmGo(g.sym,g.day)})}
+// 알림을 누르면 sw.js가 열린 창에 알려 줌
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const m=e.data;if(m&&m.type==='alarmGo')alarmGo(m.sym,m.day)});
 }
 // 차트 밖에서 화면 확대·축소 막기 (아이폰 사파리는 viewport 설정을 무시해서 직접 막음)
 {
