@@ -448,8 +448,21 @@ header.pxhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px
   #chartWrap:not(.fs) #chart{height:calc(100dvh - 64px)}
 }
 /* 아래 탭 바 */
-.botnav{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#181a20;border-top:1px solid var(--hair);padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left))}
+.botnav{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#181a20;border-top:1px solid var(--hair);padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left))}
 .botnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;font-size:11px;font-weight:500;color:var(--mute);background:none;border:0;min-height:var(--botnav);padding:4px 0;cursor:pointer;white-space:nowrap}
+.botnav button{position:relative}.nbadge{position:absolute;top:4px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--dn);color:#fff;font:700 10px/16px sans-serif;font-style:normal;text-align:center}
+@media(min-width:901px){.nbadge{top:2px;left:auto;right:0}}
+.jni{border-top:1px solid var(--hair);padding:10px 0}.jni:first-child{border-top:0}
+.jnh{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
+.jnm b{display:block;font-size:14px}.jnm small,.jnr small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.jnr{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-size:14px}
+.jnbar{display:flex;gap:8px;align-items:center;margin-top:8px}.jnbar .jnmore{flex:1;min-height:34px;font-size:13px;text-align:left;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jns button{min-width:64px}.jns button[data-s=in][aria-pressed=true]{background:var(--up);color:#0b0e11}.jns button[data-s=skip][aria-pressed=true]{background:#474d57;color:var(--ink)}
+.jni.in{box-shadow:inset 3px 0 0 var(--up);padding-left:10px}.jni.skip{box-shadow:inset 3px 0 0 #474d57;padding-left:10px}
+.jnf{margin-top:6px}.jnf textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:var(--ink);background:var(--in);border:1px solid transparent;border-radius:8px;padding:6px 8px;margin-top:6px;resize:vertical}
+.jnwhy{display:flex;flex-wrap:wrap;gap:6px}.jnwhy .btn2{min-height:32px;font-size:13px;padding:0 10px}.jnwhy .btn2[aria-pressed=true]{background:var(--brand);color:#0b0e11;font-weight:700}
+.jnft{display:flex;gap:8px;flex-wrap:wrap}.jnft .btn2{flex:1;min-height:36px;font-size:13px}
+#jnStat .row small{display:block;font-size:12px;color:var(--mute);font-weight:400}
 .botnav button:active{color:var(--ink)}
 .botnav button[aria-pressed=true]{color:var(--brand)}
 .anpage .anbox{padding-bottom:calc(var(--botnav) + max(24px,env(safe-area-inset-bottom)))}
@@ -666,6 +679,23 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
       </div>
   </div>
 </div>
+<div id="pgJournal" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgJournalT">
+  <div class="anbox">
+    <div class="sethead anhead"><b id="pgJournalT">매매일지</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button><button class="btn2" data-close type="button">닫기</button></div>
+    <p class="btd help" style="margin:6px 0">진입 신호가 나면 여기에 자동으로 적혀요. 신호마다 <b>진입함</b> · <b>안 함</b>을 누르고, 들어갔으면 실제 진입가·청산가·손익을, 안 들어갔으면 이유를 남겨요. <b>규칙대로</b> 칸은 신호대로 했을 때 결과(R)로, 거래가 끝나면 자동으로 채워져요. 그래서 놓친 신호가 얼마를 벌었거나 피했는지 볼 수 있어요. 신호는 알람(감시 종목, 앱이 열려 있을 때)과 지금 보는 차트(최근 24시간)에서 모아요. 기록은 이 기기에만 저장돼요.</p>
+      <div class="card" id="jnCard">
+        <h2>요약</h2>
+        <div id="jnStat"></div>
+      </div>
+      <div class="card">
+        <div class="sethead" style="font-size:15px;flex-wrap:wrap;gap:8px"><h2 style="margin:0">신호 기록</h2><span class="sp"></span>
+          <div class="seg" id="jnFilt" role="group" aria-label="보기"><button type="button" data-f="all">전체</button><button type="button" data-f="no">안 적음</button><button type="button" data-f="in">진입함</button><button type="button" data-f="skip">안 함</button></div></div>
+        <div id="jnList"></div>
+        <label class="crow" style="margin-top:8px"><span>보는 차트 신호도 자동으로 적기<small>끄면 알람으로 받은 신호만 적어요</small></span><input type="checkbox" id="jnChart" style="width:auto"></label>
+        <div class="jnft" style="margin-top:6px"><button class="btn2" id="jnCsv" type="button">CSV로 내보내기</button><button class="btn2" id="jnClear" type="button">안 적은 신호 지우기</button></div>
+      </div>
+  </div>
+</div>
 <div id="setPage" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
   <div class="setbox">
     <div class="sethead"><b id="setTitle">설정</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="규칙마다 붙은 긴 설명 보이기·숨기기">설명</button></div>
@@ -801,11 +831,12 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
   <button type="button" data-go="trend" title="200일선·VWAP·ADX로 본 지금 추세"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>추세 분석</span></button>
   <button type="button" data-go="mkt" title="지금 상황 요약 (봉이 닫힐 때마다 갱신)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>시황 분석</span></button>
   <button type="button" data-go="top" title="바이낸스 선물에서 지금 추세가 가장 강한 10종목"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>Top10</span></button>
+  <button type="button" data-go="jn" title="진입 신호마다 실제로 들어갔는지 기록"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h11l3 3v14H5z"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg><span>일지</span></button>
   <button type="button" data-go="alarm" title="신호 알람 기록"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span>알람</span></button>
 </nav>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=2"></script>
-<script src="app.js?v=131"></script>
+<script src="app.js?v=132"></script>
 
 </html>
