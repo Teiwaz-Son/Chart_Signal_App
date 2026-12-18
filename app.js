@@ -428,7 +428,7 @@ function cfgSave(){const o={};CFG.forEach(c=>o[c.k]=cfgGet(c,$('cfg_'+c.k)));
   if(myEd){myMA=myEd.l.map(d=>({...d}));show200=myEd.s200;showVw=myEd.vw}myApply(true);
   netApply({kind:$('netKind').value,start:$('netStart').value,step:$('netStep').value,count:$('netCount').value},true);
   cfgApply(o,true);
-  cfgFill();const m=$('cfgSaveMsg');m.textContent='저장했어요 · 차트에 반영했어요';m.style.color='';const t=$('toast');if(t){t.textContent='설정을 저장했어요 · 차트에 반영했어요';t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3000)}}
+  cfgFill();const m=$('cfgSaveMsg');m.textContent='저장했어요 · 차트에 반영했어요';m.style.color='';const t=$('toast');if(t){t.textContent='설정을 저장했어요 · 차트에 반영했어요';t.classList.remove('tlong');t.style.background='';t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3000)}}
 // 닫을 때 저장 안 한 값이 있으면 바로 버리지 않고 한 번 알려 줌 (닫기 한 번 더 = 버리고 닫기). 휴대폰 뒤로 가기도 같은 방식
 let cfgLeave=false;
 function cfgOpen(on,fromPop){const was=!$('setPage').hidden;
@@ -1085,8 +1085,8 @@ async function alarmTestRun(){
     return alarmStat(alarmIOS()?'알림이 꺼져 있어요. 아이폰 설정 > 알림 > 이 앱에서 알림 허용을 켜 주세요':'알림이 차단돼 있어요. 휴대폰 설정 > 애플리케이션 > 이 앱(또는 Chrome) > 알림 허용, 또는 주소창 옆 자물쇠(사이트 설정) > 알림 > 허용으로 바꿔 주세요',true)}
   const err=await wait(alarmNotify('알람 시험','이렇게 알려 드려요','test'),8000);
   alarmStat(err==='timeout'?'휴대폰이 알림 요청에 답하지 않아요. 휴대폰 설정 > 애플리케이션 > 이 앱(또는 Chrome) > 알림이 켜져 있는지 확인해 주세요':err?'알림을 보내지 못했어요: '+err:'알림을 보냈어요. 안 오면 휴대폰 방해금지 모드와 앱 알림 설정을 확인해 주세요',!!err)}
-async function alarmNotify(title,body,tag){
-  const t=$('toast');if(t){t.textContent=title+' · '+body;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,8000)}
+async function alarmNotify(title,body,tag,d){
+  const t=$('toast');if(t){const ml=body.includes('\n');t.textContent=title+(ml?'\n':' · ')+body;t.classList.toggle('tlong',ml);t.style.background=d==='up'?'#00e5ff':d==='down'?'#c13cff':'';t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,ml?20000:8000)}
   alarmBeep();
   try{if('Notification' in window&&Notification.permission==='granted'){const reg=navigator.serviceWorker&&(await navigator.serviceWorker.getRegistration()||await Promise.race([navigator.serviceWorker.ready,new Promise(z=>setTimeout(z,3000))]));
     const o={body,tag,icon:'icons/icon-192.png',badge:'icons/icon-192.png',renotify:true};if(reg)await reg.showNotification(title,o);else new Notification(title,o)}}catch(e){return (e&&e.message)||String(e)}}
@@ -1095,7 +1095,9 @@ function alarmDraw(){const ul=$('alarmLog'),inf=$('alarmInfo');if(!ul)return;
   ul.replaceChildren();if(!alarmLog.length){const li=document.createElement('li');li.innerHTML='<span></span><span style="color:var(--mute)">아직 없음</span><span></span>';ul.append(li);return}
   alarmLog.slice(0,12).forEach(x=>{const li=document.createElement('li');li.style.cursor='pointer';const a=document.createElement('span'),b=document.createElement('span'),c=document.createElement('span');
     a.className='tag';const nd=x.d==='up'?'롱':'숏';const xs=x.kind==='exit'&&/손절/.test(x.why||'');a.textContent=x.kind==='exit'?(xs?'손절':'청산'):x.kind==='near'?nd+' 임박':x.kind==='conf'?'● '+nd+' 확정':(x.d==='up'?'▲ ':'▼ ')+nd+(x.early?' 선진입':x.full?' 확정 진입':'');a.style.background=x.kind==='exit'?(xs?'#f6465d':x.d==='up'?'#00e5ff':'#c13cff'):x.kind==='near'?'#f0b90b':x.kind==='conf'?'#0ecb81':x.d==='up'?'#00e5ff':'#c13cff';a.style.color='#0b0e11';
-    b.textContent=`${fmtT(x.t)} · ${nm(x.sym)} · ${x.mode}`;c.textContent=pfmt(x.p);li.append(a,b,c);li.addEventListener('click',()=>{if(x.day!==dayOn)setMode(x.day);setSymbol(x.sym)});ul.append(li)})}
+    b.textContent=`${fmtT(x.t)} · ${nm(x.sym)} · ${x.mode}`;c.textContent=pfmt(x.p);li.append(a,b,c);
+    if(x.kind==='in'&&x.seed){li.classList.add('alin');li.style.setProperty('--c',x.d==='up'?'#00e5ff':'#c13cff');const q=document.createElement('div');q.className='aldet';
+      q.textContent=[`진입 ${pfmt(x.p)}`,x.st!=null?`손절 ${pfmt(x.st)}`:'손절 없음',x.sc!=null?`${x.sc}점`:'',`시드 ${cU(x.seed)} · ${+x.lev.toFixed(2)}배`,x.pos?`진입 금액 ${cU(x.pos)} USDT`:'',x.loss!=null?`손절 시 −${cU(x.loss)}`:''].filter(Boolean).join(' · ');li.append(q)}li.addEventListener('click',()=>{if(x.day!==dayOn)setMode(x.day);setSymbol(x.sym)});ul.append(li)})}
 // 진입 때 거래소에 걸어 둘 손절 주문 (백테스트에서 봉 중에 닿으면 바로 정리하는 손절만 주문으로. 2R 손절 보류·180선 이탈은 봉 마감을 보고 청산 알림으로)
 function stopOrd(x){const r=x.r0||Math.abs(x.en-x.st),sg=x.d==='up'?-1:1,R=k=>x.en+sg*k*r,dn="";
   if(x.k==='bo')return{p:R(BO_SL),lab:`${dn}${BO_SL}R`,note:`${BO_X}일 저가 이탈은 청산 알림 보고`};
@@ -1103,18 +1105,37 @@ function stopOrd(x){const r=x.r0||Math.abs(x.en-x.st),sg=x.d==='up'?-1:1,R=k=>x.
   if(R_XHOLD)return{p:R(HOLD_E),lab:`${dn}${HOLD_E}R 비상 손절`,note:`${R_XSTOP?`${dn}${HS_K}R(${pfmt(R(HS_K))}) 손절과 `:''}${DAY_N}선 이탈은 청산 알림 보고`};
   if(R_XSTOP)return{p:R(HS_K),lab:`${dn}${HS_K}R`,note:`${DAY_N}선 이탈은 청산 알림 보고`};
   return{p:null,lab:'',note:`손절 주문 없음 · ${DAY_N}선 이탈은 청산 알림 보고`}}
+// 진입 알림 자세히: 시드·레버리지·1R에 거는 % 는 추세 분석 > 진입 물량 계산기 값(없으면 수익금 결과 값)을 씀
+function alarmAcct(){const n=v=>{const x=parseFloat(String(v==null?'':v).replace(/,/g,''));return isFinite(x)&&x>0?x:NaN};let o=null;try{o=JSON.parse(lsGet('btcCalcAcct')||'null')}catch(e){}
+  const pick=(id,k,cid,d)=>{const el=$(id);let v=n(el&&el.value);if(!(v>0))v=n(o&&o[k]);if(!(v>0)){const c=$(cid);v=n(c&&c.value)}return v>0?v:d};
+  return{seed:pick('cSeed','seed','compSeed',10000),lev:Math.max(1,pick('cLev','lev','compLev',5)),pct:pick('cPct','pct','compPct',1)}}
+// 진입 신호 하나의 손절가·점수·물량 (계산기와 같은 식: 1R에서 계좌의 pct%를 잃도록, 계좌×레버리지까지만)
+function alarmDetail(sym,day,mode,e){const A=alarmAcct(),en=e.p,st=e.so&&e.so.p!=null?e.so.p:e.st,r1=e.r1||(st!=null?Math.abs(en-st):0);
+  const kz=day&&e.k==='bo'?BO_SZ/100:1,rp=en>0&&r1>0?r1/en:0,want=rp?A.seed*A.pct/100*kz/rp:0,cap=A.seed*A.lev,pos=Math.min(want,cap);
+  const sd=st!=null&&en>0?(e.d==='up'?en-st:st-en)/en:NaN,loss=sd>0?pos*sd:null;
+  return{acct:A,stop:st!=null&&isFinite(st)?st:null,stPct:isFinite(sd)?sd*100:null,pos:pos||null,qty:pos?pos/en:null,mar:pos?pos/A.lev:null,loss,cut:want>cap,score:e.sc!=null?e.sc:null}}
+function alarmInBody(sym,day,mode,e){const D=alarmDetail(sym,day,mode,e),A=D.acct,up=e.d==='up',f=v=>cU(v),c=sym.replace(/USDT$/,'');
+  const L=[`${mode} · ${fmtT(e.t)} 봉`,`진입가 ${pfmt(e.p)}`];
+  L.push(D.stop!=null?`손절가 ${pfmt(D.stop)} (${up?'−':'+'}${D.stPct.toFixed(2)}%${e.so&&e.so.lab?' · '+e.so.lab:''})`:'손절가 없음');
+  if(e.so&&e.so.note)L.push(e.so.note);
+  L.push(D.score!=null?`점수 ${D.score}점${e.full?' · 처음부터 모든 조건 충족':` (선진입 기준 ${DAY_SC}점)${e.miss&&e.miss.length?' · 아직 안 맞음: '+e.miss.join(', '):''}`}`:'점수 없음 (이 신호는 점수를 매기지 않아요)');
+  L.push(`시드 ${f(A.seed)} USDT · 레버리지 ${+A.lev.toFixed(2)}배 · 1R에 ${+A.pct.toFixed(2)}%`);
+  if(D.pos)L.push(`진입 금액 ${f(D.pos)} USDT · 수량 ${cQ(D.qty)} ${c} · 증거금 ${f(D.mar)} USDT${D.cut?' (레버리지 상한)':''}`);
+  if(D.loss!=null)L.push(`손절되면 −${f(D.loss)} USDT (시드의 ${(D.loss/A.seed*100).toFixed(2)}%)`);
+  return L.join('\n')}
 async function scanOne(sym,day,exit,back){ // 한 종목의 최근 닫힌 봉 신호 (back초 이내 봉까지)
   const iv=day?'15m':'4h',[k,dd]=await Promise.all([klinesOf(sym,iv,1000),klinesOf(sym,'1d',300)]);if(!k||!dd||k.length<300)return [];
   const now=Date.now(),B=k.filter(x=>x[6]<now).map(toBar),D=dd.filter(x=>x[6]<now).map(toBar);if(B.length<300)return [];
   const g={symbol,daily,fundT,fundR};let a;
   try{symbol=sym;daily=D;if(sym!==g.symbol){fundT=[];fundR=[]}a=day?dayAnalyse(B):analyse(B)}catch(e){a=null}finally{symbol=g.symbol;daily=g.daily;fundT=g.fundT;fundR=g.fundR}
   if(!a)return [];const lt=B[B.length-1].t,t0=lt-(back||0),mode=day?'단타':'스윙',ev=[];
-  a.trades.filter(x=>x.t>=t0).forEach(x=>ev.push({kind:'in',k:x.k,jr:jnTr(sym,day,x),so:day?stopOrd(x):null,t:x.t,d:x.d,p:x.en,early:x.sc!=null&&!x.full,full:x.sc!=null&&x.full,sc:x.sc,miss:x.miss}));
+  a.trades.filter(x=>x.t>=t0).forEach(x=>ev.push({kind:'in',k:x.k,jr:jnTr(sym,day,x),so:day?stopOrd(x):null,t:x.t,d:x.d,p:x.en,st:x.st,r1:x.r0||Math.abs(x.en-x.st)||null,early:x.sc!=null&&!x.full,full:x.sc!=null&&x.full,sc:x.sc,miss:x.miss}));
   a.trades.filter(x=>x.cf&&x.cf>=t0).forEach(x=>ev.push({kind:'conf',t:x.cf,d:x.d,p:x.cfp,et:x.t}));
   if(exit)a.trades.filter(x=>x.res&&x.xt>=t0).forEach(x=>ev.push({kind:'exit',k:x.k,t:x.xt,d:x.d,p:x.exit,why:x.res,et:x.t,jr:jnTr(sym,day,x)}));
   return ev.map(e=>({...e,sym,day,mode,key:`${sym}|${day}|${e.t}|${e.kind}|${e.d}`,
-    title:`${nm(sym)} ${e.k==='bo'?BO_D+'일 돌파 롱':e.d==='up'?'롱':'숏'} ${e.kind==='exit'?'청산':e.kind==='conf'?'확정':e.early?'선진입':e.full?'확정 진입':'진입'} 신호`,
-    body:`${mode} · ${fmtT(e.t)} 봉 · ${pfmt(e.p)}${e.why?' · '+e.why:''}${e.early?` · ${e.sc}점 (기준 ${DAY_SC})${e.miss&&e.miss.length?' · 아직 안 맞음: '+e.miss.join(', '):''}`:''}${e.full?' · 처음부터 모든 조건 충족':''}${e.kind==='conf'?` · 모든 조건 충족 · ${fmtT(e.et).slice(-5)} 선진입 포지션 그대로, 새 진입 아님`:''}${e.so?(e.so.p!=null?` · 손절 주문 ${pfmt(e.so.p)} (${e.so.lab})`:'')+` · ${e.so.note}`:''}`}))}
+    title:`${e.kind==='exit'?'':e.d==='up'?'🔵 ':'🟣 '}${nm(sym)} ${e.k==='bo'?BO_D+'일 돌파 롱':e.d==='up'?'롱':'숏'} ${e.kind==='exit'?'청산':e.kind==='conf'?'확정':e.early?'선진입':e.full?'확정 진입':'진입'} 신호`,
+    ...(e.kind==='in'?alarmDetail(sym,day,mode,e):{}),
+    body:e.kind==='in'?alarmInBody(sym,day,mode,e):`${mode} · ${fmtT(e.t)} 봉 · ${pfmt(e.p)}${e.why?' · '+e.why:''}${e.early?` · ${e.sc}점 (기준 ${DAY_SC})${e.miss&&e.miss.length?' · 아직 안 맞음: '+e.miss.join(', '):''}`:''}${e.full?' · 처음부터 모든 조건 충족':''}${e.kind==='conf'?` · 모든 조건 충족 · ${fmtT(e.et).slice(-5)} 선진입 포지션 그대로, 새 진입 아님`:''}${e.so?(e.so.p!=null?` · 손절 주문 ${pfmt(e.so.p)} (${e.so.lab})`:'')+` · ${e.so.note}`:''}`}))}
 window.chartScan=scanOne;
 // 신호 준비 상태: 한 종목의 15분봉(만들어지는 봉 포함)으로 진입 조건을 계산
 async function prepOne(sym){
@@ -1128,7 +1149,7 @@ async function nearOne(sym,pct,st){st={up:false,down:false,...(st||{})};const pr
   for(const x of pr.sides){const r=nearStep(!!st[x.d],x,!!pr.pos,pct);st[x.d]=r.fired;
     if(r.fire){const up=x.d==='up',dp=(Math.max(0,x.dist)*100).toFixed(2);
       ev.push({kind:'near',sym,day:true,mode:'단타',t:pr.t,d:x.d,p:x.tp,key:`near|${sym}|${x.d}|${pr.t}`,
-        title:`${nm(sym)} ${up?'롱':'숏'} 신호 임박`,body:`단타 · 15분봉이 ${pfmt(x.tp)} ${up?'위':'아래'}에서 닫히면 신호 · 지금 ${pfmt(pr.px)} (${dp}% 남음) · 거래량은 봉이 닫힐 때 확인`})}}
+        title:`${up?'🔵 ':'🟣 '}${nm(sym)} ${up?'롱':'숏'} 신호 임박`,body:`단타 · 15분봉이 ${pfmt(x.tp)} ${up?'위':'아래'}에서 닫히면 신호 · 지금 ${pfmt(pr.px)} (${dp}% 남음) · 거래량은 봉이 닫힐 때 확인`})}}
   return{ev,st}}
 window.chartNear=nearOne;
 let nearCfg={on:true,pct:0.3},nearSt={},nearLast=0,nearBusy=false;
@@ -1137,7 +1158,7 @@ const nearSave=()=>{try{lsSet('btcNear',JSON.stringify(nearCfg));lsSet('btcNearS
 async function nearScan(){if(!alarmOn||!dayOn||!nearCfg.on||nearBusy)return;nearBusy=true;
   try{for(const sym of alarmCfg.syms){if(!alarmOn||!dayOn||!nearCfg.on)break;
       const r=await nearOne(sym,nearCfg.pct,nearSt[sym]);nearSt[sym]=r.st;
-      for(const e of r.ev){alarmLog.unshift({sym,day:true,mode:e.mode,t:e.t,kind:'near',d:e.d,p:e.p});alarmLog=alarmLog.slice(0,30);alarmNotify(e.title,e.body,e.key)}}
+      for(const e of r.ev){alarmLog.unshift({sym,day:true,mode:e.mode,t:e.t,kind:'near',d:e.d,p:e.p});alarmLog=alarmLog.slice(0,30);alarmNotify(e.title,e.body,e.key,e.d)}}
   }finally{nearBusy=false;nearSave();alarmSave();alarmDraw()}}
 // 신호 준비 상태 칸 (알람 탭): 지금 보는 종목, 3초에 한 번까지만 다시 계산
 let prepAt=0,prepTm=null;
@@ -1194,8 +1215,8 @@ async function alarmScan(){
         if(e.kind==='exit'&&e.jr&&jn.some(x=>x.id===jnKey(sym,day,e.et,e.d,e.k))&&jnAdd(e.jr))jnDraw();
         if(e.kind==='exit'&&!alarmCfg.exit)continue;
         if((e.early&&alarmCfg.early===false)||(e.kind==='conf'&&alarmCfg.conf===false))continue; // 선진입·확정 알림을 꺼 두면 건너뜀
-        alarmLog.unshift({sym,day,mode:e.mode,t:e.t,kind:e.kind,d:e.d,p:e.p,early:!!e.early,full:!!e.full});alarmLog=alarmLog.slice(0,30);
-        alarmNotify(e.title,e.body,e.key)}
+        alarmLog.unshift({sym,day,mode:e.mode,t:e.t,kind:e.kind,d:e.d,p:e.p,early:!!e.early,full:!!e.full,...(e.kind==='in'?{st:e.stop,sc:e.score,lev:e.acct.lev,seed:e.acct.seed,pos:e.pos,loss:e.loss,body:e.body}:{})});alarmLog=alarmLog.slice(0,30);
+        alarmNotify(e.title,e.body,e.key,e.d)}
     }}finally{alarmBusy=false;alarmSave();jnSave();alarmDraw()}}
 function alarmTick(){if(!alarmOn)return;const P=dayOn?900:14400,now=Date.now()/1000,lc=Math.floor(now/P)*P;
   if(alarmLast!==lc&&now-lc>=8){alarmLast=lc;alarmScan()}
@@ -2159,7 +2180,7 @@ function profSet(on){const s=symbol;if(on===profHas(s))return;
     localStorage.setItem('btcProf',JSON.stringify(profSyms))}catch(e){}
   if(on){profUi();toast(`${base()} 전용 설정을 만들었어요 · 지금 값에서 시작해요`)}
   else{profLoad();setSymbol(s);if(!$('setPage').hidden)cfgFill();toast(`${base()}도 이제 공통 설정을 써요`)}}
-function toast(m){const t=$('toast');if(!t)return;t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3000)}
+function toast(m){const t=$('toast');if(!t)return;t.textContent=m;t.classList.remove('tlong');t.style.background='';t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3000)}
 // 맨 위 메뉴 바: 스크롤해도 종목과 함께 늘 보임. 화면 안 카드로 이동하거나 페이지·설정을 엶
 function menuGo(el){if(!el)return;if($('chartWrap').classList.contains('fs'))setFs(false);
   const y=el.getBoundingClientRect().top+scrollY-$('stick').offsetHeight-8;scrollTo({top:Math.max(0,y),behavior:'smooth'});
@@ -2522,7 +2543,7 @@ function init(){
   foldPages();slimInit();try{const per=lsGet('btcCompPer');if(per)$('compPer').value=per;const f=lsGet('btcCompFrom');if(f)$('compFrom').value=f;const ck=lsGet('btcCompKind');if(ck==='simple'||ck==='comp')$('compKind').value=ck;const t=lsGet('btcCompTo');if(t)$('compTo').value=t}catch(e){}
   ['compPer','compFrom','compTo','compKind'].forEach(id=>$(id).addEventListener('change',compTable));
   $('compPct').addEventListener('input',compTable);$('compSeed').addEventListener('input',compTable);$('compLev').addEventListener('input',compTable);$('compSize').addEventListener('input',compTable);$('compMode').addEventListener('change',compTable);compUi();
-  calcInit();
+  calcInit();{const t=$('toast');if(t)t.addEventListener('click',()=>{if(t.classList.contains('tlong'))t.hidden=true})}
   $('btSave').addEventListener('click',saveData);
   $('btCopy').addEventListener('click',copySummary);
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});$('tfTools').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)});['indTog','alarmTog'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)}));
