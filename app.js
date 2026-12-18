@@ -309,7 +309,7 @@ function cfgApply(vals,save){
   if(d180S)d180S.applyOptions({title:`${DAY_N}선`});
   const diff=CFG.filter(c=>!c.disp&&cfgV[c.k]!==c.d);
   $('cfgInfo').textContent=diff.length?`기본값과 다른 항목 ${diff.length}개 · 백테스트 성적은 기본값 기준으로 검증했어요`:'모두 기본값이에요';$('cfgInfo').style.color=diff.length?'var(--warn)':'';
-  $('setDot').hidden=!diff.length;
+  $('setDot').hidden=$('setDotTop').hidden=!diff.length;
   document.querySelectorAll('#setPage .cfgrow.chg').forEach(r=>r.classList.remove('chg'));CFG.forEach(c=>{const e=$('cfg_'+c.k);if(e)cfgPut(c,e,cfgV[c.k]);const r=e&&e.closest('.cfgrow');if(r&&cfgV[c.k]!==c.d)r.classList.add('chg')});
   if(save&&bars.length){render();head();btStale()}}
 // 설정 화면: 스윙·단타 두 페이지. 페이지마다 규칙(켜고 끄기) 바로 아래에 그 규칙의 숫자 값을 붙여 둠
@@ -2524,7 +2524,7 @@ function init(){
   dayUi();$('ivBar').addEventListener('click',e=>{const b=e.target.closest('[data-iv]');if(b)setIv(b.dataset.iv)});setInterval(sigPoll,15e3);
   try{adxOn=lsGet('btcAdx')!=='0';scpOn=lsGet('btcScp')!=='0'}catch(e){}$('adxBtn').setAttribute('aria-pressed',adxOn);$('scpBtn').setAttribute('aria-pressed',scpOn);adxLayout();scpLayout();$('mcAdd').addEventListener('click',()=>{mcPick='new';symOpen(true)});try{if(lsGet('btcSplit')==='1')sideSet(true)}catch(e){}alarmPanel();nearUi();$('nearOn').addEventListener('change',nearRead);$('nearPct').addEventListener('change',nearRead);$('alarmCfg').addEventListener('change',alarmCfgRead);$('alarmAdd').addEventListener('click',()=>{const v=String($('alarmIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;const sym=/USDT$/.test(v)?v:v+'USDT';if(!alarmCfg.syms.includes(sym))alarmCfg.syms.push(sym);$('alarmIn').value='';alarmSave();alarmPanel();alarmDraw()});$('alarmTest').addEventListener('click',alarmTestRun);try{if(lsGet('btcAlarm')==='1')alarmSet(true);else alarmDraw()}catch(e){}
   cfgBuild();{let c=null;try{c=JSON.parse(lsGet('btcCfg')||'null');const a=JSON.parse(lsGet('btcAdxCfg')||'null');if(a&&!c)c={adxN:a.n,adxMin:a.min};if(c){if(c.dayMaD==null&&c.maD!=null)c.dayMaD=c.maD;if(c.dayAdxMin==null&&c.adxMin!=null)c.dayAdxMin=c.adxMin}}catch(e){}cfgApply(c||{},false);maUi()} // 예전 공통값은 15분 필터에도 그대로 이어받음
-  $('setBtn').addEventListener('click',()=>cfgOpen(true));menuInit();jnInit();sigInit();$('setClose').addEventListener('click',()=>cfgOpen(false));
+  ['setBtn','setBtnTop'].forEach(id=>$(id).addEventListener('click',()=>cfgOpen(true)));menuInit();jnInit();sigInit();$('setClose').addEventListener('click',()=>cfgOpen(false));
   $('cfgReset').addEventListener('click',()=>{CFG.forEach(c=>cfgPut(c,$('cfg_'+c.k),c.d));['sw','day'].forEach(k=>$('maTog_'+k).checked=true);cfgSubUi();cfgMark()});$('cfgSave').addEventListener('click',cfgSave);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('setPage').hidden)cfgOpen(false)});
   try{earlyOn=lsGet('btcEarly')!=='0'}catch(e){}$('earlyBtn').setAttribute('aria-pressed',earlyOn);setInterval(earlyReq,20e3);

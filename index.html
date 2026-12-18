@@ -455,7 +455,7 @@ header.pxhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px
   #chartWrap:not(.fs) #chart{height:calc(100dvh - 64px)}
 }
 /* 아래 탭 바 */
-.botnav{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#181a20;border-top:1px solid var(--hair);padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left))}
+.botnav{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));background:#181a20;border-top:1px solid var(--hair);padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left))}
 .botnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;font-size:11px;font-weight:500;color:var(--mute);background:none;border:0;min-height:var(--botnav);padding:4px 0;cursor:pointer;white-space:nowrap}
 .botnav button{position:relative}.nbadge{position:absolute;top:4px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--dn);color:#fff;font:700 10px/16px sans-serif;font-style:normal;text-align:center}
 @media(min-width:901px){.nbadge{top:2px;left:auto;right:0}}
@@ -470,11 +470,13 @@ header.pxhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px
 .jnwhy{display:flex;flex-wrap:wrap;gap:6px}.jnwhy .btn2{min-height:32px;font-size:13px;padding:0 10px}.jnwhy .btn2[aria-pressed=true]{background:var(--brand);color:#0b0e11;font-weight:700}
 .jnft{display:flex;gap:8px;flex-wrap:wrap}.jnft .btn2{flex:1;min-height:36px;font-size:13px}
 #jnStat .row small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+@media(max-width:420px){.botnav button{font-size:10px;letter-spacing:-.5px}}
+.botnav .dotn{top:8px;right:auto;left:calc(50% + 8px)}
 .botnav button:active{color:var(--ink)}
 .botnav button[aria-pressed=true]{color:var(--brand)}
 .anpage .anbox{padding-bottom:calc(var(--botnav) + max(24px,env(safe-area-inset-bottom)))}
 body.fsOn .botnav,body.setOn #setPage~* .botnav{display:none}
-@media (orientation:landscape) and (max-height:520px){.botnav{display:none}.wrap{padding-bottom:8px}}
+@media (orientation:landscape) and (max-height:520px){#setBtnTop{display:inline-grid!important}.botnav{display:none}.wrap{padding-bottom:8px}}
 /* 노트북·데스크톱: 탭 바를 맨 위 종목 줄 가운데로 (가로 아이콘+글자) */
 @media(min-width:901px){.botnav{top:max(14px,env(safe-area-inset-top));bottom:auto;left:50%;right:auto;transform:translateX(-50%);display:flex;gap:2px;background:none;border:0;padding:0}
   .botnav button{flex-direction:row;gap:6px;font-size:13px;min-height:40px;padding:0 12px;border-radius:8px}.botnav button:hover{background:var(--panel);color:var(--ink)}.botnav svg{width:18px;height:18px}
@@ -790,7 +792,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
       <span class="sp"></span>
       <span class="pxmini" id="pxMini" aria-hidden="true"></span>
       <div class="seg" id="modeTabs" role="group" aria-label="매매 방식"><button data-m="swing" aria-pressed="true" title="4시간봉으로 계산한 추세 반전 신호, 며칠~몇 주 보유. 차트 시간대를 바꿔도 이 신호가 그 자리에 보여요">스윙</button><button data-m="day" aria-pressed="false" title="15분봉으로 계산한 180선 돌파 신호, 보통 반나절 안팎 보유. 차트 시간대를 바꿔도 이 신호가 그 자리에 보여요">단타</button></div>
-      <button type="button" id="setBtn" class="ico" title="필터·보조지표·이평선·알람 설정, 종목별 따로 저장" aria-label="설정"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><i class="dotn" id="setDot" hidden></i></button>
+      <button type="button" id="setBtnTop" class="ico" hidden title="필터·보조지표·이평선·알람 설정, 종목별 따로 저장" aria-label="설정"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><i class="dotn" id="setDotTop" hidden></i></button>
     </div>
   </div>
   <header class="pxhead">
@@ -841,10 +843,11 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
   <button type="button" data-go="top" title="바이낸스 선물에서 지금 추세가 가장 강한 10종목"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>Top10</span></button>
   <button type="button" data-go="jn" title="진입 신호마다 실제로 들어갔는지 기록"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h11l3 3v14H5z"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg><span>일지</span></button>
   <button type="button" data-go="alarm" title="신호 알람 기록"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span>알람</span></button>
+  <button type="button" id="setBtn" title="필터·보조지표·이평선·알람 설정, 종목별 따로 저장"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>설정</span><i class="dotn" id="setDot" hidden></i></button>
 </nav>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=2"></script>
-<script src="app.js?v=134"></script>
+<script src="app.js?v=135"></script>
 
 </html>
