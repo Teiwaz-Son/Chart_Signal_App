@@ -55,7 +55,7 @@ async function push(e) {
 const browser = await chromium.launch(process.env.CHROME_CHANNEL ? { channel: process.env.CHROME_CHANNEL } : {});
 const page = await browser.newPage();
 page.on('pageerror', e => console.log('PAGEERROR', e.message));
-await page.addInitScript(c => { localStorage.setItem('btcCfg', JSON.stringify(c.cfg || {})); localStorage.setItem('btcVp', '0'); localStorage.setItem('btcNet', '0'); localStorage.setItem('btcHm', '0'); }, CFG);
+await page.addInitScript(c => { localStorage.setItem('btcCfg', JSON.stringify(c.cfg || {})); if (c.acct) localStorage.setItem('btcCalcAcct', JSON.stringify(c.acct)); localStorage.setItem('btcVp', '0'); localStorage.setItem('btcNet', '0'); localStorage.setItem('btcHm', '0'); }, CFG);
 await page.route('**/*', async route => {
   const url = route.request().url(), u = new URL(url);
   if (u.hostname === 'app.local') {

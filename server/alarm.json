@@ -21,5 +21,10 @@
   "cfg": {},
   "near": 0.3,
   "early": true,
-  "conf": true
+  "conf": true,
+  "acct": {
+    "seed": 10000,
+    "lev": 5,
+    "pct": 1
+  }
 }
