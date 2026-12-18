@@ -321,8 +321,8 @@ const LAY={ // 두 페이지 모두 거래 순서대로: 진입 신호 → 진�
     ['진입 필터 (이럴 땐 안 들어감)',[['@maSw','maD'],['sFdev','maDev'],['sFadx','adxMin'],['sFvol'],['sFmac','frL','frS','goldN'],['sFdi'],['sFtrix']]],
     ['손절',[['atrK']]],
     ['추가 진입·재진입',[['sRe','reMin'],['sAdd','addMax','addSz']]]],
-  day:[['진입 신호 (하나 이상)',[['rE180','dayN','dayBuf'],['rEarly','dayScore'],['rEvb','vbK','vbSl','vbWin'],['rEbo','boD','boX','boMa','boSl','boSz']]],
-    ['진입 필터 (이럴 땐 안 들어감)',[['rFadx','dayAdxMin'],['@maDay','dayMaD'],['rFdev','dayDev','dayBelowL','dayAboveS'],['rFdi'],['rFtrix','trixN'],['rFvol','volK'],['rFs100','s100N']]],
+  day:[['진입 신호 (하나 이상)',[['rE180','dayN','dayBuf'],['rEarly','dayScore'],['rEvb','vbK','vbSl','vbWin'],['rEbo','boD','boX','boMa','boDev','boSl','boSz']]],
+    ['진입 필터 (이럴 땐 안 들어감)',[['rFadx','dayAdxMin'],['@maDay','dayMaD'],['rFdev','dayDev','dayBelowL','dayAboveS'],['rFdi'],['rFtrix','trixN'],['rFvol','volK'],['rFs100','s100N'],['sVolP']]],
     ['손절',[['rXstop','hsK'],['rXhold','holdE']]],
     ['청산·수익 보호',[['rXhr','hrGap'],['rXav','avT','avD',['avMin','avF','1단계: 최대 수익이 넘으면 → 지킬 몫'],['avR2','avF2','2단계 (0 = 안 씀)'],['avR3','avF3','3단계 (0 = 안 씀)']]]],
     ['추가 진입 (피라미딩)',[['rMadd','pyrR','pyrSz','pyrMax']]]]};
