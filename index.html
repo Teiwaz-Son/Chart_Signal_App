@@ -503,6 +503,16 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 @media (orientation:landscape) and (max-height:520px){.pgfoot{bottom:0;padding-bottom:max(8px,env(safe-area-inset-bottom))}.anpage .anbox{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}}
 @media(max-width:600px){.sheet .setbox{display:flex;flex-direction:column}.sheet .setbox>.cfgfoot{margin-top:auto}}
 .ptoff{display:none!important}
+.evwarn{border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px;background:rgba(246,70,93,.14);border:1px solid var(--dn);color:var(--ink)}
+.evwarn>div+div{margin-top:6px;padding-top:6px;border-top:1px solid rgba(246,70,93,.3)}.evwarn b{display:block;color:var(--dn);font-size:14px}.evwarn small{display:block;color:var(--ink);font-size:12px;margin-top:2px}
+.evwarn.calm{background:var(--panel);border-color:var(--line);color:var(--mute);font-size:12px}
+.evday{font-size:12px;color:var(--mute);margin:10px 0 2px}.evday:first-child{margin-top:4px}
+.evi{border-left:3px solid #474d57;padding:2px 0 2px 8px;margin:3px 0}.evi.lv3{border-left-color:var(--dn)}.evi.lv2{border-left-color:var(--warn)}
+.evi summary{display:flex;justify-content:space-between;gap:10px;font-size:14px;cursor:pointer;list-style:none}.evi summary::-webkit-details-marker{display:none}
+.evi summary span:first-child{flex:1;min-width:0;color:var(--ink);max-width:none}.evi summary span:last-child{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}.evi.lv3 summary span:first-child{font-weight:700}
+.evi p{font-size:12px;color:var(--mute);margin:4px 0 2px;line-height:1.45}
+.nbadge.ev{background:var(--warn);color:#0b0e11}
+
 .pg .card,.pg .pgcard{margin-top:10px}
 #calcCard .cin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;margin-top:4px}
 #calcCard .cin .crow{flex-direction:column;align-items:stretch;gap:3px;padding:0}
@@ -671,6 +681,13 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
   <div class="anbox">
     <div class="sethead anhead"><b id="pgMktT">시황 분석</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button></div>
     <p class="live pgsub"></p>
+      <div id="evWarn" class="evwarn calm" hidden role="status"></div>
+      <div class="card" id="evCard" data-ptab="ev">
+        <h2>경제 일정 <small>한국 시각 · 앞으로 60일</small></h2>
+        <div id="evRows"></div>
+        <p class="cnote" id="evEnd"></p>
+        <p class="btd help" style="margin:8px 0 0">미국 연준·노동통계국·경제분석국의 공식 발표 일정이에요. 일정을 누르면 왜 조심해야 하는지 나와요. 빨간 줄은 크게 흔들리는 일정(FOMC·CPI·고용지표), 노란 줄은 주의할 일정이에요. 24시간 안에 주의할 일정이 있으면 이 페이지 맨 위에 띠가 뜨고, 아래 탭 바의 시황 분석에 느낌표가 붙어요. 연준 회의 날짜는 바뀔 수 있어요.</p>
+      </div>
       <div class="card" id="mktCard" data-ptab="px fut all">
         <h2>시장 데이터 <small id="mkSub">바이낸스 선물 · 1분마다 갱신</small></h2>
         <div class="state" id="mkSum" style="font-size:16px">—</div>
@@ -874,6 +891,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=2"></script>
-<script src="app.js?v=136"></script>
+<script src="app.js?v=137"></script>
+<script src="econ.js?v=1"></script>
 
 </html>

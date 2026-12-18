@@ -405,7 +405,7 @@ function slimInit(){
   // 한 줄로 줄인 긴 글(적용 규칙)은 누르면 펼침
   document.addEventListener('click',e=>{const c=e.target.closest('.clamp');if(c)c.classList.toggle('open')});
   ptBuild('pgTrend',[['tr','추세 판정'],['now','지금 상황'],['pos','진입 위치'],['log','최근 신호']]);
-  ptBuild('pgMkt',[['px','가격·변동성'],['fut','선물 심리·자금'],['all','시장 전체'],['wh','고래 체결']]);
+  ptBuild('pgMkt',[['px','가격·변동성'],['fut','선물 심리·자금'],['all','시장 전체'],['wh','고래 체결'],['ev','경제 일정']]);
   anTabMark();ptBuild('anPage',[['set','설정'],['res','성적'],['eq','자산'],['td','추세'],['wl','손익'],['tr','거래'],['yr','연도별']]);anTabs();
   // 최근 신호: 8개까지 보여 주고 나머지는 '더 보기'
   const lm=document.createElement('button');lm.type='button';lm.className='btn2 logmore';lm.id='logMore';lm.textContent='더 보기';lm.hidden=$('log').children.length<=8;
@@ -992,7 +992,7 @@ function nowCard(a,B){
 let mkD={},mkAt=0,mkSym='',mkBusy=false,mkTm=null;
 const mkJ=async u=>{try{const r=await fetch('https://fapi.binance.com'+u);return r.ok?await r.json():null}catch(e){return null}};
 async function mktLoad(force){if($('pgMkt').hidden){clearTimeout(mkTm);mkTm=null;whStop();return}
-  mkGLoad();whStart();
+  if(typeof evDraw==='function')evDraw();mkGLoad();whStart();
   clearTimeout(mkTm);mkTm=setTimeout(()=>mktLoad(true),60000);
   const sym=symbol;if(mkBusy||(!force&&sym===mkSym&&Date.now()-mkAt<55000)){mktDraw();return}
   mkBusy=true;if(sym!==mkSym){mkD={};mktDraw()}
