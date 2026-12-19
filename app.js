@@ -868,6 +868,7 @@ function render(){
   const sb=SB(),closed=sb.slice(0,-1);
   if(closed.length<80){candle.setData(bars.map(b=>({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})));ohlcMain();return}
   const a=dayOn?dayAnalyse(closed):analyse(closed);lastAn=a;try{jnSync(a)}catch(e){}
+  try{const lt=a.trades.length?a.trades[a.trades.length-1].t:0;if(closed.length&&closed[closed.length-1].t-lt<3*86400)ssQueue(symbol,dayOn)}catch(e){} // 최근 3일 안에 신호가 있으면 과거 성적 준비
   $('prule').textContent=ruleOf();
   {const M=a.mac,el=$('rMac');if(el&&dayOn){el.textContent='단타 모드에선 안 씀';el.style.color=''}else if(el&&symP().noMacro){el.textContent='이 종목은 안 씀';el.style.color=''}else if(el){const L=macroBlock('up',M),S=macroBlock('down',M);
      el.textContent=(M.fr==null?'펀딩 —':'펀딩 '+(M.fr*100).toFixed(3)+'%')+' · 금 '+(M.g==null?'—':M.g==='up'?'오름':'내림')+' · '+(L?'롱 건너뜀':S?'숏 건너뜀':'통과');el.style.color=L||S?'var(--warn)':''}}
@@ -945,6 +946,18 @@ function sigDetail(x){const box=document.createElement('div');box.className='sig
   if(T){const r0=T.r0||Math.abs(T.en-T.st);row('진입가',fmt(T.en)+(T.sc!=null?(T.full?' · 확정 진입':' · 선진입'):''));
     row('손절가',`${fmt(T.st)} (${pct((T.st-T.en)/T.en*100)})`,'',`1R = ${fmt(r0)} (${(r0/T.en*100).toFixed(2)}%)`)}
   else if(!x.ok)row('진입','안 함 (필터에 걸림)',C.m);
+  // 같은 종류 신호의 과거 성적 (신호 성공 확률)
+  if(T){const G=ssGet(symbol,dayOn,T);grp(G?`과거 성적 · ${G.name}`:'과거 성적 (같은 종류 신호)');
+    if(!G){row('계산 중','이 종목 전체 기간으로 계산하고 있어요',C.m);ssQueue(symbol,dayOn)}
+    else if(!G.o||!G.o.n)row('같은 신호','과거에 없음',C.m);
+    else{const o=G.o,av=o.r/o.n,f=v=>fmtD(v);
+      row('표본',`${o.n}회${o.n<SS_MIN?' · 적어서 참고만':''}`,o.n<SS_MIN?C.w:'',`${f(G.S.from)} ~ ${f(G.S.to)}`);
+      row('승률 (이익으로 끝남)',`${ssPct(o.w,o.n)}% · ${o.w}승 ${o.n-o.w}패`,'','추세 전략이라 승률보다 평균 R이 중요');
+      row('평균 결과 (기대값)',`${fS(av,2,'R')} · 합계 ${fS(o.r,1,'R')}`,av>0?C.up:C.dn,'수수료 반영 · 1R = 처음 손절 폭');
+      if(o.n2)row('2025년 이후',`${o.n2}회 · 승률 ${ssPct(o.w2,o.n2)}% · 평균 ${fS(o.r2/o.n2,2,'R')}`,o.r2>0?C.up:C.dn);
+      row('가장 좋음 / 나쁨',`${fS(o.best,1,'R')} / ${fS(o.worst,1,'R')}`);
+      row('최장 연속 손실',`${o.mr}번`,o.mr>=10?C.w:'');
+      if(G.stale){row('설정','분석 뒤에 바뀌었거나 오래돼서 다시 계산 중',C.w);ssQueue(symbol,dayOn)}}}
   // 추세 위치
   grp('추세 위치 (신호 봉 기준)');
   if(m!=null&&at){const dA=(lp-m)/at,sl=mOld?(m-mOld)/mOld*100:0;row(dayOn?`${N}선 위치`:`${MA_D}일선(4시간 ${N}봉)`,`${lp>=m?'위':'아래'} ${Math.abs(dA).toFixed(1)}ATR · 선 ${sl>0.02?'오르는 중':sl<-0.02?'내리는 중':'평평'}`,lp>=m?C.up:C.dn)}
@@ -1450,7 +1463,8 @@ function alarmDraw(){const ul=$('alarmLog'),inf=$('alarmInfo');if(!ul)return;
     a.className='tag';const nd=x.d==='up'?'롱':'숏';const xs=x.kind==='exit'&&/손절/.test(x.why||'');a.textContent=x.kind==='exit'?(xs?'손절':'청산'):x.kind==='near'?nd+' 임박':x.kind==='conf'?'● '+nd+' 확정':(x.d==='up'?'▲ ':'▼ ')+nd+(x.early?' 선진입':x.full?' 확정 진입':'');a.style.background=x.kind==='exit'?(xs?'#f6465d':x.d==='up'?'#00e5ff':'#c13cff'):x.kind==='near'?'#f0b90b':x.kind==='conf'?'#0ecb81':x.d==='up'?'#00e5ff':'#c13cff';a.style.color='#0b0e11';
     b.textContent=`${fmtT(x.t)} · ${nm(x.sym)} · ${x.mode}`;c.textContent=pfmt(x.p);li.append(a,b,c);
     if(x.kind==='in'&&x.seed){li.classList.add('alin');li.style.setProperty('--c',x.d==='up'?'#00e5ff':'#c13cff');const q=document.createElement('div');q.className='aldet';
-      q.textContent=[`진입 ${pfmt(x.p)}`,x.st!=null?`손절 ${pfmt(x.st)}`:'손절 없음',x.sc!=null?`${x.sc}점`:'',`시드 ${cU(x.seed)} · ${+x.lev.toFixed(2)}배`,x.pos?`진입 금액 ${cU(x.pos)} USDT`:'',x.loss!=null?`손절 시 −${cU(x.loss)}`:''].filter(Boolean).join(' · ');li.append(q)}li.addEventListener('click',()=>alarmGo(x.sym,x.day));ul.append(li)})}
+      q.textContent=[`진입 ${pfmt(x.p)}`,x.st!=null?`손절 ${pfmt(x.st)}`:'손절 없음',x.sc!=null?`${x.sc}점`:'',`시드 ${cU(x.seed)} · ${+x.lev.toFixed(2)}배`,x.pos?`진입 금액 ${cU(x.pos)} USDT`:'',x.loss!=null?`손절 시 −${cU(x.loss)}`:''].filter(Boolean).join(' · ');li.append(q);
+      const sl=ssLine(x.sym,x.day,x);if(sl){const r=document.createElement('div');r.className='aldet ssl';r.textContent=sl;li.append(r)}}li.addEventListener('click',()=>alarmGo(x.sym,x.day));ul.append(li)})}
 // 진입 때 거래소에 걸어 둘 손절 주문 (백테스트에서 봉 중에 닿으면 바로 정리하는 손절만 주문으로. 2R 손절 보류·180선 이탈은 봉 마감을 보고 청산 알림으로)
 function stopOrd(x){const r=x.r0||Math.abs(x.en-x.st),sg=x.d==='up'?-1:1,R=k=>x.en+sg*k*r,dn="";
   if(x.k==='bo')return{p:R(BO_SL),lab:`${dn}${BO_SL}R`,note:`${BO_X}일 저가 이탈은 청산 알림 보고`};
@@ -1472,6 +1486,7 @@ function alarmInBody(sym,day,mode,e){const D=alarmDetail(sym,day,mode,e),A=D.acc
   L.push(D.stop!=null?`손절가 ${pfmt(D.stop)} (${up?'−':'+'}${D.stPct.toFixed(2)}%${e.so&&e.so.lab?' · '+e.so.lab:''})`:'손절가 없음');
   if(e.so&&e.so.note)L.push(e.so.note);
   L.push(D.score!=null?`점수 ${D.score}점${e.full?' · 처음부터 모든 조건 충족':` (선진입 기준 ${DAY_SC}점)${e.miss&&e.miss.length?' · 아직 안 맞음: '+e.miss.join(', '):''}`}`:'점수 없음 (이 신호는 점수를 매기지 않아요)');
+  {const sl=ssLine(sym,day,e);if(sl)L.push(sl)} // 같은 종류 신호의 과거 성적 (저장된 분석이 있을 때)
   L.push(`시드 ${f(A.seed)} USDT · 레버리지 ${+A.lev.toFixed(2)}배 · 1R에 ${+A.pct.toFixed(2)}%`);
   if(D.pos)L.push(`진입 금액 ${f(D.pos)} USDT · 수량 ${cQ(D.qty)} ${c} · 증거금 ${f(D.mar)} USDT${D.cut?' (레버리지 상한)':''}`);
   if(D.loss!=null)L.push(`손절되면 −${f(D.loss)} USDT (시드의 ${(D.loss/A.seed*100).toFixed(2)}%)`);
@@ -1488,7 +1503,7 @@ async function scanOne(sym,day,exit,back){ // 한 종목의 최근 닫힌 봉 �
   return ev.map(e=>({...e,sym,day,mode,key:`${sym}|${day}|${e.t}|${e.kind}|${e.d}`,
     title:`${e.kind==='exit'?'':e.d==='up'?'🔵 ':'🟣 '}${nm(sym)} ${e.k==='bo'?BO_D+'일 돌파 롱':e.d==='up'?'롱':'숏'} ${e.kind==='exit'?'청산':e.kind==='conf'?'확정':e.early?'선진입':e.full?'확정 진입':'진입'} 신호`,
     ...(e.kind==='in'?alarmDetail(sym,day,mode,e):{}),
-    body:e.kind==='in'?alarmInBody(sym,day,mode,e):`${mode} · ${fmtT(e.t)} 봉 · ${pfmt(e.p)}${e.why?' · '+e.why:''}${e.early?` · ${e.sc}점 (기준 ${DAY_SC})${e.miss&&e.miss.length?' · 아직 안 맞음: '+e.miss.join(', '):''}`:''}${e.full?' · 처음부터 모든 조건 충족':''}${e.kind==='conf'?` · 모든 조건 충족 · ${fmtT(e.et).slice(-5)} 선진입 포지션 그대로, 새 진입 아님`:''}${e.so?(e.so.p!=null?` · 손절 주문 ${pfmt(e.so.p)} (${e.so.lab})`:'')+` · ${e.so.note}`:''}`}))}finally{symCfgUse(viewSym)}}
+    body:e.kind==='in'?alarmInBody(sym,day,mode,e):`${mode} · ${fmtT(e.t)} 봉 · ${pfmt(e.p)}${e.why?' · '+e.why:''}${e.early?` · ${e.sc}점 (기준 ${DAY_SC})${e.miss&&e.miss.length?' · 아직 안 맞음: '+e.miss.join(', '):''}`:''}${e.full?' · 처음부터 모든 조건 충족':''}${e.kind==='conf'?` · 모든 조건 충족 · ${fmtT(e.et).slice(-5)} 선진입 포지션 그대로, 새 진입 아님${(l=>l?' · '+l:'')(ssLine(sym,day,e,'ecf'))}`:''}${e.so?(e.so.p!=null?` · 손절 주문 ${pfmt(e.so.p)} (${e.so.lab})`:'')+` · ${e.so.note}`:''}`}))}finally{symCfgUse(viewSym)}}
 window.chartScan=scanOne;
 // 신호 준비 상태: 한 종목의 15분봉(만들어지는 봉 포함)으로 진입 조건을 계산
 async function prepOne(sym){
@@ -1564,11 +1579,12 @@ async function alarmScan(){
       if(!alarmOn||day!==dayOn)break;
       for(const e of await scanOne(sym,day,true,0)){if(alarmSeen.has(e.key))continue;alarmSeen.add(e.key);
         // 매매일지: 진입 신호는 기록, 청산되면 그 신호의 규칙 결과 채움
+        if(e.kind==='in')ssQueue(sym,day); // 과거 성적이 없거나 오래됐으면 뒤에서 계산
         if(e.kind==='in'&&jnAdd({sym,day,t:e.t,d:e.d,k:e.k,p:e.p,early:e.early,src:'alarm',...(e.jr||{})}))jnDraw();
         if(e.kind==='exit'&&e.jr&&jn.some(x=>x.id===jnKey(sym,day,e.et,e.d,e.k))&&jnAdd(e.jr))jnDraw();
         if(e.kind==='exit'&&!alarmCfg.exit)continue;
         if((e.early&&alarmCfg.early===false)||(e.kind==='conf'&&alarmCfg.conf===false))continue; // 선진입·확정 알림을 꺼 두면 건너뜀
-        alarmLog.unshift({sym,day,mode:e.mode,t:e.t,kind:e.kind,d:e.d,p:e.p,early:!!e.early,full:!!e.full,...(e.kind==='in'?{st:e.stop,sc:e.score,lev:e.acct.lev,seed:e.acct.seed,pos:e.pos,loss:e.loss,body:e.body}:{})});alarmLog=alarmLog.slice(0,30);
+        alarmLog.unshift({sym,day,mode:e.mode,t:e.t,kind:e.kind,d:e.d,p:e.p,early:!!e.early,full:!!e.full,k:e.k,...(e.kind==='in'?{st:e.stop,sc:e.score,lev:e.acct.lev,seed:e.acct.seed,pos:e.pos,loss:e.loss,body:e.body}:{})});alarmLog=alarmLog.slice(0,30);
         alarmNotify(e.title,e.body,e.key,e.d,{sym,day})}
     }}finally{alarmBusy=false;alarmSave();jnSave();alarmDraw()}}
 function alarmTick(){if(!alarmOn)return;const P=dayOn?900:14400,now=Date.now()/1000,lc=Math.floor(now/P)*P;
@@ -1636,6 +1652,7 @@ function jnItem(x){const w=document.createElement('div');w.className='jni'+(x.s?
   sm.textContent=`${fmtT(x.t)} · ${x.day?'단타':'스윙'}${x.k==='vb'?' 변동성 돌파':''} · 신호 ${pfmt(x.p)}`;m.append(b,sm);
   const rr=document.createElement('span');rr.className='jnr';rr.textContent=x.r!=null?jnSign(x.r)+'R':x.src==='manual'?'—':'진행 중';rr.style.color=x.r==null?'var(--mute)':x.r>0?'var(--up)':'var(--dn)';
   const rs=document.createElement('small');rs.textContent=x.src==='manual'?'직접 넣음':'규칙대로';rr.append(rs);h.append(tg,m,rr);w.append(h);
+  if(x.src!=='manual'){const sl=ssLine(x.sym,x.day,x);if(sl){const q=document.createElement('div');q.className='jnss';q.textContent=sl;w.append(q)}}
   const sg=document.createElement('div');sg.className='seg jns';[['in','진입함'],['skip','안 함']].forEach(([k,l])=>{const q=document.createElement('button');q.type='button';q.dataset.s=k;q.textContent=l;q.setAttribute('aria-pressed',x.s===k);sg.append(q)});
   const more=document.createElement('button');more.type='button';more.className='btn2 jnmore';more.dataset.more='1';
   const rl=jnReal(x),held=x.s==='in'&&pos.some(p=>p.jid===x.id),sum=held?'보유 중 · 보유 중 탭에서 관리':x.s==='in'?(rl?`실제 ${jnSign(rl.pct,2)}%${rl.r!=null?' · '+jnSign(rl.r)+'R':''}`:x.ap!=null?`진입 ${pfmt(x.ap)}`:'가격 적기'):x.s==='skip'?(x.why||'이유 적기'):'메모';
@@ -1838,10 +1855,10 @@ async function klines(extra,iv=interval,mk=market){
   return null;
 }
 // 실패하면 기다렸다 다시 시도 (바이낸스 요청 한도·모바일 끊김 대비). 끝내 실패하면 null
-async function klinesR(extra,iv,tries=5){
+async function klinesR(extra,iv,tries=5,sym=symbol,mk=market){
   for(let k=0;k<tries;k++){
-    for(const u of KL[market]){
-      try{const r=await fetch(`${u}?symbol=${symbol}&interval=${iv}&limit=1000${extra}`);if(r.ok)return await r.json();
+    for(const u of KL[mk]){
+      try{const r=await fetch(`${u}?symbol=${sym}&interval=${iv}&limit=1000${extra}`);if(r.ok)return await r.json();
         if(r.status===429||r.status===418){const ra=+r.headers.get('retry-after');await new Promise(z=>setTimeout(z,Math.min(60,ra>0?ra:5*(k+1))*1000));continue}}catch(e){}
     }
     await new Promise(z=>setTimeout(z,1000*(k+1)));
@@ -2564,6 +2581,46 @@ function trendDraw(){
 }
 // 불러온 과거 봉은 종목·봉 단위별로 보관 → 설정을 바꾸거나 다시 실행할 때 새 봉만 받아서 붙임
 let btCache={},btTok=0;
+// ── 신호 성공 확률: 같은 종목·모드·진입 종류(확정·선진입·돌파·변동성 돌파·스윙)·방향의 과거 거래 성적 ──
+// 과거 데이터 분석을 지금 설정 그대로 돌린 결과(끝난 거래만, R은 수수료 반영)로 계산해 기기에 저장. 과거 데이터 분석을 돌리면 그 결과로 바로 저장하고,
+// 신호가 났는데 저장된 게 없거나 설정이 바뀌었거나 14일 지났으면 뒤에서 그 종목 전체 기간을 받아 같은 계산을 해요 (한 번에 한 종목씩)
+const SS_KEY='btcSigStat',SS_TTL=14*86400e3,SS_MIN=20,SS_T2=1735689600+KST; // SS_T2 = 2025-01-01 (최근 성적 구분)
+let sigStat={},ssTry={},ssQ=[],ssBusy=false,ssNow=null;try{sigStat=JSON.parse(localStorage.getItem(SS_KEY))||{}}catch(e){}
+const ssK=(sym,day)=>sym+'|'+(day?'d':'s');
+const ssKind=(e,day)=>!day?'sw':e.k==='bo'?'bo':e.k==='vb'?'vb':(e.early!=null?e.early:e.sc!=null&&!e.full)?'early':'full'; // e: 거래(x) 또는 알람 신호
+const ssName=k=>({sw:'스윙',full:'확정 진입',early:'선진입',ecf:'확정된 선진입',bo:BO_D+'일 신고가 돌파',vb:'변동성 돌파'})[k]||k;
+function ssWith(sym,day,D,fn){const g={symbol,daily,fundT,fundR,dayOn},o=sym!==viewSym;if(o)symCfgUse(sym); // 다른 종목·모드도 그 종목 설정값으로 (알람과 같게)
+  try{symbol=sym;dayOn=day;if(D)daily=D;if(sym!==g.symbol){fundT=[];fundR=[]}return fn()}finally{symbol=g.symbol;daily=g.daily;fundT=g.fundT;fundR=g.fundR;dayOn=g.dayOn;if(o)symCfgUse(viewSym)}}
+const ssSigC={},ssSig=(sym,day)=>{const k=ssK(sym,day),c=ssSigC[k];if(c&&Date.now()-c.at<3000)return c.v;let v='';try{v=ssWith(sym,day,null,ruleOf)}catch(e){}ssSigC[k]={at:Date.now(),v};return v}; // 잠깐 기억 (목록 그릴 때 매번 다시 안 만들게)
+function ssBuild(trades,day){const g={},add=(k,x,r)=>{const o=g[k]||(g[k]={n:0,w:0,r:0,n2:0,w2:0,r2:0,run:0,mr:0,best:-1e9,worst:1e9});
+    o.n++;o.r+=r;o.best=Math.max(o.best,r);o.worst=Math.min(o.worst,r);if(r>0){o.w++;o.run=0}else{o.run++;o.mr=Math.max(o.mr,o.run)}if(x.t>=SS_T2){o.n2++;o.r2+=r;if(r>0)o.w2++}};
+  trades.filter(x=>x.res&&x.exit!=null).sort((p,q)=>p.t-q.t).forEach(x=>{const r=rOf(x);if(!isFinite(r))return;const k=ssKind(x,day);add(k+'|'+x.d,x,r);if(k==='early'&&x.cf)add('ecf|'+x.d,x,r)});
+  for(const k in g){const o=g[k];delete o.run;['r','r2','best','worst'].forEach(f=>o[f]=+o[f].toFixed(2))}return g}
+function ssSave(sym,day,trades,from,to,sig){if(!trades)return;sigStat[ssK(sym,day)]={at:Date.now(),sig:sig!=null?sig:ssSig(sym,day),from,to,g:ssBuild(trades,day)};
+  try{localStorage.setItem(SS_KEY,JSON.stringify(sigStat))}catch(e){}ssDone(sym,day)}
+const ssStale=(sym,day)=>{const S=sigStat[ssK(sym,day)];return !S||Date.now()-S.at>SS_TTL||S.sig!==ssSig(sym,day)};
+// 신호(e: {k,d,early} 또는 거래 x)의 과거 성적. kind로 직접 고를 수도 (확정 알림은 'ecf')
+function ssGet(sym,day,e,kind){const S=sigStat[ssK(sym,day)];if(!S)return null;const k=kind||ssKind(e,day),o=S.g[k+'|'+e.d];
+  return{S,k,o,name:`${ssName(k)} ${e.d==='up'?'롱':'숏'}`,stale:ssStale(sym,day)}}
+const ssPct=(w,n)=>n?Math.round(w/n*100):0;
+function ssLine(sym,day,e,kind){const G=ssGet(sym,day,e,kind);if(!G)return null;const {o,name}=G;
+  if(!o||!o.n)return `과거 같은 신호(${name}) 없음`;
+  return `과거 ${name} ${o.n}회 · 승률 ${ssPct(o.w,o.n)}% · 평균 ${fS(o.r/o.n,2,'R')}${o.n2?` · 2025~ ${o.n2}회 ${ssPct(o.w2,o.n2)}% ${fS(o.r2/o.n2,2,'R')}`:''}${o.n<SS_MIN?' · 표본 적어 참고만':''}${G.stale?' · 설정 바뀜(다시 계산 중)':''}`}
+function ssQueue(sym,day){if(navigator.webdriver||!/^[A-Z0-9]+USDT$/.test(sym||''))return; // 헤드리스(서버 알람)에선 안 돌림
+  const k=ssK(sym,day);if(Date.now()-(ssTry[k]||0)<10*60e3)return; // 같은 종목·모드는 10분에 한 번만 시도 (실패해도 계속 받지 않게)
+  if(!ssStale(sym,day)||(ssNow&&ssNow.sym===sym&&ssNow.day===day)||ssQ.some(q=>q.sym===sym&&q.day===day))return;ssTry[k]=Date.now();ssQ.push({sym,day});ssRun()}
+async function ssRun(){if(ssBusy)return;ssBusy=true;try{while(ssQ.length){ssNow=ssQ.shift();try{await ssCalc(ssNow.sym,ssNow.day)}catch(e){console.warn("과거 성적 계산 실패",e)}ssNow=null}}finally{ssBusy=false;ssNow=null}}
+async function ssCalc(sym,day){const iv=day?'15m':'4h',mk=sym===symbol?market:'futures',key=sym+'|'+mk+'|'+iv,nap=()=>new Promise(r=>setTimeout(r,120));
+  let all=(btCache[key]||[]).slice();
+  if(all.length){let st=(all[all.length-1].t-KST)*1000;all.pop();
+    for(let k=0;k<400;k++){const d=await klinesR(`&startTime=${st}`,iv,5,sym,mk);if(!d)return;if(!d.length)break;all=all.concat(d.map(toBar));st=d[d.length-1][0]+1;if(d.length<1000)break;await nap()}}
+  else{let end='';for(let k=0;k<(day?400:100);k++){const d=await klinesR(end,iv,5,sym,mk);if(!d)return;if(!d.length)break;all=d.map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break;await nap()}
+    if(all.length&&!Object.keys(btCache).length)btCache={[key]:all}} // 비어 있을 때만 (과거 데이터 분석이 받아 둔 다른 종목을 지우지 않게)
+  let D=[],end='';for(let k=0;k<10;k++){const d=await klinesR(end,'1d',3,sym,mk);if(!d||!d.length)break;D=d.filter(x=>x[6]<Date.now()).map(toBar).concat(D);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}
+  const data=all.slice(0,-1);if(data.length<300||!D.length)return;await new Promise(r=>setTimeout(r,30));
+  let a=null,sig='';ssWith(sym,day,D,()=>{a=day?dayAnalyse(data):analyse(data);sig=ruleOf()});
+  if(a)ssSave(sym,day,a.trades,data[0].t,data[data.length-1].t,sig)}
+function ssDone(sym,day){try{if(sigCtx&&sym===symbol&&day===dayOn)sigLog(sigCtx.a,sigCtx.B)}catch(e){}try{alarmDraw()}catch(e){}try{jnDraw()}catch(e){}}
 async function backtest(){
   const btn=$('btRun'),msg=$('btMsg');btn.disabled=true;
   const my=++btTok,sym=symbol,dm=dayOn,btIv=dm?'15m':'4h',btNm=dm?'15분봉':'4시간봉',key=sym+'|'+market+'|'+btIv;
@@ -2589,7 +2646,7 @@ async function backtest(){
   {msg.textContent='일봉 불러오는 중…';const d=await loadDaily(10);if(gone())return;if(d.length>daily.length)daily=d}
   msg.textContent=`계산 중… (${data.length.toLocaleString('en-US')}봉)`;await new Promise(r=>setTimeout(r,30));if(gone())return;
   const ok=data.length>=300;
-  if(ok){lastData={'4h':data,a:dm?dayAnalyse(data):analyse(data)};yrOpen=null;moOpen=new Set();compG=new Map();compA=new Map();riskTable();$('save').hidden=false}
+  if(ok){lastData={'4h':data,a:dm?dayAnalyse(data):analyse(data)};try{ssSave(sym,dm,lastData.a.trades,data[0].t,data[data.length-1].t)}catch(e){}yrOpen=null;moOpen=new Set();compG=new Map();compA=new Map();riskTable();$('save').hidden=false}
   msg.textContent=ok?`완료 · ${fmtD(data[0].t)}부터 ${data.length.toLocaleString('en-US')}봉`:'바이낸스에 연결하지 못했어요';btn.disabled=false;btn.textContent='다시 실행';
 }
 
