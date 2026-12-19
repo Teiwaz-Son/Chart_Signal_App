@@ -659,7 +659,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <div id="psRows"></div>
         <p class="btd help" style="margin:8px 0 0">추세 위치·기울기·일봉 이평·200일선·DI·TRIX·MACD·RSI 여덟 가지를 롱 쪽인지 숏 쪽인지 보고 무게만큼 점수를 나눠요 (애매하면 반씩). 롱 + 숏 = 100점. 진입 신호 조건과는 따로인 참고 점수예요. 단타 모드의 180선 진입 점수는 아래 신호 준비 상태에 있어요.</p>
       </div>
-      <div class="card" id="trendCard" data-ptab="pos">
+      <div class="card" id="trendCard" data-ptab="off" hidden>
         <h2>현재 추세 판정</h2>
         <div class="state" id="state">—</div>
         <div class="row"><span>200일선</span><span id="rMa">—</span></div>
@@ -671,7 +671,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <div class="row"><span>다음 진입 신호</span><span id="rNext" style="text-align:right">—</span></div>
         <div class="row"><span>조기 진입</span><span id="rEarly" style="white-space:normal;text-align:right">—</span></div>
       </div>
-      <div class="card" id="nowCard" data-ptab="pos">
+      <div class="card" id="nowCard" data-ptab="off" hidden>
         <h2>지금 상황 분석 <small>봉이 닫힐 때마다 갱신</small></h2>
         <div class="state" id="nowSum" style="font-size:18px">—</div>
         <div id="nowRows"></div>
@@ -683,7 +683,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <div class="prepst" id="prepSt">—</div>
         <div id="prepSides"></div>
       </div>
-      <div class="card" id="posCard" data-ptab="pos">
+      <div class="card" id="posCard" data-ptab="off" hidden>
         <h2>진입 위치 (최근 확정 신호)</h2>
         <div class="row"><span>적용 규칙</span><span id="prule" class="clamp" title="눌러서 전체 보기">—</span></div>
         <div class="state" id="plan" style="font-size:20px">—</div>
