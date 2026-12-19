@@ -404,11 +404,11 @@ function foldHead(w,key,title,sub){const h=document.createElement('button');h.ty
   h.addEventListener('click',()=>{const c=!w.classList.contains('fold');set(c);pgFold[key]=c?1:0;try{lsSet('btcPgFold',JSON.stringify(pgFold))}catch(e){}
     if(!c&&w.querySelector('.anch'))requestAnimationFrame(()=>[anEqC,anMoC,tdC,tdRC,tdMC].forEach(x=>x&&x.timeScale().fitContent()))});return h}
 function foldSec(key,title,nodes,sub){const w=document.createElement('section');w.className='cfgsec';const b=document.createElement('div');b.className='cfgsecb';b.append(...nodes);w.append(foldHead(w,key,title,sub),b);return w}
-// 데이터 분석(제목 h2마다 한 묶음), 추세 분석(카드마다 한 묶음, 신호 준비 상태는 제목이 계속 바뀌어서 빼고)을 접히게 바꿈
+// 데이터 분석(제목 h2마다 한 묶음), 종목 분석(카드마다 한 묶음, 신호 준비 상태는 제목이 계속 바뀌어서 빼고)을 접히게 바꿈
 function foldPages(){const rk=$('rk');if(rk&&!rk.dataset.fold){rk.dataset.fold=1;const kids=[...rk.children];let cur=null,nodes=[];const out=[];
     const flush=()=>{if(cur)out.push(foldSec('an:'+cur.textContent,cur.textContent,nodes))};
     kids.forEach(e=>{if(e.tagName==='H2'){flush();cur=e;nodes=[]}else if(cur)nodes.push(e);else out.push(e)});flush();rk.replaceChildren(...out)}
-  document.querySelectorAll('#pgTrend .card:not(#prepCard):not(#nowCard)').forEach(c=>{if(c.dataset.fold)return;c.dataset.fold=1;const h=c.querySelector(':scope>h2');if(!h)return;
+  document.querySelectorAll('#pgTrend .card:not(#prepCard):not(#nowCard):not(#infoCard):not(#psCard)').forEach(c=>{if(c.dataset.fold)return;c.dataset.fold=1;const h=c.querySelector(':scope>h2');if(!h)return;
     const b=document.createElement('div');b.className='cfgsecb';b.append(...[...c.children].filter(e=>e!==h));c.classList.add('cfgsec','pgcard');c.replaceChildren(foldHead(c,'tr:'+h.textContent,h.textContent),b)})}
 // ── 스크롤 줄이기 ──
 // 페이지 안 탭: 묶음을 탭으로 나눠 한 번에 하나만 보여 줌 (고른 탭은 기기에 기억). data-ptab="키 키" 인 요소가 그 탭에서 보임
@@ -433,7 +433,7 @@ function slimInit(){
   document.querySelectorAll('.helpbtn').forEach(b=>b.addEventListener('click',()=>{const on=!document.body.classList.contains('helpOn');hs(on);try{lsSet('btcHelp',on?'1':'0')}catch(e){}}));
   // 한 줄로 줄인 긴 글(적용 규칙)은 누르면 펼침
   document.addEventListener('click',e=>{const c=e.target.closest('.clamp');if(c)c.classList.toggle('open')});
-  ptBuild('pgTrend',[['tr','추세 판정'],['now','지금 상황'],['pos','진입 위치'],['log','최근 신호']]);
+  ptBuild('pgTrend',[['info','종목 정보'],['pos','포지션 분석'],['log','최근 신호']]);
   ptBuild('pgMkt',[['px','가격·변동성'],['fut','선물 심리·자금'],['all','시장 전체'],['wh','고래 체결'],['ev','경제 일정']]);
   anTabMark();ptBuild('anPage',[['set','설정'],['res','성적'],['eq','자산'],['td','추세'],['wl','손익'],['tr','거래'],['yr','연도별'],['opt','최적화']]);anTabs();
   // 최근 신호: 8개까지 보여 주고 나머지는 '더 보기'
@@ -773,7 +773,7 @@ const NAMES={BTC:'비트코인',ETH:'이더리움',SOL:'솔라나',XRP:'리플',
 const base=()=>symbol.replace(/USDT$/,'');
 const fmtT=t=>{const d=new Date(t*1000);const p=n=>String(n).padStart(2,'0');return `${p(d.getUTCMonth()+1)}/${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`};
 
-// 진입 물량·손절 계산기 (추세 분석 페이지). 물량은 백테스트(수익금 결과의 손절 비율 방식)와 같게 '1R에서 계좌의 X%를 잃도록' 정하고, 계좌×레버리지까지만.
+// 진입 물량·손절 계산기 (계산기 페이지). 물량은 백테스트(수익금 결과의 손절 비율 방식)와 같게 '1R에서 계좌의 X%를 잃도록' 정하고, 계좌×레버리지까지만.
 // 진입가·1R·손절가·방향은 지금 신호(없으면 지금 가격·지금 ATR)로 채우고, 손으로 고친 칸은 그 값을 씀. 종목·모드·신호가 바뀌면 다시 자동으로
 const cMan={};let cKey='',cDirV='up';
 const cNum=id=>{const v=parseFloat(String($(id).value).replace(/,/g,''));return isFinite(v)?v:NaN};
@@ -879,7 +879,7 @@ function render(){
   ohlcMain();
   {const M=dayOn&&a.ma180;d180S.setData(M?bars.map((b,i)=>M[ki[i]]==null?{time:b.t}:{time:b.t,value:M[ki[i]]}):[])}
   adxDraw();scpDraw(true);
-  lastA=a;earlyApply();earlyReq();nowCard(a,closed);mktDraw();
+  lastA=a;earlyApply();earlyReq();nowCard(a,closed);posScore(closed);ciLoad();mktDraw();
   const sv=new Map(),ev=new Map(),first=new Set();
   a.trades.forEach(x=>{const end=x.xt||Infinity,ft=dispOf(x.t);if(ft!=null)first.add(ft);bars.forEach((b,i)=>{const k=kt[i];if(k!=null&&k>=x.t&&k<=end&&(k<end||!x.xt||!a.trades.some(y=>y.t===end))){sv.set(b.t,x.stl&&x.stl[k]!=null?x.stl[k]:x.st);ev.set(b.t,x.en)}})});
   // 선 시리즈는 빈 칸을 건너뛰고 다음 점과 이어 그리므로, 다음 거래 시작 점으로 이어지는 구간은 투명하게 (대각선 방지)
@@ -1034,6 +1034,143 @@ function nowCard(a,B){
   if(!tip&&dayOn&&!T&&fd==='down')tip='단타 숏은 과거 7년 합계가 거의 0R이었어요(롱 +687R). 숏 신호는 더 조심해서 보세요.';
   if(!tip&&dayOn&&weak>=2&&!T)tip='지금 신호가 나오면 힘없는 돌파일 가능성이 있어요. 과거 이런 진입은 2시간 안에 되돌려진 경우가 많았어요.';
   note.textContent=tip;note.hidden=!tip;
+}
+
+// ── 종목 분석 > 포지션 분석: 롱/숏 점수 ──
+// 여덟 가지를 롱 쪽(+)·숏 쪽(−)·애매(반씩)로 보고 무게만큼 나눔. 롱 + 숏 = 100. 진입 신호 조건과는 따로인 참고 점수
+function posScore(B){const box=$('psRows'),sum=$('psSum');if(!box||!sum)return;box.replaceChildren();
+  const bar=(l)=>{$('psL').textContent=l==null?'롱 —':`롱 ${l}`;$('psS').textContent=l==null?'숏 —':`숏 ${100-l}`;$('psBL').style.width=(l==null?0:l)+'%';$('psBS').style.width=(l==null?0:100-l)+'%'};
+  const n=B.length-1;$('psSub').textContent='봉이 닫힐 때마다 갱신';
+  if(n<220){sum.textContent='데이터 부족';sum.style.color='var(--mute)';bar(null);return}
+  const c=B.map(b=>b.c),lp=c[n],N=dayOn?DAY_N:MA30_N,ma=smaFast(c,N),m=ma[n],mOld=ma[Math.max(0,n-16)];
+  const D=adxDi(B,ADX_N,ADX_S),ad=D.ad[n],pd=D.p[n],md=D.q[n],tx=trixOf(c,TRIX_N)[n];
+  const e12=ema(c,12),e26=ema(c,26),mc=e12.map((x,i)=>x-e26[i]),sg=ema(mc,9),rsi=mkRsi(c.slice(-400));
+  const MD=maDNow(),dc=daily.map(b=>b.c),avg=k=>dc.length>=k?dc.slice(-k).reduce((x,y)=>x+y,0)/k:null,m30=avg(MD),m200=avg(200);
+  const sgn=(x,eps=0)=>x>eps?1:x<-eps?-1:0,pct=x=>(x>=0?'+':'')+x.toFixed(2)+'%';
+  const F=[];const f=(lab,w,s,val,sub)=>F.push({lab,w,s,val,sub});
+  if(m!=null){f(dayOn?`${N}선 위치`:`${MA_D}일선 (4시간 ${N}봉)`,20,sgn(lp-m),`${lp>=m?'위':'아래'} ${pct((lp-m)/m*100)}`,'기준선 위면 롱, 아래면 숏');
+    const sl=mOld?(m-mOld)/mOld*100:0;f('기준선 기울기',10,sgn(sl,0.02),sl>0.02?'오르는 중':sl<-0.02?'내리는 중':'평평',`16봉 동안 ${pct(sl)}`)}
+  if(m30!=null)f(`일봉 ${MD}일선`,15,sgn(lp-m30),`${lp>=m30?'위':'아래'} ${pct((lp-m30)/m30*100)}`,'중간 추세');
+  if(m200!=null)f('200일선',10,sgn(lp-m200),`${lp>=m200?'위':'아래'} ${pct((lp-m200)/m200*100)}`,'큰 추세');
+  if(pd!=null&&md!=null)f('+DI / −DI',15,sgn(pd-md,2),`${pd.toFixed(1)} / ${md.toFixed(1)}`,Math.abs(pd-md)<2?'차이 2 미만이라 애매':`${pd>=md?'매수':'매도'} 쪽이 ${Math.abs(pd-md).toFixed(1)} 앞섬`);
+  if(tx!=null)f(`TRIX (${TRIX_N})`,10,sgn(tx,0.05),tx.toFixed(2),tx>0.05?'오르는 쪽':tx<-0.05?'내리는 쪽':'0 근처라 애매');
+  if(mc[n]!=null)f('MACD',10,sgn(mc[n]-sg[n]),mc[n]>=sg[n]?'시그널 위':'시그널 아래',`히스토그램 ${fmt(mc[n]-sg[n])}`);
+  if(rsi!=null)f('RSI (14)',10,rsi>75||rsi<25?0:sgn(rsi-50,5),rsi.toFixed(1),rsi>75?'과열 · 롱 늦을 수 있어 애매':rsi<25?'과매도 · 숏 늦을 수 있어 애매':rsi>55?'매수 쪽 힘':rsi<45?'매도 쪽 힘':'45~55 애매');
+  const W=F.reduce((a,x)=>a+x.w,0);if(!W){sum.textContent='데이터 부족';sum.style.color='var(--mute)';bar(null);return}
+  const Lr=F.reduce((a,x)=>a+(x.s>0?x.w:x.s<0?0:x.w/2),0)/W*100,L=Math.round(Lr),S=100-L;bar(L);
+  const weak=ad!=null&&ad<adxMinNow();
+  let txt,col;if(L>=70){txt='롱 우세';col='#00e5ff'}else if(L>=58){txt='롱 약간 우세';col='#00e5ff'}else if(S>=70){txt='숏 우세';col='#c13cff'}else if(S>=58){txt='숏 약간 우세';col='#c13cff'}else{txt='중립 · 방향 애매';col='var(--mute)'}
+  if(weak){txt+=' · 추세 약함';if(L<70&&S<70)col='var(--mute)'}
+  sum.textContent=txt;sum.style.color=col;
+  const C={up:'#00e5ff',dn:'#c13cff',m:'var(--mute)'};
+  const rows=F.map(x=>{const r=document.createElement('div');r.className='row psrow';const a=document.createElement('span'),b=document.createElement('span');a.textContent=x.lab;a.style.whiteSpace='nowrap';
+    const sm=document.createElement('small');sm.textContent=`${x.sub} · ${Math.round(x.w/W*100)}점`;a.append(sm);b.style.textAlign='right';b.textContent=x.val;
+    const t=document.createElement('span');t.className='pt';const p=Math.round(x.w/W*100);t.textContent=x.s>0?`롱 +${p}`:x.s<0?`숏 +${p}`:`반반`;t.style.color=x.s>0?C.up:x.s<0?C.dn:C.m;b.append(t);r.append(a,b);return r});
+  box.append(foldSec('ps:f','점수 내역',rows,`${F.length}가지`));
+  const ex=[];const row=(k,v,col)=>{const r=document.createElement('div');r.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.textContent=v;b.style.textAlign='right';b.style.whiteSpace='normal';if(col)b.style.color=col;r.append(a,b);ex.push(r)};
+  if(ad!=null)row('추세 힘 (ADX)',`${ad.toFixed(1)} · ${weak?`기준 ${adxMinNow()} 미만, 점수 믿음 낮음`:'충분'}`,weak?'var(--warn)':'');
+  if(dayOn){const LV=liveAn(),A=LV&&LV.a&&LV.a.score;if(A){const k=A.L.length-1;if(A.L[k]!=null)row('180선 진입 점수 (지금 가격)',`롱 ${A.L[k]} · 숏 ${A.S[k]} (선진입 ${DAY_SC}점)`)}}
+  {const T=lastA&&lastA.cur&&!lastA.cur.res?lastA.cur:null;row('지금 포지션',T?`${T.d==='up'?'롱':'숏'} 보유 중 (신호 기준)`:'없음',T?(T.d==='up'?C.up:C.dn):C.m)}
+  if(ex.length)box.append(foldSec('ps:x','함께 볼 것',ex));
+}
+
+// ── 종목 분석 > 종목 정보: 코인게코(안 되면 코인파프리카)의 기본 정보·시가총액·공급량·상장 거래소, 바이낸스 선물 시세, cryptocurrency.cv 뉴스 ──
+// 시가총액·공급량은 기기에 30분, 뉴스는 10분 저장. 종목 분석이 열려 있을 때만 받음
+const CG_ID={BTC:'bitcoin',ETH:'ethereum',SOL:'solana',XRP:'ripple',BNB:'binancecoin',DOGE:'dogecoin',ADA:'cardano',AVAX:'avalanche-2',LINK:'chainlink',TRX:'tron',DOT:'polkadot',LTC:'litecoin',BCH:'bitcoin-cash',SUI:'sui',TON:'the-open-network',PEPE:'pepe',SHIB:'shiba-inu',UNI:'uniswap',NEAR:'near',APT:'aptos',ARB:'arbitrum',OP:'optimism',ETC:'ethereum-classic',FIL:'filecoin',ATOM:'cosmos',XLM:'stellar',HBAR:'hedera-hashgraph',WIF:'dogwifcoin',BONK:'bonk',FLOKI:'floki',INJ:'injective-protocol',SEI:'sei-network',TIA:'celestia',AAVE:'aave',ENA:'ethena',ONDO:'ondo-finance',WLD:'worldcoin-wld',TAO:'bittensor',HYPE:'hyperliquid',RENDER:'render-token',FET:'fetch-ai',ICP:'internet-computer'};
+const PP_ID={BTC:'btc-bitcoin',ETH:'eth-ethereum',SOL:'sol-solana',XRP:'xrp-xrp',BNB:'bnb-binance-coin',DOGE:'doge-dogecoin',ADA:'ada-cardano'};
+let ciD=null,ciSym='',ciBusy=false,ciTk=null,ciNw=null,ciNwSym='',ciTkAt=0;
+const ciBase=()=>base().replace(/^(1000000|100000|10000|1000|1M)(?=[A-Z])/,'');
+const ciGet=(k,ms)=>{try{const o=JSON.parse(lsGet(k)||'null');return o&&Date.now()-o.at<ms?o.v:null}catch(e){return null}};
+const ciPut=(k,v)=>{try{lsSet(k,JSON.stringify({at:Date.now(),v}))}catch(e){}};
+const ciTxt=h=>{if(!h)return'';try{const d=new DOMParser().parseFromString(String(h).replace(/<br\s*\/?>/gi,'\n'),'text/html');return(d.body.textContent||'').replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').trim()}catch(e){return''}};
+const ciUrl=u=>typeof u==='string'&&/^https:\/\/[^\s]+$/i.test(u.trim())?u.trim():null;
+async function ciCg(S){let id=CG_ID[S];
+  if(!id){const q=await jGet(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(S)}`);if(!q||!Array.isArray(q.coins))return null;
+    const c=q.coins.filter(x=>String(x.symbol).toUpperCase()===S).sort((a,b)=>(a.market_cap_rank||1e9)-(b.market_cap_rank||1e9))[0];if(!c)return null;id=c.id}
+  const j=await jGet(`https://api.coingecko.com/api/v3/coins/${encodeURIComponent(id)}?localization=true&tickers=true&market_data=true&community_data=false&developer_data=false&sparkline=false`);if(!j||!j.market_data)return null;
+  const M=j.market_data,u=o=>o&&typeof o.usd==='number'?o.usd:null,ex=new Map();
+  (j.tickers||[]).forEach(t=>{const nm=t.market&&t.market.name;if(!nm)return;ex.set(nm,(ex.get(nm)||0)+((t.converted_volume&&t.converted_volume.usd)||0))});
+  const L=j.links||{},home=(L.homepage||[]).map(ciUrl).find(Boolean),expl=(L.blockchain_site||[]).map(ciUrl).find(Boolean);
+  return{src:'코인게코',id,name:j.name,ko:j.localization&&j.localization.ko&&j.localization.ko!==j.name?j.localization.ko:'',sym:String(j.symbol||S).toUpperCase(),rank:j.market_cap_rank||null,logo:ciUrl(j.image&&(j.image.small||j.image.thumb)),
+    cats:(j.categories||[]).filter(Boolean).slice(0,5),start:j.genesis_date||null,algo:j.hashing_algorithm||null,desc:ciTxt((j.description&&(j.description.ko||j.description.en))||'').slice(0,3000),
+    home,wp:ciUrl(L.whitepaper),expl,page:`https://www.coingecko.com/ko/coins/${id}`,
+    mcap:u(M.market_cap),fdv:u(M.fully_diluted_valuation),vol:u(M.total_volume),tot:M.total_supply,max:M.max_supply,circ:M.circulating_supply,
+    ch7:M.price_change_percentage_7d,ch30:M.price_change_percentage_30d,ch1y:M.price_change_percentage_1y,
+    ath:u(M.ath),athP:u(M.ath_change_percentage),athD:M.ath_date&&M.ath_date.usd,atl:u(M.atl),atlD:M.atl_date&&M.atl_date.usd,
+    ex:[...ex].sort((a,b)=>b[1]-a[1]).map(([n,v])=>({n,v})),exN:ex.size}}
+async function ciPp(S){let id=PP_ID[S];
+  if(!id){const q=await jGet(`https://api.coinpaprika.com/v1/search?q=${encodeURIComponent(S)}&c=currencies&limit=10`);const c=q&&Array.isArray(q.currencies)&&q.currencies.filter(x=>String(x.symbol).toUpperCase()===S).sort((a,b)=>(a.rank||1e9)-(b.rank||1e9))[0];if(!c)return null;id=c.id}
+  const [co,tk,xs]=await Promise.all([jGet(`https://api.coinpaprika.com/v1/coins/${id}`),jGet(`https://api.coinpaprika.com/v1/tickers/${id}`),jGet(`https://api.coinpaprika.com/v1/coins/${id}/exchanges`)]);if(!co&&!tk)return null;
+  const Q=tk&&tk.quotes&&tk.quotes.USD||{},ex=Array.isArray(xs)?xs.map(x=>({n:x.name,v:x.adjusted_volume_24h_share||0})).sort((a,b)=>b.v-a.v):[];
+  return{src:'코인파프리카',id,name:(co&&co.name)||(tk&&tk.name)||S,ko:'',sym:S,rank:(tk&&tk.rank)||(co&&co.rank)||null,logo:null,cats:co&&Array.isArray(co.tags)?co.tags.map(t=>t.name).slice(0,5):[],
+    start:co&&co.started_at?co.started_at.slice(0,10):null,algo:co&&co.hash_algorithm||null,desc:ciTxt(co&&co.description||'').slice(0,3000),
+    home:co&&co.links&&(co.links.website||[]).map(ciUrl).find(Boolean),wp:co&&co.whitepaper&&ciUrl(co.whitepaper.link),expl:co&&co.links&&(co.links.explorer||[]).map(ciUrl).find(Boolean),page:`https://coinpaprika.com/coin/${id}/`,
+    mcap:Q.market_cap||null,fdv:null,vol:Q.volume_24h||null,tot:tk&&tk.total_supply,max:tk&&tk.max_supply||null,circ:tk&&tk.circulating_supply,
+    ch7:Q.percent_change_7d,ch30:Q.percent_change_30d,ch1y:Q.percent_change_1y,ath:Q.ath_price||null,athP:Q.percent_from_price_ath,athD:Q.ath_date,atl:null,atlD:null,
+    ex:ex.map(x=>({n:x.n,v:x.v,share:true})),exN:ex.length}}
+async function ciNews(S,name){const k='ciNews:'+S,c=ciGet(k,600000);if(c)return c;
+  const pick=j=>{const a=j&&(j.articles||j.results||j.data);return Array.isArray(a)?a:[]};
+  const re=new RegExp(`(^|[^A-Za-z0-9])(${S}|${String(name||S).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})([^A-Za-z0-9]|$)`,'i');
+  let A=pick(await jGet(`https://cryptocurrency.cv/api/search?q=${encodeURIComponent(name||S)}&limit=15`));
+  if(!A.length)A=pick(await jGet('https://cryptocurrency.cv/api/news?limit=50')).filter(x=>re.test(x.title||''));
+  const out=A.map(x=>({t:String(x.title||'').slice(0,200),u:ciUrl(x.link||x.url),s:String(x.source||'').slice(0,40),d:x.pubDate||x.published_at||x.date||null})).filter(x=>x.t&&x.u).slice(0,10);
+  if(out.length)ciPut(k,out);return out}
+async function ciLoad(force){if($('pgTrend').hidden)return;const S=ciBase();
+  // 24시간 시세는 1분에 한 번
+  if(Date.now()-ciTkAt>60000||ciSym!==S){ciTkAt=Date.now();const sym=symbol;mkJ(`/fapi/v1/ticker/24hr?symbol=${sym}`).then(t=>{if(sym!==symbol)return;ciTk=t;ciDraw()})}
+  if(ciBusy||(!force&&S===ciSym&&ciD))return ciDraw();
+  if(S!==ciSym){ciD=null;ciNw=null}ciSym=S;
+  const k='ciInfo:'+S,c=ciGet(k,1800000);if(c){ciD=c;ciDraw()}else{ciBusy=true;ciDraw();let d=null;try{d=await ciCg(S);if(!d)d=await ciPp(S)}catch(e){d=null}ciBusy=false;if(S!==ciBase())return;ciD=d||{none:true};if(d)ciPut(k,d);ciDraw()}
+  if(ciNwSym!==S||!ciNw){ciNwSym=S;const nm=ciD&&!ciD.none?ciD.name:S;ciNw='loading';ciDraw();let n=[];try{n=await ciNews(S,nm)}catch(e){}if(S!==ciBase())return;ciNw=n;ciDraw()}}
+function ciDraw(){const box=$('ciRows');if(!box||$('pgTrend').hidden)return;const S=ciBase(),D=ciD&&!ciD.none?ciD:null;
+  $('ciName').textContent=D?`${D.name}${D.ko?' · '+D.ko:NAMES[S]&&NAMES[S]!==D.name?' · '+NAMES[S]:''}`:(NAMES[S]||S);
+  $('ciSub').textContent=`${S}${D&&D.sym!==S?' ('+D.sym+')':''} · 바이낸스 선물 ${symbol}`;
+  const rk=$('ciRank');rk.hidden=!(D&&D.rank);if(D&&D.rank)rk.textContent=`시가총액 ${D.rank}위`;
+  const lg=$('ciLogo');if(D&&D.logo){if(lg.dataset.src!==D.logo){lg.dataset.src=D.logo;lg.onerror=()=>{lg.hidden=true};lg.src=D.logo;lg.hidden=false}}else{lg.hidden=true;lg.dataset.src=''}
+  $('ciMsg').textContent=ciBusy?'종목 정보를 불러오는 중이에요…':ciD&&ciD.none?'코인게코·코인파프리카에서 이 종목 정보를 못 찾았어요 (잠시 뒤 다시 시도해요). 시세는 아래에 있어요.':'';
+  box.replaceChildren();const lp=bars.length?bars[bars.length-1].c:null;
+  const mk=()=>{const L=[];const row=(k,v,col,sub,href)=>{if(v==null||v==='')return;const r=document.createElement('div');r.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;a.style.whiteSpace='nowrap';
+      if(sub){const sm=document.createElement('small');sm.textContent=sub;sm.style.cssText='display:block;color:var(--mute);font-size:11px';a.append(sm)}
+      b.style.textAlign='right';b.style.whiteSpace='normal';if(href){const l=document.createElement('a');l.href=href;l.target='_blank';l.rel='noopener noreferrer';l.className='cilink';l.textContent=v;b.append(l)}else b.textContent=v;if(col)b.style.color=col;r.append(a,b);L.push(r)};return{L,row}};
+  const pc=x=>x==null||!isFinite(x)?null:(x>=0?'+':'')+(+x).toFixed(2)+'%',pcol=x=>x==null?'':x>=0?'var(--up)':'var(--dn)';
+  const qty=v=>v==null||!isFinite(v)||v<=0?null:v>=1e12?`${(v/1e12).toFixed(2)}조 개`:v>=1e8?`${(v/1e8).toFixed(2)}억 개`:v>=1e4?`${(v/1e4).toLocaleString('en-US',{maximumFractionDigits:v>=1e6?0:1})}만 개`:`${Math.round(v).toLocaleString('en-US')}개`;
+  const usd=v=>v==null||!isFinite(v)||v<=0?null:v>=1e12?`${(v/1e12).toFixed(2)}조 달러`:v>=1e8?mkUsd(v):`${Math.round(v).toLocaleString('en-US')} 달러`;
+  const day=s=>{if(!s)return null;const d=new Date(s);return isNaN(d)?null:`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`};
+  // 기본 정보
+  if(D){const {L,row}=mk();row('이름',`${D.name} (${D.sym})`);row('분류',D.cats.length?D.cats.join(', '):null);row('출시일',day(D.start));row('합의·해시 방식',D.algo);
+    row('홈페이지',D.home?D.home.replace(/^https:\/\//,'').replace(/\/$/,''):null,'','',D.home);row('백서',D.wp?'열기':null,'','',D.wp);row('블록 탐색기',D.expl?'열기':null,'','',D.expl);row('자세히',D.src+'에서 보기','','',D.page);
+    if(D.desc){const p=document.createElement('p');p.className='cidesc clamp';p.title='눌러서 전체 보기';p.textContent=D.desc;L.push(p)}
+    box.append(foldSec('ci:a','코인 기본 정보',L))}
+  // 시가총액·공급량
+  if(D){const {L,row}=mk();row('시가총액',usd(D.mcap),'',D.rank?`전체 ${D.rank}위`:'');row('완전 희석 시가총액',usd(D.fdv),'','최대 공급량이 다 풀렸을 때');row('24시간 거래대금 (전체 거래소)',usd(D.vol));
+    row('발행 수량',qty(D.tot),'','지금까지 만들어진 총 공급량');row('최대 공급량',D.max?qty(D.max):'상한 없음','','앞으로 나올 수 있는 최대');
+    const cap=D.max||D.tot,r=D.circ&&cap?D.circ/cap:null;row('유통량',qty(D.circ),'',r?`${D.max?'최대':'발행'} 공급량의 ${(r*100).toFixed(1)}% 유통`:'');
+    if(r){const b=document.createElement('div');b.className='cisup';const i=document.createElement('i');i.style.width=Math.min(100,r*100).toFixed(1)+'%';b.append(i);L.push(b);
+      if(r<0.5){const n=document.createElement('p');n.className='btd';n.style.margin='2px 0 4px';n.style.color='var(--warn)';n.textContent='유통량이 절반이 안 돼요. 앞으로 풀릴 물량(언락)이 가격을 누를 수 있어요.';L.push(n)}}
+    box.append(foldSec('ci:b','시가총액 · 발행량 · 유통량',L))}
+  // 시세
+  {const {L,row}=mk(),T=ciTk,dc=daily.map(b=>b.c),chg=k=>dc.length>k&&lp?(lp-dc[dc.length-1-k])/dc[dc.length-1-k]*100:null;
+    row('현재가 (바이낸스 선물)',lp!=null?fmt(lp)+' USDT':null);
+    if(T){row('24시간 등락',pc(+T.priceChangePercent),pcol(+T.priceChangePercent));row('24시간 고가 / 저가',`${fmt(+T.highPrice)} / ${fmt(+T.lowPrice)}`);row('24시간 선물 거래대금',usd(+T.quoteVolume))}
+    const c7=D&&D.ch7!=null?D.ch7:chg(7),c30=D&&D.ch30!=null?D.ch30:chg(30),c1=D&&D.ch1y!=null?D.ch1y:chg(365);
+    row('7일 등락',pc(c7),pcol(c7));row('30일 등락',pc(c30),pcol(c30));row('1년 등락',pc(c1),pcol(c1));
+    if(D&&D.ath){const p=lp?(lp-D.ath)/D.ath*100:D.athP;row('사상 최고가',`${fmt(D.ath)} · 지금 ${pc(p)}`,pcol(p),day(D.athD)||'')}
+    if(D&&D.atl){const p=lp?(lp-D.atl)/D.atl*100:null;row('사상 최저가',`${fmt(D.atl)}${p!=null?' · 지금 '+pc(p):''}`,'',day(D.atlD)||'')}
+    if(L.length)box.append(foldSec('ci:c','시세 정보',L))}
+  // 뉴스
+  {const L=[];if(ciNw==='loading'){const p=document.createElement('p');p.className='btd';p.textContent='뉴스를 불러오는 중이에요…';L.push(p)}
+    else if(Array.isArray(ciNw)&&ciNw.length){const ul=document.createElement('ul');ul.className='cinews';const now=Date.now();
+      ciNw.forEach(x=>{const li=document.createElement('li'),a=document.createElement('a');a.href=x.u;a.target='_blank';a.rel='noopener noreferrer';a.textContent=x.t;
+        const sm=document.createElement('small'),d=x.d?new Date(x.d):null,h=d&&!isNaN(d)?(now-d)/3600000:null;sm.textContent=[x.s,h==null?'':h<1?`${Math.max(1,Math.round(h*60))}분 전`:h<48?`${Math.round(h)}시간 전`:`${Math.round(h/24)}일 전`].filter(Boolean).join(' · ');li.append(a,sm);ul.append(li)});L.push(ul)}
+    else{const p=document.createElement('p');p.className='btd';p.textContent='지금 받아 온 뉴스 중에 이 종목 기사가 없어요.';L.push(p)}
+    const nm=D?D.name:S,a=document.createElement('a');a.className='cilink';a.href=`https://news.google.com/search?q=${encodeURIComponent(nm+' 코인')}&hl=ko&gl=KR&ceid=KR:ko`;a.target='_blank';a.rel='noopener noreferrer';a.textContent='구글 뉴스에서 더 보기 ›';
+    const pp=document.createElement('p');pp.style.margin='6px 0 2px';pp.style.fontSize='13px';pp.append(a);L.push(pp);
+    box.append(foldSec('ci:d','뉴스',L,Array.isArray(ciNw)&&ciNw.length?`${ciNw.length}개`:''))}
+  // 상장 거래소
+  if(D){const L=[],w=document.createElement('div');w.className='ciex';const me=document.createElement('span');me.className='me';me.textContent='바이낸스 선물 (지금 차트)';w.append(me);
+    const tot=D.ex.reduce((a,x)=>a+(x.v||0),0);D.ex.slice(0,20).forEach(x=>{const s=document.createElement('span');s.textContent=x.n;if(tot>0&&x.v>0){const sm=document.createElement('small');const p=x.share?x.v:x.v/tot*100;sm.textContent=p>=0.1?p.toFixed(1)+'%':'';s.append(sm)}w.append(s)});L.push(w);
+    const p=document.createElement('p');p.className='btd';p.style.margin='2px 0 4px';p.textContent=D.exN?`${D.src} 기준 ${D.exN}곳${D.exN>20?' 중 거래가 많은 20곳':''} · 숫자는 거래대금 비중${D.src==='코인게코'?' (코인게코가 보여 주는 거래쌍 기준)':''}`:'거래소 목록을 못 받았어요.';L.push(p);
+    box.append(foldSec('ci:e','상장 거래소',L,D.exN?`${D.exN}곳`:''))}
 }
 
 // ── 시황 분석 > 시장 데이터: 가격 변화·위치, 변동성·과열, 선물 심리(펀딩·미결제약정·롱숏 비율·테이커 매수 비율), 금 흐름 ──
@@ -1254,7 +1391,7 @@ function stopOrd(x){const r=x.r0||Math.abs(x.en-x.st),sg=x.d==='up'?-1:1,R=k=>x.
   if(R_XHOLD)return{p:R(HOLD_E),lab:`${dn}${HOLD_E}R 비상 손절`,note:`${R_XSTOP?`${dn}${HS_K}R(${pfmt(R(HS_K))}) 손절과 `:''}${DAY_N}선 이탈은 청산 알림 보고`};
   if(R_XSTOP)return{p:R(HS_K),lab:`${dn}${HS_K}R`,note:`${DAY_N}선 이탈은 청산 알림 보고`};
   return{p:null,lab:'',note:`손절 주문 없음 · ${DAY_N}선 이탈은 청산 알림 보고`}}
-// 진입 알림 자세히: 시드·레버리지·1R에 거는 % 는 추세 분석 > 진입 물량 계산기 값(없으면 수익금 결과 값)을 씀
+// 진입 알림 자세히: 시드·레버리지·1R에 거는 % 는 진입 물량 계산기 값(없으면 수익금 결과 값)을 씀
 function alarmAcct(){const n=v=>{const x=parseFloat(String(v==null?'':v).replace(/,/g,''));return isFinite(x)&&x>0?x:NaN};let o=null;try{o=JSON.parse(lsGet('btcCalcAcct')||'null')}catch(e){}
   const pick=(id,k,cid,d)=>{const el=$(id);let v=n(el&&el.value);if(!(v>0))v=n(o&&o[k]);if(!(v>0)){const c=$(cid);v=n(c&&c.value)}return v>0?v:d};
   return{seed:pick('cSeed','seed','compSeed',10000),lev:Math.max(1,pick('cLev','lev','compLev',5)),pct:pick('cPct','pct','compPct',1)}}
@@ -2361,7 +2498,7 @@ function menuGo(el){if(!el)return;if($('chartWrap').classList.contains('fs'))set
 let pgCur=null;
 function pgOpen(id,fromPop){if(pgCur===id)return;const prev=pgCur;
   if(prev){$(prev).hidden=true;pgCur=null;if(!fromPop)ovPop('pg');if(prev==='pgMkt'){whStop(true);clearTimeout(mkTm);mkTm=null}}
-  if(id){if($('chartWrap').classList.contains('fs'))setFs(false);const pg=$(id);pg.hidden=false;pg.scrollTop=0;pgCur=id;pgSub();ovPush('pg',()=>pgOpen(null,true));if(id==='pgTrend')prepDraw(true);if(id==='pgMkt')mktLoad();if(id==='pgJournal'){jnOpen=null;jnDraw()}}
+  if(id){if($('chartWrap').classList.contains('fs'))setFs(false);const pg=$(id);pg.hidden=false;pg.scrollTop=0;pgCur=id;pgSub();ovPush('pg',()=>pgOpen(null,true));if(id==='pgTrend'){prepDraw(true);ciLoad()}if(id==='pgMkt')mktLoad();if(id==='pgJournal'){jnOpen=null;jnDraw()}}
   document.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-pressed',!!id&&b.dataset.go===({pgCalc:'calc',pgTrend:'trend',pgMkt:'mkt',pgTop:'top',pgAlarm:'alarm',pgJournal:'jn'})[id]));
   document.body.classList.toggle('setOn',!!id||!$('setPage').hidden||!$('anPage').hidden)}
 function pgSub(){document.querySelectorAll('.pg .pgsub').forEach(el=>el.textContent=pgCur==='pgTop'?'바이낸스 선물 · 종목을 누르면 그 차트로 가요':`${(NAMES[base()]?NAMES[base()]+' ':'')+base()} · ${dayOn?'단타 15분봉':'스윙 4시간봉'} 기준`)}
