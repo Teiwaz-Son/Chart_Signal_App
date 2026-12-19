@@ -386,6 +386,11 @@ aside{display:flex;flex-direction:column;gap:8px}
 @media(max-width:600px){.menubar button{font-size:13px;padding:0 10px;min-height:32px}}
 @keyframes flash{0%{box-shadow:0 0 0 2px var(--brand)}100%{box-shadow:0 0 0 2px transparent}}
 .flash{animation:flash 1.4s ease-out}
+.cfgdiff{display:flex;flex-direction:column;gap:6px;margin:6px 0 4px;max-height:40vh;overflow:auto}
+.cfgdiffi{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:baseline;width:100%;padding:8px 10px;border:1px solid rgba(240,185,11,.35);border-radius:8px;background:rgba(240,185,11,.06);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.cfgdiffi>span{font-size:11px;font-weight:700;color:var(--warn);white-space:nowrap}.cfgdiffi>b{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfgdiffi>small{grid-column:2;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+#setTabs button.haschg{position:relative}#setTabs button.haschg::after{content:'';position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--dn)}
+.cfgsech .secchg{font-style:normal;font-size:11px;font-weight:700;color:var(--warn);border:1px solid rgba(240,185,11,.45);border-radius:10px;padding:1px 7px;white-space:nowrap}
 .profbox{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0 2px;padding:10px 12px;background:var(--bg);border-radius:10px;cursor:pointer;font-size:14px}
 .profbox small{display:block;font-size:12px;color:var(--mute);margin-top:2px}.profbox small:empty{display:none}
 .symst{margin:6px 0 12px}.symst>b{font-size:14px}.symst>small{display:block;font-size:12px;color:var(--mute);margin-top:2px}
@@ -769,6 +774,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
   <div class="setbox">
     <div class="sethead"><b id="setTitle">설정</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="규칙마다 붙은 긴 설명 보이기·숨기기">설명</button></div>
     <p class="live" id="cfgInfo">모두 기본값이에요</p>
+    <div id="cfgDiff" class="cfgdiff" hidden></div>
     <label class="profbox" for="profOn"><span><b><span id="profNm">BTC</span> 전용 설정으로 따로 저장</b><small id="profSub">꺼져 있으면 이 종목도 공통 설정을 써요</small><small id="profList"></small></span><input type="checkbox" id="profOn"></label>
     <div class="tabs" id="setTabs" role="group" aria-label="설정 묶음" style="margin-top:8px"><button data-t="sw" aria-pressed="true">스윙</button><button data-t="day" aria-pressed="false">단타</button><button data-t="i" aria-pressed="false">보조지표</button><button data-t="a" aria-pressed="false">알람</button></div>
     <div data-tab="sw"><p class="rnote help">스윙(4시간봉) 규칙이에요. 규칙을 켜고 끄는 칸 바로 아래에 그 규칙의 숫자 값이 있어요. 기본값은 예전 스윙 동작 그대로예요. 저장하면 차트 신호·알람·과거 데이터 분석에 바로 반영돼요.</p><div id="cfgSw"></div></div>

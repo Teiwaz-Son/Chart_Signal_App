@@ -314,7 +314,25 @@ function cfgApply(vals,save){
   $('cfgInfo').textContent=diff.length?`기본값과 다른 항목 ${diff.length}개 · 백테스트 성적은 기본값 기준으로 검증했어요`:'모두 기본값이에요';$('cfgInfo').style.color=diff.length?'var(--warn)':'';
   $('setDot').hidden=$('setDotTop').hidden=!diff.length;
   document.querySelectorAll('#setPage .cfgrow.chg').forEach(r=>r.classList.remove('chg'));CFG.forEach(c=>{const e=$('cfg_'+c.k);if(e)cfgPut(c,e,cfgEff(c));const r=e&&e.closest('.cfgrow');if(r&&cfgEff(c)!==cfgDef(c))r.classList.add('chg')});
+  cfgDiffDraw(diff);
   if(save&&bars.length){render();head();btStale()}}
+// 설정 버튼의 빨간 점 = 기본값과 다른 항목이 있다는 뜻. 설정 화면 맨 위에 그 항목들을 줄지어 보여 주고, 누르면 그 탭·묶음을 열어 그 칸으로 데려감
+const CFG_TABNM={sw:'스윙',day:'단타',i:'보조지표',a:'알람'};
+const cfgVal=(c,v)=>c.b?(+v?'켬':'끔'):`${v}${c.u||''}`;
+function cfgDiffDraw(diff){const box=$('cfgDiff');if(!box)return;box.replaceChildren();box.hidden=!diff.length;
+  const tabs=new Set(),secs=new Map();
+  diff.forEach(c=>{const e=$('cfg_'+c.k),tb=e&&e.closest('[data-tab]'),t=tb?tb.dataset.tab:'',sec=e&&e.closest('.cfgsec');if(t)tabs.add(t);if(sec)secs.set(sec,(secs.get(sec)||0)+1);
+    const no=e&&e.closest('.cfgrow')&&e.closest('.cfgrow').querySelector('.cfgno');
+    const b=document.createElement('button');b.type='button';b.className='cfgdiffi';
+    const w=document.createElement('span');w.textContent=`${CFG_TABNM[t]||'기타'}${no?' '+no.textContent.replace(/\.$/,''):''}`;
+    const n=document.createElement('b');n.textContent=c.l;
+    const v=document.createElement('small');v.textContent=`기본 ${cfgVal(c,cfgDef(c))} → 지금 ${cfgVal(c,cfgEff(c))}`;
+    b.append(w,n,v);b.addEventListener('click',()=>cfgGoto(c.k));box.append(b)});
+  document.querySelectorAll('#setTabs button').forEach(b=>b.classList.toggle('haschg',tabs.has(b.dataset.t)));
+  document.querySelectorAll('#setPage .cfgsec').forEach(w=>{const h=w.querySelector(':scope>.cfgsech');if(!h)return;let m=h.querySelector('.secchg');const n=secs.get(w)||0;
+    if(!n){m&&m.remove();return}if(!m){m=document.createElement('em');m.className='secchg';h.querySelector('b').after(m)}m.textContent=`바뀜 ${n}`})}
+function cfgGoto(k){const e=$('cfg_'+k);if(!e)return;const tb=e.closest('[data-tab]');if(tb)cfgTab(tb.dataset.tab);const w=e.closest('.cfgsec');if(w&&w._f&&w.classList.contains('fold'))w._f(false);
+  const r=e.closest('.cfgrow')||e;requestAnimationFrame(()=>{r.scrollIntoView({block:'center'});r.classList.remove('flash');void r.offsetWidth;r.classList.add('flash')})}
 // 설정 화면: 스윙·단타 두 페이지. 페이지마다 규칙(켜고 끄기) 바로 아래에 그 규칙의 숫자 값을 붙여 둠
 // '@maSw'·'@maDay' = 이평 필터 켜기 칸 (차트 아래 이평 필터 버튼과 같은 값). 저장 이름(k)은 그대로라 저장된 설정·종목 전용 설정이 그대로 쓰여요
 const LAY={ // 두 페이지 모두 거래 순서대로: 진입 신호 → 진입 필터 → 손절 → 청산·수익 보호 → 추가 진입·재진입 (빈 묶음은 뺌)
