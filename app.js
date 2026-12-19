@@ -3,13 +3,13 @@ const KST=9*3600, WINDOW=40;let PIV=5;
 const $=id=>document.getElementById(id);
 let symbol='BTCUSDT',viewSym='BTCUSDT',PD=2,plan=null,interval='1h', bars=[], daily=[], ws=null, chart, candle, stopS, entS, maS, weekly=[], vwS, token=0, plines=[];
 interval='4h';
-// 종목별 설정: '따로 저장'을 켠 종목은 아래 키(필터·보조지표·이평선·그물망·표시 켜기)를 'btcP.<종목>.<키>'에 따로 저장
+// 종목별 설정: 모든 종목이 아래 키(필터·보조지표·이평선·그물망·표시 켜기)를 늘 'btcP.<종목>.<키>'에 따로 저장.
+// 그 종목에 아직 저장한 값이 없으면 예전 공통 값(접두어 없는 키)을 시작값으로 읽음
 // 켜지 않은 종목은 지금처럼 모두 같은 공통 설정을 씀
 const PK=new Set(['btcCfg','btcAdxCfg','btcMyMa','btcMyOn','btcShow','btcNetCfg','btcNet','btcAdx','btcEarly','btcVp','btcHm','btcMpoc','btcMa30','btcMa30d','btcTa']);
-let profSyms=[];try{const a=JSON.parse(localStorage.getItem('btcProf')||'[]');if(Array.isArray(a))profSyms=a.filter(x=>typeof x==='string')}catch(e){}
-const profHas=s=>profSyms.includes(s);
-const lsKey=k=>PK.has(k)&&profHas(symbol)?'btcP.'+symbol+'.'+k:k;
-function lsGet(k){return localStorage.getItem(lsKey(k))}
+const profHas=s=>true; // 예전 '전용 설정' 스위치는 없앰: 늘 종목별
+const lsKey=k=>PK.has(k)?'btcP.'+symbol+'.'+k:k;
+function lsGet(k){const v=localStorage.getItem(lsKey(k));return v==null&&PK.has(k)?localStorage.getItem(k):v}
 function lsSet(k,v){localStorage.setItem(lsKey(k),v)}
 // 차트 시간대: 화면 봉(interval)은 자유롭게 고르고, 신호는 모드의 봉(스윙 4시간 · 단타 15분)으로 계산해서 지금 차트 봉 자리에 표시
 const IVS=[['1m','1분',60],['3m','3분',180],['5m','5분',300],['15m','15분',900],['30m','30분',1800],['1h','1시간',3600],['2h','2시간',7200],['4h','4시간',14400],['6h','6시간',21600],['12h','12시간',43200],['1d','1일',86400],['3d','3일',259200],['1w','1주',604800],['1M','1달',2592000]];
@@ -510,7 +510,7 @@ function addSize(cur,en,rk){const s=cur.d==='up'?1:-1,ns=en-s*rk,F=0.001;let cus
   cur.adds.forEach(a=>{if(!a.res)cush+=a.sz*(s*(ns-a.en)/a.rk-F*a.en/a.rk)});return Math.min(ADD_SZ,Math.max(0,(cush-F*en/rk)/(1+F*en/rk)))} // 재진입은 원래 진입가보다 2% 이상 유리한 가격에서만
 // 종목별 설정: XRP는 거래량 조건 없이, 손절 ATR×2 (2020~2026 XRP 선물 백테스트에서 가장 큰 1건을 빼고도 덜 흔들렸음). 나머지는 기본 규칙
 const SYM_P={XRPUSDT:{atr:2,noVol:true,noMacro:true,noMa:true}}; // XRP는 30일선 필터도 안 씀(BTC로만 검증) // XRP는 펀딩·금 필터도 끔 (BTC로 고른 필터라 XRP에선 좋은 롱을 걸러냈음)
-// 단타 종목별 기본값: 공통 설정을 쓰고 TRIX 기간을 기본(15)으로 둔 종목에만 적용. '따로 저장'한 종목은 저장한 값을 씀
+// 단타 종목별 기본값: TRIX 기간을 기본(15)으로 둔 종목에만 적용 (설정 칸을 다른 값으로 바꾸면 그 값을 씀)
 // ZEC: TRIX 9 (2020~2026 ZEC 선물 15분봉 백테스트: 2024년까지 +23R→+144R, 2025년부터 +248R→+251R, 이웃값 8·10도 비슷)
 const DAY_SYM={ZECUSDT:{trixN:9}};
 // 종목별 단타 전략 켜기/끄기: e180 = 180선 단타, ebo = 8일 신고가 돌파 롱. 설정 > 단타 맨 위에서 종목마다 바꿀 수 있고, 안 바꾼 종목은 아래 기본값
@@ -519,6 +519,13 @@ const DAY_SYM={ZECUSDT:{trixN:9}};
 // 롱: DOT −6/−45 → 끔 · ZEC는 아래 종목별 설정 기본값(돌파 손절 3R·6일)으로 +3/+327이라 켬 (1R·8일일 땐 −149/+252) | ETH +283/+128 · XRP +136/+81 · SOL +197/+58 · ADA +427/+10 · POL +36/+11 · LINK +59/+71 → 켬 · RIVER는 2025년 10월부터라 2025~만 봄
 // ADX 보완 CHOP: ADX가 기준 아래여도 CHOP(28)이 이 값 이하(추세가 깔끔)면 ADX 칸 통과. 0 = 끔. 기본값은 12/18 백테스트에서 2019~22·2023~ 두 기간 모두 나아진 종목만 켬
 const CHOP_N=28,SYM_CHOP_DEF={ETHUSDT:55,DOGEUSDT:55};let symChopV={};try{symChopV=JSON.parse(localStorage.getItem('btcSymChop')||'{}')||{}}catch(e){}
+// 거래당 위험 % (종목마다 따로): a = 분석 설정의 손절 비율, c = 진입 물량 계산기·알림의 1R %. 안 정한 종목은 예전 공통 값을 씀
+let symRiskV={};try{symRiskV=JSON.parse(localStorage.getItem('btcSymRisk')||'{}')||{}}catch(e){}
+const riskOf=(k,s=symbol)=>{const v=symRiskV[s]&&symRiskV[s][k];return v!=null&&String(v).trim()!==''?String(v):null};
+function riskSet(k,v,s=symbol){(symRiskV[s]=symRiskV[s]||{})[k]=String(v);try{localStorage.setItem('btcSymRisk',JSON.stringify(symRiskV))}catch(e){}riskTag()}
+function riskTag(){const nm=base(),t=(k,id)=>{const el=$(id);if(el)el.textContent=riskOf(k)!=null?`${nm} 전용 값 · 종목마다 따로 저장돼요`:`${nm}은(는) 아직 공통 값 · 바꾸면 ${nm}에만 저장돼요`};t('a','compPctTag');t('c','cPctTag')}
+function riskLoad(){const a=riskOf('a');let cp=null;try{cp=lsGet('btcComp')}catch(e){}$('compPct').value=a!=null?a:cp||'1';
+  const c=riskOf('c');let o=null;try{o=JSON.parse(lsGet('btcCalcAcct')||'null')}catch(e){}$('cPct').value=c!=null?c:o&&o.pct!=null?o.pct:$('compPct').value;riskTag()}
 const chopMaxNow=(s=symbol)=>symChopV[s]!=null?symChopV[s]:SYM_CHOP_DEF[s]||0;
 function chopOf(B,n){const N=B.length,o=Array(N).fill(null),qh=[],ql=[];let s=0;for(let i=0;i<N;i++){const b=B[i],tr=i?Math.max(b.h-b.l,Math.abs(b.h-B[i-1].c),Math.abs(b.l-B[i-1].c)):b.h-b.l;s+=tr;if(i>=n){const p=B[i-n];s-=i-n?Math.max(p.h-p.l,Math.abs(p.h-B[i-n-1].c),Math.abs(p.l-B[i-n-1].c)):p.h-p.l}
   while(qh.length&&B[qh[qh.length-1]].h<=b.h)qh.pop();qh.push(i);if(qh[0]<=i-n)qh.shift();while(ql.length&&B[ql[ql.length-1]].l>=b.l)ql.pop();ql.push(i);if(ql[0]<=i-n)ql.shift();
@@ -535,7 +542,7 @@ const SYM_STRAT_DEF={ETHUSDT:{e180:0},XRPUSDT:{e180:0},POLUSDT:{e180:0},SOLUSDT:
 let symStratV={};try{symStratV=JSON.parse(localStorage.getItem('btcSymStrat')||'{}')||{}}catch(e){}
 const symStrat=(s=symbol)=>{const d=SYM_STRAT_DEF[s]||{},u=symStratV[s]||{},g=k=>u[k]!=null?!!u[k]:d[k]!=null?!!d[k]:true;return{e180:g('e180'),ebo:g('ebo'),def:{e180:d.e180!=null?!!d.e180:true,ebo:d.ebo!=null?!!d.ebo:true}}};
 const e180Now=()=>R_E180&&symStrat().e180,eboNow=()=>R_EBO&&symStrat().ebo;
-const dayTrixN=()=>{const o=DAY_SYM[symbol];return o&&o.trixN&&TRIX_N===15&&!profHas(symbol)?o.trixN:TRIX_N};
+const dayTrixN=()=>{const o=DAY_SYM[symbol];return o&&o.trixN&&TRIX_N===15?o.trixN:TRIX_N};
 let maOn=true,maOnD=true; // 이평 필터 (maOn 스윙 4시간 · maOnD 단타 15분). 끄면 예전 규칙: ATR 손절, 방향 제한 없음
 const symP=()=>Object.assign({atr:ATR_K,noVol:false,noMacro:false},SYM_P[symbol]||{},maOn?{}:{noMa:true});
 // 펀딩·금 필터: 펀딩이 과열된 쪽(롱은 0.03% 초과, 숏은 0% 미만)이면서 금(PAXG) 20일 흐름도 반대면 진입 안 함
@@ -784,8 +791,8 @@ const cU=v=>v.toLocaleString('en-US',{maximumFractionDigits:Math.abs(v)<100?2:0}
 const cQ=q=>q.toLocaleString('en-US',{maximumFractionDigits:q>=1000?0:q>=100?1:q>=1?3:Math.min(8,Math.max(3,3-Math.floor(Math.log10(q||1))))});
 function calcAcct(fromComp){let o=null;if(!fromComp)try{o=JSON.parse(lsGet('btcCalcAcct')||'null')}catch(e){}
   const g=id=>String($(id).value).replace(/,/g,'');
-  $('cSeed').value=o&&o.seed!=null?o.seed:g('compSeed');$('cLev').value=o&&o.lev!=null?o.lev:g('compLev');$('cPct').value=o&&o.pct!=null?o.pct:g('compPct')}
-function calcSave(){try{lsSet('btcCalcAcct',JSON.stringify({seed:$('cSeed').value,lev:$('cLev').value,pct:$('cPct').value}))}catch(e){}}
+  $('cSeed').value=o&&o.seed!=null?o.seed:g('compSeed');$('cLev').value=o&&o.lev!=null?o.lev:g('compLev');const c=fromComp?null:riskOf('c');$('cPct').value=c!=null?c:o&&o.pct!=null?o.pct:g('compPct')}
+function calcSave(){try{let o=null;try{o=JSON.parse(lsGet('btcCalcAcct')||'null')}catch(e){}const v={seed:$('cSeed').value,lev:$('cLev').value};if(o&&o.pct!=null)v.pct=o.pct;lsSet('btcCalcAcct',JSON.stringify(v))}catch(e){}riskSet('c',$('cPct').value)}
 // 지금 신호(또는 지금 가격)에서 고른 규칙의 진입가·1R·방향·손절 방법
 function calcSrc(){
   const a=lastA;if(!a||!bars.length)return null;
@@ -1473,11 +1480,13 @@ function stopOrd(x){const r=x.r0||Math.abs(x.en-x.st),sg=x.d==='up'?-1:1,R=k=>x.
   if(R_XSTOP)return{p:R(HS_K),lab:`${dn}${HS_K}R`,note:`${DAY_N}선 이탈은 청산 알림 보고`};
   return{p:null,lab:'',note:`손절 주문 없음 · ${DAY_N}선 이탈은 청산 알림 보고`}}
 // 진입 알림 자세히: 시드·레버리지·1R에 거는 % 는 진입 물량 계산기 값(없으면 수익금 결과 값)을 씀
-function alarmAcct(){const n=v=>{const x=parseFloat(String(v==null?'':v).replace(/,/g,''));return isFinite(x)&&x>0?x:NaN};let o=null;try{o=JSON.parse(lsGet('btcCalcAcct')||'null')}catch(e){}
+function alarmAcct(sym){const n=v=>{const x=parseFloat(String(v==null?'':v).replace(/,/g,''));return isFinite(x)&&x>0?x:NaN};let o=null;try{o=JSON.parse(lsGet('btcCalcAcct')||'null')}catch(e){}
   const pick=(id,k,cid,d)=>{const el=$(id);let v=n(el&&el.value);if(!(v>0))v=n(o&&o[k]);if(!(v>0)){const c=$(cid);v=n(c&&c.value)}return v>0?v:d};
-  return{seed:pick('cSeed','seed','compSeed',10000),lev:Math.max(1,pick('cLev','lev','compLev',5)),pct:pick('cPct','pct','compPct',1)}}
+  // 다른 종목 알림이면 그 종목의 위험 % (없으면 공통 값)
+  let pct;if(!sym||sym===symbol)pct=pick('cPct','pct','compPct',1);else{pct=n(riskOf('c',sym));if(!(pct>0))pct=n(o&&o.pct);if(!(pct>0))pct=n(riskOf('a',sym));if(!(pct>0)){let cp=null;try{cp=lsGet('btcComp')}catch(e){}pct=n(cp)}if(!(pct>0))pct=1}
+  return{seed:pick('cSeed','seed','compSeed',10000),lev:Math.max(1,pick('cLev','lev','compLev',5)),pct}}
 // 진입 신호 하나의 손절가·점수·물량 (계산기와 같은 식: 1R에서 계좌의 pct%를 잃도록, 계좌×레버리지까지만)
-function alarmDetail(sym,day,mode,e){const A=alarmAcct(),en=e.p,st=e.so&&e.so.p!=null?e.so.p:e.st,r1=e.r1||(st!=null?Math.abs(en-st):0);
+function alarmDetail(sym,day,mode,e){const A=alarmAcct(sym),en=e.p,st=e.so&&e.so.p!=null?e.so.p:e.st,r1=e.r1||(st!=null?Math.abs(en-st):0);
   const kz=day&&e.k==='bo'?BO_SZ/100:1,rp=en>0&&r1>0?r1/en:0,want=rp?A.seed*A.pct/100*kz/rp:0,cap=A.seed*A.lev,pos=Math.min(want,cap);
   const sd=st!=null&&en>0?(e.d==='up'?en-st:st-en)/en:NaN,loss=sd>0?pos*sd:null;
   return{acct:A,stop:st!=null&&isFinite(st)?st:null,stPct:isFinite(sd)?sd*100:null,pos:pos||null,qty:pos?pos/en:null,mar:pos?pos/A.lev:null,loss,cut:want>cap,score:e.sc!=null?e.sc:null}}
@@ -1703,7 +1712,7 @@ try{const a=JSON.parse(localStorage.getItem('btcPos')||'[]');if(Array.isArray(a)
 const posSave=()=>{try{localStorage.setItem('btcPos',JSON.stringify(pos));localStorage.setItem('btcPosCfg',JSON.stringify(posCfg))}catch(e){}};
 const posR1=p=>p.st!=null&&p.ap?Math.abs(p.ap-p.st):null;
 // 일지의 신호 하나로 포지션 만들기: 진입가는 적은 실제 진입가(없으면 신호가), 금액은 계산기와 같은 식(1R에서 계좌의 pct%)
-function posFromJn(x){if(pos.some(p=>p.jid===x.id)||x.xp!=null)return false;const A=alarmAcct(),ap=x.ap??x.p,r1=x.r1||(x.st!=null?Math.abs(ap-x.st):0);
+function posFromJn(x){if(pos.some(p=>p.jid===x.id)||x.xp!=null)return false;const A=alarmAcct(x.sym),ap=x.ap??x.p,r1=x.r1||(x.st!=null?Math.abs(ap-x.st):0);
   const kz=x.day&&x.k==='bo'?BO_SZ/100:1,want=r1>0&&ap>0?A.seed*A.pct/100*kz/(r1/ap):A.seed,sz=Math.min(want,A.seed*A.lev);
   pos.unshift({id:'p'+Date.now(),sym:x.sym,d:x.d,day:x.day,k:x.k||'',ap,sz:Math.round(sz*100)/100,lev:A.lev,st:x.st??null,tp:null,at:Date.now(),jid:x.id,memo:null});posSave();return true}
 // 실시간 계산: 손익(USDT·%·R), 손절까지, 손절되면 잃는 돈, 청산가
@@ -2187,10 +2196,10 @@ function sigCard(){const el=$('ppoc');if(!el)return;const T=plan;const p=T&&pocO
   if(!T){el.textContent='—';return}if(p==null){el.textContent='계산 중…';return}
   const d=(p-T.en)/T.en*100;el.textContent=`${fmt(p)} (진입가 대비 ${d>=0?'+':''}${d.toFixed(2)}%)`}
 const FEE=0.001; // 시장가(테이커 0.05%) 진입+손절 왕복
-const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+')'} ${adxMinNow()} 이상`,ML=`${maDNow()}일선`,B=+(DAY_BUF*100).toFixed(2),cs=CFG.some(c=>!c.disp&&cfgV[c.k]!==c.d)?' · 설정 바꿈':'';if(dayOn)return dayRule(AX,ML,B,cs);const p=symP();return `스윙 돌파(앞뒤 ${PIV}봉)${S_FADX?' · '+AX:' · ADX 조건 없음'}${p.noVol||!S_FVOL?' · 거래량 조건 없음':''}${S_FDI?' · DI 방향 맞을 때만':''}${S_FTRIX?` · TRIX(${TRIX_N}) 0 위 롱만·아래 숏만`:''}${p.noMa?' · 손절 ATR×'+p.atr:` · ${ML} 위 롱만·아래 숏만${S_FDEV?` · ${ML}에서 ${+(MA_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`:''} · 손절은 종가 ${ML} 이탈`}${S_RE?` · 재진입은 ${+(RE_MIN*100).toFixed(1)}% 앞에서`:' · 재진입 안 함'}${S_ADD?` · 추가 진입 최대 ${ADD_MAX}번`:' · 추가 진입 안 함'}${p.noMacro||!S_FMAC?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 전용 설정)':''}${cs}`};
+const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+')'} ${adxMinNow()} 이상`,ML=`${maDNow()}일선`,B=+(DAY_BUF*100).toFixed(2),cs=CFG.some(c=>!c.disp&&cfgV[c.k]!==c.d)?' · 설정 바꿈':'';if(dayOn)return dayRule(AX,ML,B,cs);const p=symP();return `스윙 돌파(앞뒤 ${PIV}봉)${S_FADX?' · '+AX:' · ADX 조건 없음'}${p.noVol||!S_FVOL?' · 거래량 조건 없음':''}${S_FDI?' · DI 방향 맞을 때만':''}${S_FTRIX?` · TRIX(${TRIX_N}) 0 위 롱만·아래 숏만`:''}${p.noMa?' · 손절 ATR×'+p.atr:` · ${ML} 위 롱만·아래 숏만${S_FDEV?` · ${ML}에서 ${+(MA_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`:''} · 손절은 종가 ${ML} 이탈`}${S_RE?` · 재진입은 ${+(RE_MIN*100).toFixed(1)}% 앞에서`:' · 재진입 안 함'}${S_ADD?` · 추가 진입 최대 ${ADD_MAX}번`:' · 추가 진입 안 함'}${p.noMacro||!S_FMAC?'':' · 펀딩 과열에 금까지 반대면 건너뜀'}${SYM_P[symbol]?' ('+base()+' 기본값)':''}${cs}`};
 const dayRule=(AX,ML,B,cs)=>{const ss=symStrat(),e=R_E180,b=R_EBO;R_E180=e&&ss.e180;R_EBO=b&&ss.ebo;try{return dayRule0(AX,ML,B,cs)}finally{R_E180=e;R_EBO=b}};
 const dayRule0=(AX,ML,B,cs)=>{const E=[R_E180&&`종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입${DAY_SC<100?` (${DAY_SC}점부터 선진입)`:' (선진입 끔)'}`,R_EVB&&`변동성 돌파 롱 (시가 + 어제 폭×${VB_K} 넘으면, 오전 9시부터 ${VB_WIN}시간 안)`,R_EBO&&`${BO_D}일 신고가 돌파 롱 (거래량 ${VOL_K}배${BO_MA?`, 일봉 ${BO_MA}일선 위`:''}${BO_DEV?`, ${ML}에서 위로 ${+(BO_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`:''}, 단타와 따로 · 손절 ${BO_SL}R · ${BO_X}일 저가 이탈 청산 · 증거금 단타의 ${BO_SZ}%)`].filter(Boolean);
-  const F=[R_FADX&&(AX+(chopMaxNow()>0?` 또는 CHOP(${CHOP_N}) ${chopMaxNow()} 이하`:'')),maOnD&&`일봉 ${ML} 위 롱만·아래 숏만${R_FDEV&&(DAY_SIDE_L||DAY_SIDE_S||DAY_FAR_L)?` (${[DAY_SIDE_L<0&&`롱은 아래 ${+(-DAY_SIDE_L*100).toFixed(1)}% 이상도`,DAY_FAR_L>0&&`롱은 아래 ${+(DAY_FAR_L*100).toFixed(1)}% 이상도`,DAY_SIDE_S>0&&`숏은 위 ${+(DAY_SIDE_S*100).toFixed(1)}% 이상도`].filter(Boolean).join(' · ')})`:''}`,R_FDEV&&DAY_DEV>0&&`${ML}에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀${DAY_DEV_RL>0||DAY_DEV_RS>0?` (다시 허용: ${[DAY_DEV_RL>0&&`롱 ${+(DAY_DEV_RL*100).toFixed(1)}%`,DAY_DEV_RS>0&&`숏 ${+(DAY_DEV_RS*100).toFixed(1)}%`].filter(Boolean).join(' · ')} 이상)`:''}`,R_FDI&&'DI 방향 맞을 때만',R_FTRIX&&`TRIX(${dayTrixN()}) 0 위 롱만·아래 숏만${dayTrixN()!==TRIX_N?' ('+base()+' 전용 설정)':''}`,R_FVOL&&`돌파 봉 거래량 20봉 평균 ${VOL_K}배 이상`,R_FS100&&`숏은 일봉 ${S100_N}일선 아래에서만`,R_E180&&SV_P>0&&`180선 숏은 일봉 변동성이 1년 중 상위 ${Math.round(100-SV_P*100)}%면 건너뜀`].filter(Boolean);
+  const F=[R_FADX&&(AX+(chopMaxNow()>0?` 또는 CHOP(${CHOP_N}) ${chopMaxNow()} 이하`:'')),maOnD&&`일봉 ${ML} 위 롱만·아래 숏만${R_FDEV&&(DAY_SIDE_L||DAY_SIDE_S||DAY_FAR_L)?` (${[DAY_SIDE_L<0&&`롱은 아래 ${+(-DAY_SIDE_L*100).toFixed(1)}% 이상도`,DAY_FAR_L>0&&`롱은 아래 ${+(DAY_FAR_L*100).toFixed(1)}% 이상도`,DAY_SIDE_S>0&&`숏은 위 ${+(DAY_SIDE_S*100).toFixed(1)}% 이상도`].filter(Boolean).join(' · ')})`:''}`,R_FDEV&&DAY_DEV>0&&`${ML}에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀${DAY_DEV_RL>0||DAY_DEV_RS>0?` (다시 허용: ${[DAY_DEV_RL>0&&`롱 ${+(DAY_DEV_RL*100).toFixed(1)}%`,DAY_DEV_RS>0&&`숏 ${+(DAY_DEV_RS*100).toFixed(1)}%`].filter(Boolean).join(' · ')} 이상)`:''}`,R_FDI&&'DI 방향 맞을 때만',R_FTRIX&&`TRIX(${dayTrixN()}) 0 위 롱만·아래 숏만${dayTrixN()!==TRIX_N?' ('+base()+' 기본값)':''}`,R_FVOL&&`돌파 봉 거래량 20봉 평균 ${VOL_K}배 이상`,R_FS100&&`숏은 일봉 ${S100_N}일선 아래에서만`,R_E180&&SV_P>0&&`180선 숏은 일봉 변동성이 1년 중 상위 ${Math.round(100-SV_P*100)}%면 건너뜀`].filter(Boolean);
   const X=[R_E180&&`종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산 (고정 손절 없음)`,R_EVB&&`변동성 돌파는 손절 진입가 − 어제 폭×${VB_SL} · 다음날 오전 9시 일봉 마감 때 청산`,R_XSTOP&&R_E180&&`180선 거래 고정 손절 ${HS_K}R`,R_XHOLD&&R_E180&&`반대 DI가 진입 봉 순방향 DI를 넘기 전엔 손절 보류 (비상 ${HOLD_E}R)`,R_XHR&&R_E180&&`진입 봉 고가(숏은 저가) 돌파 뒤 되돌릴 때 DI 차이 ${HR_GAP} 미만이면 청산`,R_XAV&&R_E180&&`ADX ${AV_T} 넘고 ${AV_D} 꺾이면 최대 수익(${AV_MIN}R 이상)의 ${Math.round(AV_F*100)}%${AV_R2>0?` · ${AV_R2}R 이상 ${Math.round(AV_F2*100)}%`:''}${AV_R3>0?` · ${AV_R3}R 이상 ${Math.round(AV_F3*100)}%`:''} 지키기`,R_MADD&&`수익 ${PYR_R}R마다 ${PYR_SZ}배 추가 진입 (최대 ${PYR_MAX}번)`].filter(Boolean);
   return ['단타 15분봉',E.join(' 또는 ')||'진입 규칙 없음',...F,...X,R_E180&&'1R = 15분봉 ATR×1.5',R_EVB&&'변동성 돌파 1R = 손절 폭'].filter(Boolean).join(' · ')+cs};
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st),s=x.d==='up'?1:-1;let r=s*(x.exit-x.en)/risk-x.en*FEE/risk;
@@ -2270,7 +2279,7 @@ function compUi(){
   const mode=$('compMode').value,per=$('compPer').value,simple=$('compKind').value==='simple';
   $('compSizeL').hidden=mode!=='size';$('compPctL').hidden=mode==='size';$('compRange').hidden=per!=='cus';
   document.querySelectorAll('#perBox .cbase').forEach(e=>{e.textContent=simple?'시작 시드':'지금 계좌'});
-  try{lsSet('btcCompMode',mode);lsSet('btcCompSize',$('compSize').value);lsSet('btcComp',$('compPct').value);lsSet('btcCompSeed',$('compSeed').value);lsSet('btcCompLev',$('compLev').value);lsSet('btcCompPer',per);lsSet('btcCompFrom',$('compFrom').value);lsSet('btcCompTo',$('compTo').value);lsSet('btcCompKind',$('compKind').value)}catch(e){}
+  try{lsSet('btcCompMode',mode);lsSet('btcCompSize',$('compSize').value);lsSet('btcCompSeed',$('compSeed').value);lsSet('btcCompLev',$('compLev').value);lsSet('btcCompPer',per);lsSet('btcCompFrom',$('compFrom').value);lsSet('btcCompTo',$('compTo').value);lsSet('btcCompKind',$('compKind').value)}catch(e){}
   if(!lastData||!lastData.a)$('perInfo').textContent='분석을 누르면 이 기간의 거래 수가 여기 나와요.';
 }
 function compTable(){
@@ -2737,16 +2746,7 @@ function symChopSet(){const el=$('symChop');let v=parseFloat(el.value);if(!isFin
 function symStratSet(){const s=symbol,ss=symStrat(),v={e180:$('symE180').checked?1:0,ebo:$('symEbo').checked?1:0};
   if(!!v.e180===ss.def.e180&&!!v.ebo===ss.def.ebo)delete symStratV[s];else symStratV[s]=v;try{localStorage.setItem('btcSymStrat',JSON.stringify(symStratV))}catch(e){}
   symStratUi();if(bars.length){render();head();btStale()}}
-function profUi(){symStratUi();const nm=base();$('profNm').textContent=nm;const on=profHas(symbol);$('profOn').checked=on;
-  $('profSub').textContent=on?`${nm}을(를) 보는 동안 바꾸는 설정은 ${nm}에만 저장돼요`:'꺼져 있으면 이 종목도 공통 설정을 써요';
-  $('profTag').hidden=!on;
-  const o=profSyms.filter(s=>s!==symbol).map(s=>s.replace(/USDT$/,''));$('profList').textContent=o.length?'따로 저장한 다른 종목: '+o.join(', '):''}
-function profSet(on){const s=symbol;if(on===profHas(s))return;
-  try{if(on){PK.forEach(k=>{const v=localStorage.getItem(k);if(v!=null)localStorage.setItem('btcP.'+s+'.'+k,v)});profSyms.push(s)}
-    else{PK.forEach(k=>localStorage.removeItem('btcP.'+s+'.'+k));profSyms=profSyms.filter(x=>x!==s)}
-    localStorage.setItem('btcProf',JSON.stringify(profSyms))}catch(e){}
-  if(on){profUi();toast(`${base()} 전용 설정을 만들었어요 · 지금 값에서 시작해요`)}
-  else{profLoad();setSymbol(s);if(!$('setPage').hidden)cfgFill();toast(`${base()}도 이제 공통 설정을 써요`)}}
+function profUi(){symStratUi()}
 function toast(m){const t=$('toast');if(!t)return;t.textContent=m;t.classList.remove('tlong');t.style.background='';t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3000)}
 // 맨 위 메뉴 바: 스크롤해도 종목과 함께 늘 보임. 화면 안 카드로 이동하거나 페이지·설정을 엶
 function menuGo(el){if(!el)return;if($('chartWrap').classList.contains('fs'))setFs(false);
@@ -2773,7 +2773,6 @@ function menuInit(){
   document.querySelectorAll('.pg').forEach(pg=>{pg.querySelector('[data-close]').addEventListener('click',()=>pgOpen(null))});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pgCur&&$('setPage').hidden&&$('symPage').hidden)pgOpen(null)});
   $('pgTop').addEventListener('click',e=>{if(e.target.closest('.toprow:not(.tophead)'))setTimeout(()=>pgOpen(null),0)}); // Top10에서 종목을 고르면 차트로
-  $('profOn').addEventListener('change',e=>profSet(e.target.checked));
   ['symE180','symEbo'].forEach(id=>$(id)&&$(id).addEventListener('change',symStratSet));$('symChop')&&$('symChop').addEventListener('change',symChopSet);
   // 큰 가격이 화면 밖으로 나가면 메뉴 줄 옆에 작은 가격
   const px=$('px'),mini=$('pxMini'),cp=()=>{mini.textContent=px.textContent==='—'?'':px.textContent;mini.style.color=$('chg').style.color||''};
@@ -2782,7 +2781,7 @@ function menuInit(){
 }
 function setSymbol(v){scaleSync(true);
   v=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;if(!/USDT$/.test(v))v+='USDT';
-  const pv=profHas(symbol)||!symInit,ps=symbol;symInit=true;symbol=viewSym=v;if(pv||profHas(v))profLoad();else if(SYM_CFG_DEF[v]||SYM_CFG_DEF[ps])cfgApply({...cfgV},false);symCfgUse(v);profUi(); // 종목별 기본값이 있는 종목을 오가면 설정 칸 표시도 다시
+  symInit=true;symbol=viewSym=v;profLoad();symCfgUse(v);profUi();riskLoad(); // 종목별 기본값이 있는 종목을 오가면 설정 칸 표시도 다시
   if(pgCur)setTimeout(pgSub,0);
   $('symBtnT').textContent=(NAMES[base()]?NAMES[base()]+' ':'')+base();symRecent(v);
   $('symName').textContent=NAMES[base()]||base();
@@ -3114,10 +3113,10 @@ function init(){
   document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('trPage').hidden)trOpen(-1);else if(!$('anPage').hidden&&$('setPage').hidden&&$('symPage').hidden)anOpen(false)});
   $('topRe').addEventListener('click',()=>topLoad(true));
   $('topList').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b&&b.dataset.s){setSymbol(b.dataset.s);$('chart').scrollIntoView({block:'nearest',behavior:'smooth'})}});
-  try{const cp=lsGet('btcComp');if(cp)$('compPct').value=cp;const cs=lsGet('btcCompSeed');if(cs)$('compSeed').value=cs;const cm=lsGet('btcCompMode');if(cm)$('compMode').value=cm;const cz=lsGet('btcCompSize');if(cz)$('compSize').value=cz;const cl=lsGet('btcCompLev');if(cl)$('compLev').value=cl}catch(e){}
+  try{riskLoad();const cs=lsGet('btcCompSeed');if(cs)$('compSeed').value=cs;const cm=lsGet('btcCompMode');if(cm)$('compMode').value=cm;const cz=lsGet('btcCompSize');if(cz)$('compSize').value=cz;const cl=lsGet('btcCompLev');if(cl)$('compLev').value=cl}catch(e){}
   foldPages();slimInit();try{const per=lsGet('btcCompPer');if(per)$('compPer').value=per;const f=lsGet('btcCompFrom');if(f)$('compFrom').value=f;const ck=lsGet('btcCompKind');if(ck==='simple'||ck==='comp')$('compKind').value=ck;const t=lsGet('btcCompTo');if(t)$('compTo').value=t}catch(e){}
   ['compPer','compFrom','compTo','compKind'].forEach(id=>$(id).addEventListener('change',compTable));
-  $('compPct').addEventListener('input',compTable);$('compSeed').addEventListener('input',compTable);$('compLev').addEventListener('input',compTable);$('compSize').addEventListener('input',compTable);$('compMode').addEventListener('change',compTable);compUi();
+  $('compPct').addEventListener('input',()=>{riskSet('a',$('compPct').value);compTable()});$('compSeed').addEventListener('input',compTable);$('compLev').addEventListener('input',compTable);$('compSize').addEventListener('input',compTable);$('compMode').addEventListener('change',compTable);compUi();
   calcInit();{const t=$('toast');if(t)t.addEventListener('click',()=>{if(t.classList.contains('tlong'))t.hidden=true})}
   $('btSave').addEventListener('click',saveData);
   $('btCopy').addEventListener('click',copySummary);
@@ -3243,12 +3242,12 @@ function optDraw(){const S=optSt,box=$('optRes');
 async function optToggle(k,on){const S=optSt;if(!S||optBusy)return;on?S.sel.add(k):S.sel.delete(k);
   if(S.sel.size===Object.keys(S.ch).length)S.selS=null;else if(S.sel.size){$('optMsg').textContent='체크한 값으로 다시 계산 중…';await optSleep();
     if(S.sym!==symbol||S.dm!==dayOn||!lastData)return;S.selS=optEval(S,optSelOv(S))}else S.selS=null;$('optMsg').textContent='체크한 값 기준으로 다시 계산했어요.';optDraw()}
-function optApply(){const S=optSt;if(!S||!S.sel.size||optBusy)return;const made=!profHas(symbol);if(made)profSet(true); // 최적화 값은 그 종목에만: 전용 설정이 없으면 지금 값으로 만들고 거기에 저장 (다른 종목은 공통 설정 그대로)
-  optPrev={v:Object.assign({},cfgV),sym:S.sym,made};
+function optApply(){const S=optSt;if(!S||!S.sel.size||optBusy)return;// 최적화 값은 그 종목에만 저장 (설정은 늘 종목별)
+  optPrev={v:Object.assign({},cfgV),sym:S.sym};
   const nv=Object.assign({},cfgV);Object.entries(optSelOv(S)).forEach(([k,v])=>{const c=CFG.find(z=>z.k===k);nv[k]=v===cfgDef(c)?c.d:v});cfgApply(nv,true); // 종목 기본값과 같으면 공통 기본값으로 (cfgSave와 같게)
   const n=S.sel.size;optSt=null;optDraw();$('optUndo').hidden=false;
-  $('optMsg').textContent=`${n}개 값을 ${base()} 전용 설정에 저장했어요${made?' (전용 설정을 새로 만들었어요 · 다른 종목은 그대로)':''}. 새 설정으로 과거 데이터 분석을 다시 계산하고 있어요.`;toast(`최적화 값 ${n}개를 ${base()} 전용 설정에 저장했어요`);backtest()}
-function optUndo(){if(!optPrev||optPrev.sym!==symbol){$('optUndo').hidden=true;return}if(optPrev.made&&profHas(symbol))profSet(false);else cfgApply(optPrev.v,true);optPrev=null; // 적용하면서 만든 전용 설정이면 지워서 공통 설정으로
+  $('optMsg').textContent=`${n}개 값을 ${base()} 설정에만 저장했어요 (다른 종목은 그대로). 새 설정으로 과거 데이터 분석을 다시 계산하고 있어요.`;toast(`최적화 값 ${n}개를 ${base()} 전용 설정에 저장했어요`);backtest()}
+function optUndo(){if(!optPrev||optPrev.sym!==symbol){$('optUndo').hidden=true;return}cfgApply(optPrev.v,true);optPrev=null; // 적용 전 값으로 되돌림
   $('optUndo').hidden=true;
   $('optMsg').textContent='적용 전 설정으로 되돌렸어요. 과거 데이터 분석을 다시 계산하고 있어요.';toast('최적화 전 설정으로 되돌렸어요');backtest()}
 (function optInit(){const r=$('optRun');if(!r)return;r.addEventListener('click',optRun);$('optApply').addEventListener('click',optApply);$('optUndo').addEventListener('click',optUndo);
