@@ -709,6 +709,20 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <div id="vbRows"></div>
         <p class="btd help" style="margin:8px 0 0">고른 기간의 봉마다 거래량을 고가~저가에 고르게 나눠 가격 칸에 쌓았어요. POC는 가장 많이 거래된 가격, 가치 영역은 거래량 70%가 몰린 구간이에요. 거래가 많이 된 가격대는 다시 오면 멈추거나 되돌리기 쉬워서, 지금 가격 위면 저항, 아래면 지지로 봐요. 바이낸스 선물 봉 기준이고 5분마다 다시 계산해요.</p>
       </div>
+      <div class="card" id="mktCard" data-ptab="mk">
+        <h2>시장 데이터 <small id="mkSub">바이낸스 선물 · 1분마다 갱신</small></h2>
+        <div class="state" id="mkSum" style="font-size:16px">—</div>
+        <div id="mkRows"></div>
+        <p class="cnote" id="mkNote" hidden></p>
+      </div>
+      <div class="card" id="whCard" data-ptab="wh">
+        <h2>고래 체결 <small id="whSub">바이낸스 선물 · 실시간</small></h2>
+        <div class="state" id="whSum" style="font-size:16px">—</div>
+        <div class="jnwhy" id="whSet" role="group" aria-label="고래 기준 금액"></div>
+        <div id="whRows" style="margin-top:6px"></div>
+        <ul class="log" id="whLog"></ul>
+        <p class="btd help" style="margin:8px 0 0">한 번에 큰 금액을 시장가로 사거나 판 체결만 모아요. 같은 순간 같은 방향으로 여러 가격에 나뉘어 체결된 건 한 주문으로 합쳐요. 종목 분석을 연 동안만 실시간으로 모이고, 열 때 바로 전 체결 1000건을 먼저 훑어요. 매수는 시장가로 산 쪽(위로 미는 힘), 매도는 시장가로 판 쪽이에요.</p>
+      </div>
       <div class="card solo" id="logCard" data-ptab="log">
         <h2>최근 신호</h2>
         <p class="btd help" style="margin:6px 0 4px">지금 보고 있는 차트에서 난 신호예요. 필터에 걸려 패스한 신호도 함께 보여요. 신호를 누르면 그 봉 기준의 추세 위치·돌파 힘·그 뒤 흐름을 지금 상황 분석처럼 자세히 보여 줘요.</p>
@@ -750,19 +764,12 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <p class="cnote" id="evEnd"></p>
         <p class="btd help" style="margin:8px 0 0">미국 연준·노동통계국·경제분석국의 공식 발표 일정이에요. 일정을 누르면 왜 조심해야 하는지 나와요. 빨간 줄은 크게 흔들리는 일정(FOMC·CPI·고용지표), 노란 줄은 주의할 일정이에요. 24시간 안에 주의할 일정이 있으면 이 페이지 맨 위에 띠가 뜨고, 아래 탭 바의 시황 분석에 느낌표가 붙어요. 연준 회의 날짜는 바뀔 수 있어요.</p>
       </div>
-      <div class="card" id="mktCard" data-ptab="px fut all">
-        <h2>시장 데이터 <small id="mkSub">바이낸스 선물 · 1분마다 갱신</small></h2>
-        <div class="state" id="mkSum" style="font-size:16px">—</div>
-        <div id="mkRows"></div>
-        <p class="cnote" id="mkNote" data-ptab="fut all" hidden></p>
-      </div>
-      <div class="card" id="whCard" data-ptab="wh">
-        <h2>고래 체결 <small id="whSub">바이낸스 선물 · 실시간</small></h2>
-        <div class="state" id="whSum" style="font-size:16px">—</div>
-        <div class="jnwhy" id="whSet" role="group" aria-label="고래 기준 금액"></div>
-        <div id="whRows" style="margin-top:6px"></div>
-        <ul class="log" id="whLog"></ul>
-        <p class="btd help" style="margin:8px 0 0">한 번에 큰 금액을 시장가로 사거나 판 체결만 모아요. 같은 순간 같은 방향으로 여러 가격에 나뉘어 체결된 건 한 주문으로 합쳐요. 시황 분석을 연 동안만 실시간으로 모이고, 열 때 바로 전 체결 1000건을 먼저 훑어요. 매수는 시장가로 산 쪽(위로 미는 힘), 매도는 시장가로 판 쪽이에요.</p>
+      <div class="card" id="mkAllCard" data-ptab="all">
+        <h2>시장 전체 <small id="mkAllSub">5분마다 갱신</small></h2>
+        <div class="state" id="mkAllSum" style="font-size:16px">—</div>
+        <div id="mkAllRows"></div>
+        <p class="cnote" id="mkAllNote" hidden></p>
+        <p class="btd help" style="margin:8px 0 0">코인 시장 전체 흐름이에요: 비트코인·이더리움 도미넌스, 스테이블코인 비중, 전체 시가총액, 공포·탐욕 지수, 코인베이스 프리미엄, 금(PAXG) 흐름. 종목 하나의 가격·선물 심리·고래 체결은 종목 분석으로 옮겼어요.</p>
       </div>
     <div class="pgfoot"><button class="btn2 closebtn" data-close type="button">닫기</button></div>
   </div>
@@ -946,7 +953,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
   <button type="button" data-go="an" title="과거 데이터로 지금 규칙의 성적 계산"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>데이터 분석</span></button>
   <button type="button" data-go="calc" title="진입 물량·손절 계산기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6.5h8v3H8zM8.5 13.5h.01M12 13.5h.01M15.5 13.5h.01M8.5 17h.01M12 17h.01M15.5 17h.01"/></svg><span>계산기</span></button>
   <button type="button" data-go="trend" title="종목 정보·롱/숏 점수·최근 신호"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>종목 분석</span></button>
-  <button type="button" data-go="mkt" title="지금 상황 요약 (봉이 닫힐 때마다 갱신)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>시황 분석</span></button>
+  <button type="button" data-go="mkt" title="시장 전체 흐름·경제 일정"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>시황 분석</span></button>
   <button type="button" data-go="top" title="바이낸스 선물에서 지금 추세가 가장 강한 10종목"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>Top10</span></button>
   <button type="button" data-go="jn" title="진입 신호마다 실제로 들어갔는지 기록"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h11l3 3v14H5z"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg><span>일지</span></button>
   <button type="button" data-go="alarm" title="신호 알람 기록"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span>알람</span></button>
@@ -955,7 +962,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=2"></script>
-<script src="app.js?v=149"></script>
+<script src="app.js?v=150"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
