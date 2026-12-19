@@ -312,13 +312,21 @@ function cfgApply(vals,save){
   if(d180S)d180S.applyOptions({title:`${DAY_N}선`});
   const diff=CFG.filter(c=>!c.disp&&cfgEff(c)!==cfgDef(c));
   $('cfgInfo').textContent=diff.length?`기본값과 다른 항목 ${diff.length}개 · 백테스트 성적은 기본값 기준으로 검증했어요`:'모두 기본값이에요';$('cfgInfo').style.color=diff.length?'var(--warn)':'';
-  $('setDot').hidden=$('setDotTop').hidden=!diff.length;
+  cfgDotUi(diff);
   document.querySelectorAll('#setPage .cfgrow.chg').forEach(r=>r.classList.remove('chg'));CFG.forEach(c=>{const e=$('cfg_'+c.k);if(e)cfgPut(c,e,cfgEff(c));const r=e&&e.closest('.cfgrow');if(r&&cfgEff(c)!==cfgDef(c))r.classList.add('chg')});
   cfgDiffDraw(diff);
   if(save&&bars.length){render();head();btStale()}}
 // 설정 버튼의 빨간 점 = 기본값과 다른 항목이 있다는 뜻. 설정 화면 맨 위에 그 항목들을 줄지어 보여 주고, 누르면 그 탭·묶음을 열어 그 칸으로 데려감
 const CFG_TABNM={sw:'스윙',day:'단타',i:'보조지표',a:'알람'};
 const cfgVal=(c,v)=>c.b?(+v?'켬':'끔'):`${v}${c.u||''}`;
+// 빨간 점: 확인 안 한 바뀐 값이 있을 때만. 설정 화면을 열어 목록을 보면 그 값들(항목=값)을 확인한 걸로 기억 → 점이 꺼지고, 다른 항목이나 다른 값으로 바뀔 때만 다시 켜짐
+let cfgDiffNow=[];
+const cfgAckGet=()=>{try{return new Set(JSON.parse(lsGet('btcCfgAck')||'[]'))}catch(e){return new Set()}};
+const cfgDiffKeys=d=>d.map(c=>c.k+'='+cfgEff(c));
+function cfgDotUi(diff){if(diff)cfgDiffNow=diff;const ks=cfgDiffKeys(cfgDiffNow);
+  if(ks.length&&!$('setPage').hidden)cfgAck(ks);
+  const ack=cfgAckGet();$('setDot').hidden=$('setDotTop').hidden=!ks.some(k=>!ack.has(k))}
+function cfgAck(ks){const a=cfgAckGet();ks.forEach(k=>a.add(k));try{lsSet('btcCfgAck',JSON.stringify([...a].slice(-300)))}catch(e){}}
 function cfgDiffDraw(diff){const box=$('cfgDiff');if(!box)return;box.replaceChildren();box.hidden=!diff.length;
   const tabs=new Set(),secs=new Map();
   diff.forEach(c=>{const e=$('cfg_'+c.k),tb=e&&e.closest('[data-tab]'),t=tb?tb.dataset.tab:'',sec=e&&e.closest('.cfgsec');if(t)tabs.add(t);if(sec)secs.set(sec,(secs.get(sec)||0)+1);
@@ -455,7 +463,7 @@ let cfgLeave=false;
 function cfgOpen(on,fromPop){const was=!$('setPage').hidden;
   if(!on&&was&&cfgDirty&&!cfgLeave){cfgLeave=true;cfgSaveUi();if(fromPop)ovPush('set',()=>cfgOpen(false,true));return}
   if(on||cfgDirty)cfgFill();cfgLeave=false;cfgSaveUi();$('setPage').hidden=!on;document.body.classList.toggle('setOn',on||!$('anPage').hidden);if(on)$('setPage').scrollTop=0;
-  if(on&&!was)ovPush('set',()=>cfgOpen(false,true));if(!on&&was&&!fromPop)ovPop('set')}
+  if(on)cfgDotUi();if(on&&!was)ovPush('set',()=>cfgOpen(false,true));if(!on&&was&&!fromPop)ovPop('set')}
 // 점수선: 봉마다의 점수를 그대로 지나는 부드러운 곡선. 단조 3차 보간이라 두 봉 사이에서 두 점수 밖으로 튀지 않음
 // (그래서 0·90·100 선을 실제로 넘지 않았는데 넘은 것처럼 그리지 않음)
 function monoPath(c,P){const n=P.length;if(!n)return;c.moveTo(P[0][0],P[0][1]);if(n===1){c.lineTo(P[0][0]+0.01,P[0][1]);return}
