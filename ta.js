@@ -42,7 +42,19 @@ const updn=(v,i,d)=>v>=0?(i&&d[i-1]!=null&&v<d[i-1]?'#B2DFDB':'#26A69A'):(i&&d[i
 const P=(k,l,d,lo=1,hi=500,st=1)=>({k,l,d,lo,hi,st});
 const len=(d,l='기간')=>P('n',l,d);
 // ── 지표 목록 ──
-const G={ma:'이동평균',band:'밴드·채널',trend:'추세',osc:'오실레이터',vol:'거래량',vola:'변동성',mkt:'거래소 비교'};
+const G={comp:'종합',ma:'이동평균',band:'밴드·채널',trend:'추세',osc:'오실레이터',vol:'거래량',vola:'변동성',mkt:'거래소 비교'};
+// ── 종합 지표 도우미 ──
+const cl=(x,a=1)=>Math.max(-a,Math.min(a,x)),sg=x=>x>0?1:x<0?-1:0;
+const run=(id,B,q,ctx)=>{const x=X.find(y=>y.id===id);return x.f(B,fix(x,q||{}),ctx||{tz:0})}; // 다른 지표 계산 그대로 빌려 쓰기
+const pl=(r,n)=>((r.plots.find(q=>q.n===n)||r.plots[0]||{d:[]}).d).map(v=>v&&typeof v==='object'?v.v:v);
+const pr=(a,n)=>a.map((v,i)=>{if(N(v)||i<n-1)return null;let k=0,m=0;for(let j=i-n+1;j<=i;j++){const u=a[j];if(N(u))continue;m++;if(u<=v)k++}return m?100*k/m:null}); // 지난 n봉 중 몇 % 자리
+function poc(B,n,bins=24){const o=Array(B.length).fill(null);for(let i=n-1;i<B.length;i++){let lo=Infinity,hi=-Infinity;for(let j=i-n+1;j<=i;j++){if(B[j].l<lo)lo=B[j].l;if(B[j].h>hi)hi=B[j].h}
+  if(!(hi>lo))continue;const v=new Float64Array(bins),w=(hi-lo)/bins;for(let j=i-n+1;j<=i;j++){const b=B[j],k=Math.min(bins-1,Math.floor(((b.h+b.l+b.c)/3-lo)/w));v[k]+=b.v}
+  let m=0;for(let k=1;k<bins;k++)if(v[k]>v[m])m=k;o[i]=lo+(m+0.5)*w}return o} // 지난 n봉 매물대에서 거래가 가장 많은 가격(POC)
+const CC=['#2962FF','#FF6D00','#AB47BC','#00BCD4','#FFEB3B','#E91E63'],CP=P('cp','구성 지표 선 보기 (1=켬)',0,0,1);
+const scCol=v=>v>=50?'#26A69A':v>=0?'#B2DFDB':v>-50?'#FFCDD2':'#FF5252';
+function comp(cs,nm,p,hl){const sc=cs[0].map((_,i)=>{let s=0,k=0;cs.forEach(a=>{const v=a[i];if(!N(v)){s+=v;k++}});return k*2>cs.length?100*s/k:null});
+  const o=[H('점수',sc,scCol),L('평균',ema(sc,p.g),'#EAECEF',1)];if(p.cp)cs.forEach((a,k)=>o.push(L(nm[k],a.map(v=>N(v)?null:100*v),CC[k%CC.length],1)));return{plots:o,hl}}
 const L1=(f,c)=>(B,p)=>({plots:[L('',f(S(B).c,p.n,B),c)]});
 const X=[
 // 이동평균 (가격 위)
@@ -205,6 +217,44 @@ const X=[
  f:(B,p)=>{const c=S(B).c,sd=stdev(c,p.s),d=chg(c),u=ema(z((x,s)=>x<=0?0:s,d,sd),p.n),w=ema(z((x,s)=>x>0?0:s,d,sd),p.n);return{plots:[L('RVI',z((a,b)=>a+b?100*a/(a+b):50,u,w),'#7E57C2')],hl:[80,50,20]}}},
 {id:'sd',n:'표준편차',e:'Standard Deviation',g:'vola',p:[len(20)],f:(B,p)=>({plots:[L('',stdev(S(B).c,p.n),C.b)]})},
 {id:'ui',n:'궤양 지수',e:'Ulcer Index',g:'vola',p:[len(14)],f:(B,p)=>{const c=S(B).c,dd=z((x,h)=>100*(x-h)/h,c,hh(c,p.n));return{plots:[L('',sum(dd.map(v=>N(v)?null:v*v),p.n).map(v=>N(v)?null:Math.sqrt(v/p.n)),C.b)]}}},
+// ── 그룹 종합 (아래 칸): 같은 그룹 지표 여러 개를 하나의 점수로 묶음 ──
+// 구성 지표마다 −1(숏 쪽)~+1(롱 쪽)으로 바꾼 뒤 평균해서 ×100. 구성 지표가 절반 넘게 계산될 때부터 그림. 변동성은 방향이 없어서 0~100(지금 변동성이 최근 몇 % 자리인지)
+{id:'ctrend',n:'추세 종합',e:'Trend Composite (MA·MACD·ADX/DI·Ichimoku·SAR·TRIX)',g:'comp',p:[P('f','짧은 이평',20),P('s','중간 이평',50),P('l','긴 이평',200),P('a','ADX 기간',14),P('t','TRIX 기간',18),P('g','평균선',5),CP],
+ f:(B,p,x)=>{const s=S(B),c=s.c,e1=ema(c,p.f),e2=ema(c,p.s),e3=sma(c,p.l);
+  const ma=c.map((v,i)=>{const a=[N(e1[i])?null:sg(v-e1[i]),N(e1[i])||N(e2[i])?null:sg(e1[i]-e2[i]),N(e2[i])||N(e3[i])?null:sg(e2[i]-e3[i])].filter(q=>q!=null);return a.length?a.reduce((q,r)=>q+r,0)/a.length:null});
+  const m=run('macd',B,{},x),macd=z((a,b)=>0.5*sg(a-b)+0.5*sg(a),pl(m,'MACD'),pl(m,'시그널'));
+  const d=dmi(B,p.a,p.a),di=z((a,b,v)=>sg(a-b)*Math.min(1,v/30),d.p,d.m,d.adx);
+  const ic=run('ichi',B,{},x),ich=z((v,t,k,a,b)=>0.7*(v>Math.max(a,b)?1:v<Math.min(a,b)?-1:0)+0.3*sg(t-k),c,pl(ic,'전환선'),pl(ic,'기준선'),pl(ic,'선행스팬 1'),pl(ic,'선행스팬 2'));
+  const sar=z((v,q)=>sg(v-q),c,pl(run('psar',B,{},x),''));
+  const tr=pl(run('trix',B,{n:p.t},x),''),trx=z((a,b)=>0.5*sg(a)+0.5*sg(a-b),tr,sh(tr,1));
+  return comp([ma,macd,di,ich,sar,trx],['이평','MACD','ADX/DI','일목','SAR','TRIX'],p,[50,0,-50])}},
+{id:'cmom',n:'모멘텀 종합',e:'Momentum Composite (RSI·Stochastic·CCI·Williams %R)',g:'comp',p:[P('r','RSI 기간',14),P('k','스토캐스틱 기간',14),P('c','CCI 기간',20),P('w','윌리엄스 %R 기간',14),P('g','평균선',5),CP],
+ f:(B,p,x)=>{const s=S(B);
+  const r=rsi(s.c,p.r).map(v=>N(v)?null:cl((v-50)/33.3)),st=sma(stoch(s.c,s.h,s.l,p.k),3).map(v=>N(v)?null:cl((v-50)/50));
+  const cc=pl(run('cci',B,{n:p.c},x),'CCI').map(v=>N(v)?null:cl(v/166.7)),wr=pl(run('willr',B,{n:p.w},x),'%R').map(v=>N(v)?null:cl((v+50)/50));
+  return comp([r,st,cc,wr],['RSI','스토캐스틱','CCI','%R'],p,[60,0,-60])}},
+{id:'cvola',n:'변동성 종합',e:'Volatility Composite (ATR·Bollinger·Keltner)',g:'comp',p:[P('a','ATR 기간',14),P('b','볼린저 기간',20),P('k','켈트너 기간',20),P('L','비교할 지난 봉 수',100,20,1000),CP],
+ f:(B,p)=>{const c=S(B).c,a=atr(B,p.a),sd=stdev(c,p.b),mb=sma(c,p.b),ke=ema(c,p.k),ka=atr(B,10);
+  const at=pr(z((q,v)=>v?q/v:null,a,c),p.L),bw=pr(z((m,d)=>m?d/m:null,mb,sd),p.L),kw=pr(z((e,q)=>e?q/e:null,ke,ka),p.L);
+  const sc=at.map((_,i)=>{const v=[at[i],bw[i],kw[i]].filter(q=>!N(q));return v.length>=2?v.reduce((q,r)=>q+r,0)/v.length:null});
+  const sq=B.map((_,i)=>N(sd[i])||N(ka[i])||N(sc[i])?null:2*sd[i]<1.5*ka[i]?{v:0,c:'#FF6D00'}:null); // 스퀴즈: 볼린저(2σ)가 켈트너(1.5 ATR) 안쪽 = 곧 크게 움직일 수 있음
+  const o=[H('점수',sc,v=>v>=80?'#F23645':v>=50?'#F7A600':v>=20?'#5D7FB9':'#2B3E66'),{n:'스퀴즈',t:'pts',d:sq,c:'#FF6D00'}];
+  if(p.cp)[at,bw,kw].forEach((d,k)=>o.push(L(['ATR','볼린저 폭','켈트너 폭'][k],d,CC[k],1)));
+  return{plots:o,hl:[80,50,20]}}},
+{id:'cvol',n:'거래량 종합',e:'Volume Composite (OBV·VWAP·MFI·CMF·Volume Profile)',g:'comp',p:[P('o','OBV 평균',20),P('w','VWAP 기간(봉)',20),P('m','MFI 기간',14),P('c','CMF 기간',20),P('L','매물대 기간(봉)',100,20,1000),P('g','평균선',5),CP],
+ f:(B,p,x)=>{const s=S(B),c=s.c,a=atr(B,14),ob=cum(sgnV(B,c).map(v=>nz(v))),obv=z((q,r)=>sg(q-r),ob,ema(ob,p.o));
+  const vw=z((q,r)=>r?q/r:null,sum(z((h,v)=>h*v,s.hlc3,s.v),p.w),sum(s.v,p.w)),vwp=z((v,w,t)=>t?cl((v-w)/t):0,c,vw,a);
+  const mf=pl(run('mfi',B,{n:p.m},x),'MFI').map(v=>N(v)?null:cl((v-50)/33.3)),cf=pl(run('cmf',B,{n:p.c},x),'CMF').map(v=>N(v)?null:cl(v/0.25));
+  const pc=poc(B,p.L),vp=z((v,q,t)=>t?cl((v-q)/(2*t)):0,c,pc,a);
+  return comp([obv,vwp,mf,cf,vp],['OBV','VWAP','MFI','CMF','매물대'],p,[50,0,-50])}},
+// 선물 데이터(펀딩비·미결제약정·롱숏 계정 비율·테이커 매수/매도)는 app.js가 바이낸스에서 받아 ctx.fx(봉마다 값)로 넘겨줌. 펀딩 말고는 바이낸스가 최근 30일만 줌
+{id:'cfut',n:'선물 심리 종합',e:'Futures Composite (Funding·Open Interest·Long/Short·Taker)',g:'comp',p:[P('n','미결제약정 비교 봉 수',12,1,200),P('g','평균선',3),CP],
+ f:(B,p,x)=>{const f=x&&x.fx;if(!f)return{plots:[]};const c=S(B).c;
+  const fr=f.fr.map(v=>N(v)?null:cl(-(v-0.0001)/0.0004)); // 펀딩 높음 = 롱 몰림 = 반대로 봄 (0.01% 보통)
+  const oi=z((a,b,o,q)=>sg(a-b)*(o>=q?1:0.5),c,sh(c,p.n),f.oi,sh(f.oi,p.n)); // 값 오르며 미결제 늘면 새 롱 유입(+1), 줄면 숏 정리(+0.5)
+  const ls=f.ls.map(v=>N(v)||v<=0?null:cl(-Math.log(v)/Math.log(2.5))); // 롱 계정 많음 = 반대로 봄
+  const tk=ema(f.tk,3).map(v=>N(v)||v<=0?null:cl(Math.log(v)/Math.log(1.3))); // 시장가 매수가 많으면 +
+  return comp([fr,oi,ls,tk],['펀딩','미결제약정','롱숏 비율','테이커'],p,[50,0,-50])}},
 // 코인베이스 프리미엄: 코인베이스 현물(USD) 종가 - 이 차트 종가. 코인베이스 시세는 app.js가 받아 ctx.cb(봉 시각 → 종가)로 넘겨줌
 {id:'cbp',n:'코인베이스 프리미엄',e:'Coinbase Premium',g:'mkt',p:[],
  f:(B,p,ctx)=>{const m=ctx&&ctx.cb;return{plots:[{n:'프리미엄',t:'hist',d:B.map(b=>{const v=m?m.get(b.t):null;return N(v)?null:{v:v-b.c,c:v-b.c>=0?'#0ecb81':'#f6465d'}})}],hl:[0]}}},

@@ -2988,17 +2988,38 @@ async function cbEnsure(){const p=cbProd(),g=cbG(interval),key=p+'|'+g+'|'+inter
 function cbMap(){const g=cbG(interval),iv=ivSec(interval);if(!g||!CB.raw.size||!bars.length)return null;const mk=CB.raw.size+'|'+bars.length+'|'+bars[0].t+'|'+bars[bars.length-1].t;
   if(CB.mp&&CB.mk===mk)return CB.mp;const m=new Map(),last=bars.length-1;let latest=-1;CB.raw.forEach((v,k)=>{if(k>latest)latest=k});
   bars.forEach((b,i)=>{const s=b.t-KST;let v=CB.raw.get(s+iv-g);if(v==null&&i===last&&latest>=s&&latest<s+iv)v=CB.raw.get(latest);if(v!=null)m.set(b.t,v)});CB.mp=m;CB.mk=mk;return m}
+// 선물 심리 종합 지표용 바이낸스 선물 공개 데이터: 펀딩비(8시간마다, 최근 1000번) · 미결제약정 · 롱숏 계정 비율 · 테이커 매수/매도 비율(최근 30일 안에서 500개)
+// 받는 간격은 차트 봉 간격을 나누는 가장 큰 간격(5분~1일). 봉마다 그 봉이 끝나기 전에 나온 가장 최근 값을 씀
+const FX_P=[['1d',86400],['12h',43200],['6h',21600],['4h',14400],['2h',7200],['1h',3600],['30m',1800],['15m',900],['5m',300]],FX={key:'',raw:null,err:'',busy:false,at:0,mk:'',mp:null};
+const fxPer=iv=>(FX_P.find(x=>iv>=x[1]&&iv%x[1]===0)||FX_P[FX_P.length-1]);
+async function fxEnsure(){const iv=ivSec(interval),[pn]=fxPer(iv),key=symbol+'|'+pn;
+  if(key!==FX.key){FX.key=key;FX.raw=null;FX.err='';FX.at=0;FX.mp=null}
+  if(FX.busy||Date.now()-FX.at<60000)return;FX.busy=true;
+  try{const q=`symbol=${symbol}`,g=`${q}&period=${pn}&limit=500`,first=!FX.raw,old=FX.raw||{fr:[],oi:[],ls:[],tk:[]},A=(a,tk,vk)=>Array.isArray(a)?a.map(x=>[Math.floor(+x[tk]/1000),+x[vk]]).filter(x=>isFinite(x[1])):[];
+    const mg=(a,b)=>{const m=new Map(a);b.forEach(x=>m.set(x[0],x[1]));return [...m].sort((x,y)=>x[0]-y[0])};
+    // 처음엔 30일 전까지 거슬러 받기 (한 번에 500개, 최대 6번), 그 뒤엔 1분마다 최근 것만
+    const hist=async(u,tk,vk)=>{let out=[],end=0;for(let k=0;k<(first?6:1);k++){const a=A(await mkJ(u+(end?`&endTime=${end}`:'')),tk,vk);out=mg(out,a);if(a.length<500)break;const t0=Math.min(...a.map(x=>x[0]));if(Date.now()/1000-t0>29.5*86400)break;end=t0*1000-1}return out};
+    const [fr,oi,ls,tk]=await Promise.all([mkJ(`/fapi/v1/fundingRate?${q}&limit=1000`).then(a=>A(a,'fundingTime','fundingRate')),hist(`/futures/data/openInterestHist?${g}`,'timestamp','sumOpenInterest'),hist(`/futures/data/globalLongShortAccountRatio?${g}`,'timestamp','longShortRatio'),hist(`/futures/data/takerlongshortRatio?${g}`,'timestamp','buySellRatio')]);
+    if(FX.key!==key)return;const r={fr:mg(old.fr,fr),oi:mg(old.oi,oi),ls:mg(old.ls,ls),tk:mg(old.tk,tk)};
+    if(!r.fr.length&&!r.oi.length&&!r.tk.length)FX.err='바이낸스 선물에 이 종목 데이터가 없어요';else{FX.raw=r;FX.err=''}FX.mp=null}
+  catch(e){if(FX.key===key)FX.err='선물 데이터를 못 받았어요'}
+  finally{if(FX.key===key){FX.at=Date.now();FX.busy=false;taSoon()}else FX.busy=false}}
+// 봉마다 값 배열로 맞춤 (그 봉이 끝나기 전에 나온 가장 최근 값, 데이터가 시작되기 전 봉은 비움)
+function fxMap(){if(!FX.raw||!bars.length)return null;const mk=FX.at+'|'+bars.length+'|'+bars[0].t+'|'+bars[bars.length-1].t;if(FX.mp&&FX.mk===mk)return FX.mp;
+  const iv=ivSec(interval),al=a=>{const o=Array(bars.length).fill(null);let j=-1;bars.forEach((b,i)=>{const e=b.t-KST+iv;while(j+1<a.length&&a[j+1][0]<e)j++;if(j>=0)o[i]=a[j][1]});return o};
+  FX.mp={fr:al(FX.raw.fr),oi:al(FX.raw.oi),ls:al(FX.raw.ls),tk:al(FX.raw.tk)};FX.mk=mk;return FX.mp}
+function fxNote(){if(FX.err)return' · '+FX.err;if(!FX.raw)return' · 선물 데이터 받는 중';const o=FX.raw.oi[0]||FX.raw.tk[0];if(!o)return'';const d=Math.max(1,Math.round((Date.now()/1000-o[0])/86400));return` · 최근 ${d}일 (바이낸스가 30일까지만 줘요)`}
 function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||!window.TA)return;
-  const on=taSt.filter(s=>s.on);if(on.some(s=>s.id==='cbp'))cbEnsure();[...taObj.keys()].forEach(id=>{if(!on.some(s=>s.id===id))taDrop(id)});
+  const on=taSt.filter(s=>s.on);if(on.some(s=>s.id==='cbp'))cbEnsure();if(on.some(s=>s.id==='cfut'))fxEnsure();[...taObj.keys()].forEach(id=>{if(!on.some(s=>s.id===id))taDrop(id)});
   on.forEach(st=>{const x=TA.byId(st.id);let o=taObj.get(st.id);
     if(!o){o={ser:[],hl:null,res:null};if(!x.ov)Object.assign(o,taPane(x));taObj.set(st.id,o)}
-    const r=bars.length?TA.calc(x,bars,st.p,{tz:KST,cb:x.id==='cbp'?cbMap():null}):{plots:[]};o.res=r;
+    const r=bars.length?TA.calc(x,bars,st.p,{tz:KST,cb:x.id==='cbp'?cbMap():null,fx:x.id==='cfut'?fxMap():null}):{plots:[]};o.res=r;
     if(o.ser.length!==r.plots.length&&bars.length){if(o.pc)o.ser.forEach(s=>o.pc.removeSeries(s));else o.ser.forEach(s=>chart.removeSeries(s));o.ser=r.plots.map((pl,k)=>taSeries(o,x,pl,k));o.hl=null}
     r.plots.forEach((pl,k)=>{const s=o.ser[k];if(!s)return;s.setData(bars.map((b,i)=>{const v=pl.d[i];return v==null||(typeof v==='object'?!isFinite(v.v):!isFinite(v))?{time:b.t}:typeof v==='object'?{time:b.t,value:v.v,color:v.c}:{time:b.t,value:v}}))});
     if(!bars.length)o.ser.forEach(s=>s.setData([]));
     if(o.ser.length&&!o.hl&&r.hl){o.hl=r.hl.map(h=>o.ser[0].createPriceLine({price:h,color:'rgba(132,142,156,.45)',lineWidth:1,lineStyle:2,axisLabelVisible:false}))}
     if(!o.pc&&!x.vol&&o.pd!==PD&&o.ser.length){o.pd=PD;o.ser.forEach(z=>z.applyOptions({priceFormat:{type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)}}))}
-    if(o.pc){o.nm.textContent=TA.label(x,st.p)+(x.id==='cbp'?cbNote(r):'');const rg=chart.timeScale().getVisibleLogicalRange();if(rg){taBusy=true;try{o.pc.timeScale().setVisibleLogicalRange(rg)}catch(e){}taBusy=false}}});
+    if(o.pc){o.nm.textContent=TA.label(x,st.p)+(x.id==='cbp'?cbNote(r):x.id==='cfut'?fxNote():'');const rg=chart.timeScale().getVisibleLogicalRange();if(rg){taBusy=true;try{o.pc.timeScale().setVisibleLogicalRange(rg)}catch(e){}taBusy=false}}});
   // 지표 칸 순서 = 켠 순서
   const box=$('taPanes');on.forEach(st=>{const o=taObj.get(st.id);if(o&&o.el)box.append(o.el)});box.hidden=!on.some(s=>!TA.byId(s.id).ov);
   taLegend()}
