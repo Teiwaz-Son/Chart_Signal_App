@@ -241,6 +241,20 @@ const X=[
   const o=[H('점수',sc,v=>v>=80?'#F23645':v>=50?'#F7A600':v>=20?'#5D7FB9':'#2B3E66'),{n:'스퀴즈',t:'pts',d:sq,c:'#FF6D00'}];
   if(p.cp)[at,bw,kw].forEach((d,k)=>o.push(L(['ATR','볼린저 폭','켈트너 폭'][k],d,CC[k],1)));
   return{plots:o,hl:[80,50,20]}}},
+// 변동성 (BTC 맞춤): 다음 3봉 평균 움직임 크기를 예측. BTC 2017~2022 15분봉에서 고른 계수(봉 크기별)로 12개 값을 더하고, 지난 L봉 중 몇 % 자리인지 0~100
+// 검증(BTC 2025~, 80↑ vs 20↓ 다음 3봉 움직임): 15분 2.6배 · 1시간 2.4 · 4시간 2.0 · 일봉 1.7 (변동성 종합은 1.8 · 1.8 · 1.6 · 1.4)
+{id:'cvolx',n:'변동성 (BTC 맞춤)',e:'Volatility Forecast (BTC-fitted)',g:'comp',p:[P('L','비교할 지난 봉 수',500,50,2000)],
+ f:(B,p)=>{const n=B.length;if(n<3)return{plots:[]};const dt=[];for(let i=1;i<Math.min(n,50);i++)dt.push(B[i].t-B[i-1].t);dt.sort((a,b)=>a-b);const iv=dt[dt.length>>1];
+  // [상수, |수익률| 1·5·20·100봉, 고저 폭 1·5·20봉, ATR14, 볼린저 폭20, 거래량/100봉 평균, 스퀴즈(볼린저÷켈트너)] — 로그값에 곱함
+  const W=iv<=1800?[-0.594,0.001,0.026,-0.02,0.442,0.002,0.093,-0.191,0.35,0.278,0.089,-0.237]:iv<=7200?[-1.004,0.004,-0.033,-0.016,0.312,0.011,0.164,0.232,1.141,-0.818,0.163,0.861]
+   :iv<=43200?[-1.197,-0.002,0.039,-0.306,0.325,-0.068,0.174,0.286,1.262,-0.713,0.207,0.79]:[-1.541,0.005,-0.163,0.194,-0.071,-0.05,0.352,-0.323,0.142,0.664,0.071,-0.57];
+  const s=S(B),c=s.c,ar=c.map((v,i)=>i&&v>0&&c[i-1]>0?Math.abs(Math.log(v/c[i-1])):null),pk=B.map(b=>b.l>0?Math.log(b.h/b.l):null);
+  const lm=(a,k)=>sma(a,k).map(v=>N(v)?null:Math.log(v+1e-9)),sd=stdev(c,20).map(v=>N(v)?null:v*Math.sqrt(20/19)),mb=sma(c,20),a14=atr(B,14),a10=atr(B,10),mv=sma(s.v,100);
+  const F=[lm(ar,1),lm(ar,5),lm(ar,20),lm(ar,100),lm(pk,1),lm(pk,5),lm(pk,20),z((a,q)=>a>0&&q>0?Math.log(a/q):null,a14,c),z((d,m)=>d>0&&m>0?Math.log(d/m):null,sd,mb),
+   z((v,m)=>m>0?Math.log(v/m+1e-9):null,s.v,mv),z((d,a)=>d>0&&a>0?Math.log(2*d/(1.5*a)):null,sd,a10)];
+  const pv=c.map((_,i)=>{let t=W[0];for(let k=0;k<F.length;k++){const v=F[k][i];if(N(v))return null;t+=W[k+1]*v}return t});
+  const sc=pr(pv,p.L);
+  return{plots:[H('점수',sc,v=>v>=80?'#F23645':v>=50?'#F7A600':v>=20?'#5D7FB9':'#2B3E66')],hl:[80,50,20]}}},
 {id:'cvol',n:'거래량 종합',e:'Volume Composite (OBV·VWAP·MFI·CMF·Volume Profile)',g:'comp',p:[P('o','OBV 평균',20),P('w','VWAP 기간(봉)',20),P('m','MFI 기간',14),P('c','CMF 기간',20),P('L','매물대 기간(봉)',100,20,1000),P('g','평균선',5),CP],
  f:(B,p,x)=>{const s=S(B),c=s.c,a=atr(B,14),ob=cum(sgnV(B,c).map(v=>nz(v))),obv=z((q,r)=>sg(q-r),ob,ema(ob,p.o));
   const vw=z((q,r)=>r?q/r:null,sum(z((h,v)=>h*v,s.hlc3,s.v),p.w),sum(s.v,p.w)),vwp=z((v,w,t)=>t?cl((v-w)/t):0,c,vw,a);
