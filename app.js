@@ -408,7 +408,7 @@ function foldSec(key,title,nodes,sub){const w=document.createElement('section');
 function foldPages(){const rk=$('rk');if(rk&&!rk.dataset.fold){rk.dataset.fold=1;const kids=[...rk.children];let cur=null,nodes=[];const out=[];
     const flush=()=>{if(cur)out.push(foldSec('an:'+cur.textContent,cur.textContent,nodes))};
     kids.forEach(e=>{if(e.tagName==='H2'){flush();cur=e;nodes=[]}else if(cur)nodes.push(e);else out.push(e)});flush();rk.replaceChildren(...out)}
-  document.querySelectorAll('#pgTrend .card:not(#prepCard):not(#nowCard):not(#infoCard):not(#psCard)').forEach(c=>{if(c.dataset.fold)return;c.dataset.fold=1;const h=c.querySelector(':scope>h2');if(!h)return;
+  document.querySelectorAll('#pgTrend .card:not(#prepCard):not(#nowCard):not(#infoCard):not(#psCard):not(#vbCard)').forEach(c=>{if(c.dataset.fold)return;c.dataset.fold=1;const h=c.querySelector(':scope>h2');if(!h)return;
     const b=document.createElement('div');b.className='cfgsecb';b.append(...[...c.children].filter(e=>e!==h));c.classList.add('cfgsec','pgcard');c.replaceChildren(foldHead(c,'tr:'+h.textContent,h.textContent),b)})}
 // ── 스크롤 줄이기 ──
 // 페이지 안 탭: 묶음을 탭으로 나눠 한 번에 하나만 보여 줌 (고른 탭은 기기에 기억). data-ptab="키 키" 인 요소가 그 탭에서 보임
@@ -421,6 +421,7 @@ function ptSet(id,k,user){const pg=$(id),bar=pg&&pg.querySelector('.ptabs');if(!
   if(!bar.querySelector(`[data-pt="${k}"]:not([hidden])`)){const f=bar.querySelector('[data-pt]:not([hidden])');if(!f)return;k=f.dataset.pt}
   pg.dataset.pt=k;bar.querySelectorAll('[data-pt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pt===k));ptApply(pg);
   if(user){ptSel[id]=k;try{lsSet('btcPgTab',JSON.stringify(ptSel))}catch(e){}const top=bar.offsetTop-4;if(pg.scrollTop>top)pg.scrollTop=top}
+  if(id==='pgTrend'&&k==='vp')vbLoad();
   if(id==='anPage')requestAnimationFrame(()=>[anEqC,anMoC,tdC,tdRC,tdMC].forEach(x=>x&&x.timeScale().fitContent()))}
 function ptApply(pg){const k=pg&&pg.dataset.pt;if(!k)return;pg.querySelectorAll('[data-ptab]').forEach(e=>e.classList.toggle('ptoff',!e.dataset.ptab.split(' ').includes(k)))}
 // 과거 데이터 분석: 결과가 없으면 설정만(탭 없음), 결과가 나오면 성적 탭부터
@@ -433,7 +434,7 @@ function slimInit(){
   document.querySelectorAll('.helpbtn').forEach(b=>b.addEventListener('click',()=>{const on=!document.body.classList.contains('helpOn');hs(on);try{lsSet('btcHelp',on?'1':'0')}catch(e){}}));
   // 한 줄로 줄인 긴 글(적용 규칙)은 누르면 펼침
   document.addEventListener('click',e=>{const c=e.target.closest('.clamp');if(c)c.classList.toggle('open')});
-  ptBuild('pgTrend',[['info','종목 정보'],['pos','포지션 분석'],['log','최근 신호']]);
+  ptBuild('pgTrend',[['info','종목 정보'],['pos','포지션 분석'],['vp','매물대'],['log','최근 신호']]);vbInit();
   ptBuild('pgMkt',[['px','가격·변동성'],['fut','선물 심리·자금'],['all','시장 전체'],['wh','고래 체결'],['ev','경제 일정']]);
   anTabMark();ptBuild('anPage',[['set','설정'],['res','성적'],['eq','자산'],['td','추세'],['wl','손익'],['tr','거래'],['yr','연도별'],['opt','최적화']]);anTabs();
   // 최근 신호: 8개까지 보여 주고 나머지는 '더 보기'
@@ -1115,7 +1116,7 @@ async function ciNews(S,name){const k='ciNews:'+S,c=ciGet(k,600000);if(c)return 
   if(!A.length)A=pick(await jGet('https://cryptocurrency.cv/api/news?limit=50')).filter(x=>re.test(x.title||''));
   const out=A.map(x=>({t:String(x.title||'').slice(0,200),u:ciUrl(x.link||x.url),s:String(x.source||'').slice(0,40),d:x.pubDate||x.published_at||x.date||null})).filter(x=>x.t&&x.u).slice(0,10);
   if(out.length)ciPut(k,out);return out}
-async function ciLoad(force){if($('pgTrend').hidden)return;const S=ciBase();
+async function ciLoad(force){if($('pgTrend').hidden)return;vbLoad();const S=ciBase();
   // 24시간 시세는 1분에 한 번
   if(Date.now()-ciTkAt>60000||ciSym!==S){ciTkAt=Date.now();const sym=symbol;mkJ(`/fapi/v1/ticker/24hr?symbol=${sym}`).then(t=>{if(sym!==symbol)return;ciTk=t;ciDraw()})}
   if(ciBusy||(!force&&S===ciSym&&ciD))return ciDraw();
@@ -1172,6 +1173,67 @@ function ciDraw(){const box=$('ciRows');if(!box||$('pgTrend').hidden)return;cons
     const p=document.createElement('p');p.className='btd';p.style.margin='2px 0 4px';p.textContent=D.exN?`${D.src} 기준 ${D.exN}곳${D.exN>20?' 중 거래가 많은 20곳':''} · 숫자는 거래대금 비중${D.src==='코인게코'?' (코인게코가 보여 주는 거래쌍 기준)':''}`:'거래소 목록을 못 받았어요.';L.push(p);
     box.append(foldSec('ci:e','상장 거래소',L,D.exN?`${D.exN}곳`:''))}
 }
+
+// ── 종목 분석 > 매물대: 기간(7·30·90일) 동안 거래량을 가격 칸에 나눠 담은 분포 + 주요 매물대(POC · 가치 영역 70% · 거래가 몰린 봉우리 · 지금 가격 위아래 가장 가까운 매물대) ──
+// 봉 하나의 거래량은 고가~저가에 고르게 퍼졌다고 보고 나눔(차트 매물대와 같은 방식). 시장가 매수 거래량(테이커)으로 매수·매도 비중도 나눔
+const VB_P={'7':{iv:'15m',n:672,l:'7일'},'30':{iv:'1h',n:720,l:'30일'},'90':{iv:'4h',n:540,l:'90일'}},VB_N=32;
+let vbPer=(()=>{const v=lsGet('btcVbPer');return VB_P[v]?v:'30'})(),vbC=new Map(),vbBusy=false;
+async function vbLoad(force){const pg=$('pgTrend');if(!pg||pg.hidden||pg.dataset.pt!=='vp')return;
+  const P=VB_P[vbPer],k=symbol+'|'+vbPer,c=vbC.get(k);if(!force&&c&&Date.now()-c.at<300000)return vbDraw();
+  if(vbBusy)return;vbBusy=true;vbDraw();const sym=symbol,per=vbPer;let d=null;try{d=await klines('',P.iv)}catch(e){}vbBusy=false;
+  if(sym!==symbol||per!==vbPer)return vbLoad();
+  if(Array.isArray(d)&&d.length>20){const B=d.slice(-P.n).map(x=>({h:+x[2],l:+x[3],c:+x[4],v:+x[5],bv:+x[9]||0}));vbC.set(k,{at:Date.now(),B})}else vbC.set(k,{at:Date.now()-240000,B:null});vbDraw()}
+function vbCalc(B){let lo=Infinity,hi=-Infinity;B.forEach(b=>{if(b.l<lo)lo=b.l;if(b.h>hi)hi=b.h});if(!(hi>lo))return null;
+  const st=(hi-lo)/VB_N,v=Array(VB_N).fill(0),bv=Array(VB_N).fill(0);
+  B.forEach(b=>{const r=b.h-b.l,f=b.v?b.bv/b.v:0.5;if(r<=0){const k=Math.max(0,Math.min(VB_N-1,Math.floor((b.c-lo)/st)));v[k]+=b.v;bv[k]+=b.v*f;return}
+    const k0=Math.max(0,Math.floor((b.l-lo)/st)),k1=Math.min(VB_N-1,Math.floor((b.h-lo)/st));for(let k=k0;k<=k1;k++){const a=lo+k*st,ov=Math.min(a+st,b.h)-Math.max(a,b.l);if(ov>0){const x=b.v*ov/r;v[k]+=x;bv[k]+=x*f}}});
+  const tot=v.reduce((a,x)=>a+x,0),poc=v.indexOf(Math.max(...v));
+  // 가치 영역: POC에서 위아래로 더 많은 쪽을 붙여 가며 70%까지
+  let a=poc,b=poc,s=v[poc];while(s<tot*0.7&&(a>0||b<VB_N-1)){const up=b<VB_N-1?v[b+1]:-1,dn=a>0?v[a-1]:-1;if(up>=dn){b++;s+=v[b]}else{a--;s+=v[a]}}
+  // 봉우리: 양옆 2칸보다 크고 평균 이상인 칸
+  const avg=tot/VB_N,pk=[];for(let k=0;k<VB_N;k++){let ok=v[k]>=avg;for(let j=k-2;j<=k+2&&ok;j++)if(j!==k&&j>=0&&j<VB_N&&v[j]>v[k])ok=false;if(ok)pk.push(k)}
+  return{lo,st,v,bv,tot,poc,va:[a,b],pk:pk.sort((x,y)=>v[y]-v[x])}}
+function vbDraw(){const box=$('vbRows');if(!box||$('pgTrend').hidden)return;box.replaceChildren();
+  $('vbPer').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===vbPer));
+  const P=VB_P[vbPer],c=vbC.get(symbol+'|'+vbPer),msg=$('vbMsg');
+  if(!c||!c.B){msg.textContent=vbBusy||!c?'매물대를 계산하는 중이에요…':'봉을 못 불러왔어요. 잠시 뒤 다시 시도해요.';$('vbSum').textContent='—';return}
+  const R=vbCalc(c.B);if(!R){msg.textContent='계산할 봉이 모자라요.';return}msg.textContent='';
+  const lp=bars.length?bars[bars.length-1].c:c.B[c.B.length-1].c,mid=k=>R.lo+(k+0.5)*R.st,rng=k=>`${fmt(R.lo+k*R.st)} ~ ${fmt(R.lo+(k+1)*R.st)}`,pc=x=>(x>=0?'+':'')+x.toFixed(2)+'%',sh=k=>R.v[k]/R.tot*100;
+  const cur=Math.max(0,Math.min(VB_N-1,Math.floor((lp-R.lo)/R.st))),pocP=mid(R.poc),vah=R.lo+(R.va[1]+1)*R.st,val=R.lo+R.va[0]*R.st;
+  let above=0,below=0;for(let k=0;k<VB_N;k++){if(k>cur)above+=R.v[k];else if(k<cur)below+=R.v[k]}
+  // 요약
+  const pos=lp>vah?'가치 영역 위 (매물 적은 위쪽, 강세)':lp<val?'가치 영역 아래 (매물 적은 아래쪽, 약세)':'가치 영역 안 (거래가 몰린 박스권)';
+  $('vbSum').textContent=pos;$('vbSum').style.color=lp>vah?'var(--up)':lp<val?'var(--dn)':'var(--ink)';
+  $('vbSub').textContent=`${base()} · 최근 ${P.l} · ${P.iv} 봉 ${c.B.length}개 · 가격 ${VB_N}칸`;
+  // 분포 그림
+  const mx=Math.max(...R.v),g=document.createElement('div');g.className='vbg';
+  for(let k=VB_N-1;k>=0;k--){const r=document.createElement('div');r.className='vbr'+(k===R.poc?' poc':'')+(k>=R.va[0]&&k<=R.va[1]?' va':'')+(k===cur?' cur':'');
+    const p=document.createElement('span');p.className='vbp';p.textContent=k===R.poc||k===cur||(k%4===0&&Math.abs(k-R.poc)>1&&Math.abs(k-cur)>1)?fmt(mid(k)):'';
+    const w=document.createElement('span');w.className='vbw';const bw=R.v[k]/mx*100,bf=R.v[k]?R.bv[k]/R.v[k]:0.5;
+    const i1=document.createElement('i');i1.className='b';i1.style.width=(bw*bf).toFixed(1)+'%';const i2=document.createElement('i');i2.className='s';i2.style.width=(bw*(1-bf)).toFixed(1)+'%';w.append(i1,i2);
+    const t=document.createElement('span');t.className='vbt';t.textContent=k===R.poc?'POC':k===cur?'◀ 지금':'';r.append(p,w,t);g.append(r)}
+  const lg=document.createElement('p');lg.className='btd vblg';lg.innerHTML='<i class="b"></i>시장가 매수 <i class="s"></i>시장가 매도 <i class="va"></i>가치 영역 70% <i class="poc"></i>POC';
+  box.append(foldSec('vb:g','매물대 분포',[g,lg],P.l));
+  // 주요 매물대 정보
+  const L=[];const row=(k,v,col,sub)=>{const r=document.createElement('div');r.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;a.style.whiteSpace='nowrap';
+    if(sub){const sm=document.createElement('small');sm.textContent=sub;sm.style.cssText='display:block;color:var(--mute);font-size:11px';a.append(sm)}b.textContent=v;b.style.textAlign='right';b.style.whiteSpace='normal';if(col)b.style.color=col;r.append(a,b);L.push(r)};
+  row('지금 가격',fmt(lp));
+  row('POC (최대 매물대)',`${fmt(pocP)} · 지금 ${pc((pocP-lp)/lp*100)}`,'',`거래량 ${sh(R.poc).toFixed(1)}% · 가장 많이 거래된 가격`);
+  row('가치 영역 위 (VAH)',`${fmt(vah)} · 지금 ${pc((vah-lp)/lp*100)}`,'','거래량 70%가 몰린 구간의 위끝');
+  row('가치 영역 아래 (VAL)',`${fmt(val)} · 지금 ${pc((val-lp)/lp*100)}`,'','거래량 70%가 몰린 구간의 아래끝');
+  row('지금 가격 위 / 아래 매물',`${(above/R.tot*100).toFixed(0)}% / ${(below/R.tot*100).toFixed(0)}%`,above>below*1.5?'var(--dn)':below>above*1.5?'var(--up)':'','위 매물이 많으면 오를 때 팔려는 물량이 많아요');
+  const res=R.pk.filter(k=>k>cur).sort((a,b)=>a-b)[0],sup=R.pk.filter(k=>k<cur).sort((a,b)=>b-a)[0];
+  row('가장 가까운 위 매물대 (저항)',res!=null?`${fmt(mid(res))} · ${pc((mid(res)-lp)/lp*100)}`:'위에 큰 매물대 없음',res!=null?'var(--dn)':'var(--up)',res!=null?`거래량 ${sh(res).toFixed(1)}%`:'');
+  row('가장 가까운 아래 매물대 (지지)',sup!=null?`${fmt(mid(sup))} · ${pc((mid(sup)-lp)/lp*100)}`:'아래에 큰 매물대 없음',sup!=null?'var(--up)':'var(--dn)',sup!=null?`거래량 ${sh(sup).toFixed(1)}%`:'');
+  box.append(foldSec('vb:i','주요 매물대 정보',L));
+  // 큰 매물대 목록
+  const T=[];R.pk.slice(0,5).forEach((k,i)=>{const r=document.createElement('div');r.className='row';const a=document.createElement('span'),b=document.createElement('span');
+    const up=k>cur,on=k===cur,bf=R.v[k]?R.bv[k]/R.v[k]*100:50;a.textContent=`${i+1}. ${rng(k)}`;a.style.whiteSpace='normal';
+    const sm=document.createElement('small');sm.textContent=`거래량 ${sh(k).toFixed(1)}% · 시장가 매수 ${bf.toFixed(0)}%`;sm.style.cssText='display:block;color:var(--mute);font-size:11px';a.append(sm);
+    b.textContent=on?'지금 가격대':up?`저항 · ${pc((mid(k)-lp)/lp*100)}`:`지지 · ${pc((mid(k)-lp)/lp*100)}`;b.style.textAlign='right';b.style.whiteSpace='nowrap';b.style.color=on?'var(--brand)':up?'var(--dn)':'var(--up)';r.append(a,b);T.push(r)});
+  if(T.length)box.append(foldSec('vb:t','큰 매물대 (거래 많은 순)',T,`${Math.min(5,R.pk.length)}곳`));
+}
+function vbInit(){$('vbPer').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b||b.dataset.p===vbPer)return;vbPer=b.dataset.p;try{lsSet('btcVbPer',vbPer)}catch(x){}vbDraw();vbLoad()})}
 
 // ── 시황 분석 > 시장 데이터: 가격 변화·위치, 변동성·과열, 선물 심리(펀딩·미결제약정·롱숏 비율·테이커 매수 비율), 금 흐름 ──
 // 선물 심리 숫자는 바이낸스 공개 API에서 받음(시황 분석이 열려 있을 때만, 1분에 한 번). 나머지는 이미 불러온 일봉·신호 봉으로 계산
