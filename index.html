@@ -572,7 +572,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
       <label class="btd" for="compSeed" style="display:block;margin-bottom:6px">시작 시드 <input id="compSeed" inputmode="numeric" value="10,000"> USDT</label>
       <label class="btd" for="compMode" style="display:block;margin-bottom:6px">물량 정하는 방법 <select id="compMode"><option value="size">진입 비율 (시드×레버리지의 %)</option><option value="risk">손절 비율 (손실을 계좌의 %로 고정)</option></select></label>
       <label class="btd" for="compSize" id="compSizeL" style="display:block;margin-bottom:6px">매번 <span class="cbase">지금 계좌</span>×레버리지의 <input id="compSize" inputmode="decimal" value="10"> %로 진입</label>
-      <label class="btd" for="compPct" id="compPctL" style="display:block;margin-bottom:6px">매번 <span class="cbase">지금 계좌</span>의 <input id="compPct" inputmode="decimal" value="1"> %를 손절 금액으로 걸 때</label>
+      <label class="btd" for="compPct" id="compPctL" style="display:block;margin-bottom:6px">매번 <span class="cbase">지금 계좌</span>의 <input id="compPct" inputmode="decimal" value="1"> %를 손절 금액으로 걸 때 <small class="help" id="compPctTag" style="display:block"></small></label>
       <label class="btd" for="compLev" style="display:block">레버리지 (격리) <input id="compLev" inputmode="decimal" value="5"> 배</label>
       <p class="btd help" style="margin:8px 0 0">분석한 뒤에 바꿔도 아래 결과가 바로 다시 계산돼요. 고른 값은 기기에 저장돼요.</p>
     </div>
@@ -634,7 +634,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <div class="scroll"><table id="optTab" class="tab"></table></div>
         <p class="btd" id="optNote" style="margin-top:8px"></p>
         <div class="saverow"><button id="optApply" class="btn" type="button">적용·저장</button></div>
-        <p class="btd help" style="margin-top:8px">적용하면 이 종목 전용 설정에만 저장되고(전용 설정이 없으면 지금 값으로 새로 만들어요 · 다른 종목은 그대로) 과거 데이터 분석을 새 설정으로 다시 계산해요. 체크를 바꾸면 위 '추천' 칸이 체크한 값만으로 다시 계산돼요.</p>
+        <p class="btd help" style="margin-top:8px">적용하면 이 종목 설정에만 저장되고(다른 종목은 그대로) 과거 데이터 분석을 새 설정으로 다시 계산해요. 체크를 바꾸면 위 '추천' 칸이 체크한 값만으로 다시 계산돼요.</p>
       </div>
       <div class="saverow"><button id="optUndo" class="btn2" type="button" hidden>최적화 적용 전으로 되돌리기</button></div>
     </div>
@@ -748,7 +748,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <label class="crow" for="cSt"><span>손절가<small id="cStSub"></small></span><span><input id="cSt" inputmode="decimal"> USDT</span></label>
         <label class="crow" for="cSeed"><span>계좌</span><span><input id="cSeed" inputmode="decimal"> USDT</span></label>
         <label class="crow" for="cLev"><span>레버리지</span><span><input id="cLev" inputmode="decimal"> 배</span></label>
-        <label class="crow" for="cPct"><span>1R에 거는 돈<small>계좌의 %</small></span><span><input id="cPct" inputmode="decimal"> %</span></label>
+        <label class="crow" for="cPct"><span>1R에 거는 돈<small>계좌의 %</small><small id="cPctTag"></small></span><span><input id="cPct" inputmode="decimal"> %</span></label>
         </div>
         <div class="cout" id="cOut"></div>
         <p class="btd help" id="cNote" style="margin:8px 0"></p>
@@ -846,7 +846,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
     <div class="sethead"><b id="setTitle">설정</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="규칙마다 붙은 긴 설명 보이기·숨기기">설명</button></div>
     <p class="live" id="cfgInfo">모두 기본값이에요</p>
     <div id="cfgDiff" class="cfgdiff" hidden></div>
-    <label class="profbox" for="profOn"><span><b><span id="profNm">BTC</span> 전용 설정으로 따로 저장</b><small id="profSub">꺼져 있으면 이 종목도 공통 설정을 써요</small><small id="profList"></small></span><input type="checkbox" id="profOn"></label>
+    <p class="help" style="margin:10px 0 2px">설정은 종목마다 따로 저장돼요. 처음 보는 종목은 예전 공통 설정에서 시작해요.</p>
     <div class="tabs" id="setTabs" role="group" aria-label="설정 묶음" style="margin-top:8px"><button data-t="sw" aria-pressed="true">스윙</button><button data-t="day" aria-pressed="false">단타</button><button data-t="i" aria-pressed="false">보조지표</button><button data-t="a" aria-pressed="false">알람</button></div>
     <div data-tab="sw"><p class="rnote help">스윙(4시간봉) 규칙이에요. 규칙을 켜고 끄는 칸 바로 아래에 그 규칙의 숫자 값이 있어요. 기본값은 예전 스윙 동작 그대로예요. 저장하면 차트 신호·알람·과거 데이터 분석에 바로 반영돼요.</p><div id="cfgSw"></div></div>
     <div data-tab="day" hidden><div class="symst"><b><span id="symStNm">BTC</span>에서 쓸 단타 전략</b><small id="symStSub"></small><label class="profbox" for="symE180"><span><b>180선 단타 (롱·숏)</b></span><input type="checkbox" id="symE180"></label><label class="profbox" for="symEbo"><span><b>8일 신고가 돌파 롱</b></span><input type="checkbox" id="symEbo"></label><label class="profbox" for="symChop"><span><b>ADX 보완 CHOP 기준 (180선)</b><small id="symChopSub"></small></span><input type="number" id="symChop" min="0" max="100" step="1" inputmode="numeric" style="width:64px"></label></div><p class="rnote">단타(15분봉) 규칙이에요. 진입은 하나 이상 골라요. 필터·청산·자금관리는 켠 것이 모든 진입에 더해져요. 진입 규칙을 둘 다 켜면 포지션을 규칙마다 따로 들어요. 규칙 바로 아래에 그 규칙의 숫자 값이 있어요.</p><div id="cfgDay"></div></div>
@@ -927,7 +927,6 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
     <div class="topbar">
       <button id="symBtn" class="symbtn" aria-haspopup="dialog" title="종목 검색·즐겨찾기"><span id="symBtnT">비트코인 BTC</span></button>
       <span class="ptag mk" id="mkt"></span>
-      <span class="ptag" id="profTag" hidden title="이 종목은 설정을 따로 저장해요 (설정 맨 위에서 끄고 켜기)">전용 설정</span>
       <span class="sp"></span>
       <span class="pxmini" id="pxMini" aria-hidden="true"></span>
       <div class="seg" id="modeTabs" role="group" aria-label="매매 방식"><button data-m="swing" aria-pressed="true" title="4시간봉으로 계산한 추세 반전 신호, 며칠~몇 주 보유. 차트 시간대를 바꿔도 이 신호가 그 자리에 보여요">스윙</button><button data-m="day" aria-pressed="false" title="15분봉으로 계산한 180선 돌파 신호, 보통 반나절 안팎 보유. 차트 시간대를 바꿔도 이 신호가 그 자리에 보여요">단타</button></div>
@@ -987,7 +986,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=2"></script>
-<script src="app.js?v=151"></script>
+<script src="app.js?v=152"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
