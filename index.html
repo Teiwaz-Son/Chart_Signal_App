@@ -572,7 +572,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
       <label class="btd" for="compSeed" style="display:block;margin-bottom:6px">시작 시드 <input id="compSeed" inputmode="numeric" value="10,000"> USDT</label>
       <label class="btd" for="compMode" style="display:block;margin-bottom:6px">물량 정하는 방법 <select id="compMode"><option value="size">진입 비율 (시드×레버리지의 %)</option><option value="risk">손절 비율 (손실을 계좌의 %로 고정)</option></select></label>
       <label class="btd" for="compSize" id="compSizeL" style="display:block;margin-bottom:6px">매번 <span class="cbase">지금 계좌</span>×레버리지의 <input id="compSize" inputmode="decimal" value="10"> %로 진입</label>
-      <label class="btd" for="compPct" id="compPctL" style="display:block;margin-bottom:6px">매번 <span class="cbase">지금 계좌</span>의 <input id="compPct" inputmode="decimal" value="1"> %를 손절 금액으로 걸 때</label>
+      <label class="btd" for="compPct" id="compPctL" style="display:block;margin-bottom:6px">매번 <span class="cbase">지금 계좌</span>의 <input id="compPct" inputmode="decimal" value="1"> %를 손절 금액으로 걸 때 <small class="help" id="compPctTag" style="display:block"></small></label>
       <label class="btd" for="compLev" style="display:block">레버리지 (격리) <input id="compLev" inputmode="decimal" value="5"> 배</label>
       <p class="btd help" style="margin:8px 0 0">분석한 뒤에 바꿔도 아래 결과가 바로 다시 계산돼요. 고른 값은 기기에 저장돼요.</p>
     </div>
@@ -748,7 +748,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <label class="crow" for="cSt"><span>손절가<small id="cStSub"></small></span><span><input id="cSt" inputmode="decimal"> USDT</span></label>
         <label class="crow" for="cSeed"><span>계좌</span><span><input id="cSeed" inputmode="decimal"> USDT</span></label>
         <label class="crow" for="cLev"><span>레버리지</span><span><input id="cLev" inputmode="decimal"> 배</span></label>
-        <label class="crow" for="cPct"><span>1R에 거는 돈<small>계좌의 %</small></span><span><input id="cPct" inputmode="decimal"> %</span></label>
+        <label class="crow" for="cPct"><span>1R에 거는 돈<small>계좌의 %</small><small id="cPctTag"></small></span><span><input id="cPct" inputmode="decimal"> %</span></label>
         </div>
         <div class="cout" id="cOut"></div>
         <p class="btd help" id="cNote" style="margin:8px 0"></p>
