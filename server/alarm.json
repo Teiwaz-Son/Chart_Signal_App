@@ -20,6 +20,7 @@
   "click": "https://teiwaz-son.github.io/Chart_Signal_App/",
   "cfg": {},
   "near": 0.3,
+  "vola": 90,
   "early": true,
   "conf": true,
   "acct": {
