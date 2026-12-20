@@ -45,7 +45,7 @@ function mockKlines(url) {
 }
 
 async function push(e) {
-  const body = { topic: TOPIC, title: e.title, message: e.body + (usedSpot ? ' (현물 시세 기준)' : ''), tags: [e.kind === 'near' ? 'hourglass_flowing_sand' : e.kind === 'conf' ? 'white_check_mark' : e.kind === 'exit' ? 'checkered_flag' : e.d === 'up' ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'], priority: e.kind === 'exit' ? 3 : 4 };
+  const body = { topic: TOPIC, title: e.title, message: e.body + (usedSpot ? ' (현물 시세 기준)' : ''), tags: [e.kind === 'vola' ? 'zap' : e.kind === 'near' ? 'hourglass_flowing_sand' : e.kind === 'conf' ? 'white_check_mark' : e.kind === 'exit' ? 'checkered_flag' : e.d === 'up' ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'], priority: e.kind === 'exit' || e.kind === 'vola' ? 3 : 4 };
   // 알림을 누르면 앱이 그 종목·모드의 차트로 열림
   if (CFG.click) { const u = new URL(CFG.click); if (e.sym) { u.searchParams.set('s', e.sym); u.searchParams.set('m', e.day ? 'day' : 'swing'); } body.click = u.toString(); }
   if (DRY || !TOPIC) { console.log('[DRY]', JSON.stringify(body)); return; }
@@ -97,6 +97,15 @@ if (NEAR > 0 && CFG.modes.includes('day')) {
     for (const e of r.ev) { if (seen[e.key]) continue; seen[e.key] = Math.floor(nowS); await push(e); sent++; }
   }
   seen._near = st;
+}
+// 변동성 알람: 15분 변동성 (BTC 맞춤) 점수가 vola점을 위로 넘은 봉 (앱과 같은 함수, 기준−10 아래로 내려갔다 와야 다시)
+const VOLA = +CFG.vola || 0;
+if (VOLA > 0) {
+  for (const sym of CFG.syms) {
+    let ev = [];
+    try { ev = await page.evaluate(([s, t, b]) => window.chartVola(s, t, b), [sym, VOLA, back]); } catch (e) { console.log('vola fail', sym, e.message); continue; }
+    for (const e of ev) { if (seen[e.key]) continue; seen[e.key] = Math.floor(nowS); await push(e); sent++; }
+  }
 }
 if (process.env.TEST === '1') await push({ kind: 'test', d: 'up', key: 'test', title: '알람 서버 켜짐', body: `앱이 닫혀 있어도 이렇게 알려 드려요 · ${CFG.syms.length}종목 감시` });
 await browser.close();

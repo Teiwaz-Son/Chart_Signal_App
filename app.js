@@ -1478,7 +1478,7 @@ function alarmDraw(){const ul=$('alarmLog'),inf=$('alarmInfo');if(!ul)return;
   if(inf)inf.textContent=alarmOn?`켜짐 · ${dayOn?'단타 15분봉':'스윙 4시간봉'} · ${alarmCfg.syms.length}종목 감시${alarmLast?' · 마지막 검사 '+fmtT(alarmLast+KST):''}`:'꺼짐 (위 알람 켜기 버튼)';
   ul.replaceChildren();if(!alarmLog.length){const li=document.createElement('li');li.innerHTML='<span></span><span style="color:var(--mute)">아직 없음</span><span></span>';ul.append(li);return}
   alarmLog.slice(0,12).forEach(x=>{const li=document.createElement('li');li.style.cursor='pointer';const a=document.createElement('span'),b=document.createElement('span'),c=document.createElement('span');
-    a.className='tag';const nd=x.d==='up'?'롱':'숏';const xs=x.kind==='exit'&&/손절/.test(x.why||'');a.textContent=x.kind==='exit'?(xs?'손절':'청산'):x.kind==='near'?nd+' 임박':x.kind==='conf'?'● '+nd+' 확정':(x.d==='up'?'▲ ':'▼ ')+nd+(x.early?' 선진입':x.full?' 확정 진입':'');a.style.background=x.kind==='exit'?(xs?'#f6465d':x.d==='up'?'#00e5ff':'#c13cff'):x.kind==='near'?'#f0b90b':x.kind==='conf'?'#0ecb81':x.d==='up'?'#00e5ff':'#c13cff';a.style.color='#0b0e11';
+    a.className='tag';const nd=x.d==='up'?'롱':'숏';const xs=x.kind==='exit'&&/손절/.test(x.why||'');a.textContent=x.kind==='vola'?`⚡ 변동성 ${x.sc}`:x.kind==='exit'?(xs?'손절':'청산'):x.kind==='near'?nd+' 임박':x.kind==='conf'?'● '+nd+' 확정':(x.d==='up'?'▲ ':'▼ ')+nd+(x.early?' 선진입':x.full?' 확정 진입':'');a.style.background=x.kind==='vola'?'#ff9800':x.kind==='exit'?(xs?'#f6465d':x.d==='up'?'#00e5ff':'#c13cff'):x.kind==='near'?'#f0b90b':x.kind==='conf'?'#0ecb81':x.d==='up'?'#00e5ff':'#c13cff';a.style.color='#0b0e11';
     b.textContent=`${fmtT(x.t)} · ${nm(x.sym)} · ${x.mode}`;c.textContent=pfmt(x.p);li.append(a,b,c);
     if(x.kind==='in'&&x.seed){li.classList.add('alin');li.style.setProperty('--c',x.d==='up'?'#00e5ff':'#c13cff');const q=document.createElement('div');q.className='aldet';
       q.textContent=[`진입 ${pfmt(x.p)}`,x.st!=null?`손절 ${pfmt(x.st)}`:'손절 없음',x.sc!=null?`${x.sc}점`:'',`시드 ${cU(x.seed)} · ${+x.lev.toFixed(2)}배`,x.pos?`진입 금액 ${cU(x.pos)} USDT`:'',x.loss!=null?`손절 시 −${cU(x.loss)}`:''].filter(Boolean).join(' · ');li.append(q);
@@ -1548,6 +1548,27 @@ async function nearScan(){if(!alarmOn||!dayOn||!nearCfg.on||nearBusy)return;near
       const r=await nearOne(sym,nearCfg.pct,nearSt[sym]);nearSt[sym]=r.st;
       for(const e of r.ev){alarmLog.unshift({sym,day:true,mode:e.mode,t:e.t,kind:'near',d:e.d,p:e.p});alarmLog=alarmLog.slice(0,30);alarmNotify(e.title,e.body,e.key,e.d,{sym,day:true})}}
   }finally{nearBusy=false;nearSave();alarmSave();alarmDraw()}}
+// 변동성 알람: 15분 변동성 (BTC 맞춤) 점수가 기준(기본 90)을 위로 넘은 봉에서 알림. 방향은 알려 주지 않음.
+// 다시 알리려면 점수가 기준−10 아래로 내려갔다 와야 함. 백테스트(BTC 2019~2026): 90 넘을 때 하루 1번꼴, 다음 1시간 큰 움직임(상위 10%) 확률 36% (평소 10%), 움직임 1.55배. 봉 밀기·2017~19·코인 7개도 같음
+async function volaOne(sym,T,back){const k=await klinesOf(sym,'15m',1000);if(!k||k.length<700||typeof TA==='undefined'||!TA.byId('cvolx'))return [];
+  const now=Date.now(),B=k.filter(x=>x[6]<now).map(toBar);if(B.length<700)return [];
+  let s;try{s=TA.calc(TA.byId('cvolx'),B,{},{tz:0}).plots[0].d.map(v=>v&&typeof v==='object'?v.v:null)}catch(e){return []}
+  const n=B.length,t0=B[n-1].t-(back||0),ev=[];let arm=true;
+  for(let i=Math.max(1,n-200);i<n;i++){const v=s[i];if(v==null)continue;if(v<T-10)arm=true;
+    if(arm&&v>=T&&s[i-1]!=null&&s[i-1]<T){arm=false;if(B[i].t>=t0)ev.push({i,v})}}
+  return ev.map(({i,v})=>({kind:'vola',sym,day:true,mode:'단타',t:B[i].t,d:null,p:B[i].c,sc:Math.round(v),key:`vola|${sym}|${B[i].t}`,
+    title:`⚡ ${nm(sym)} 변동성 커짐`,body:`15분 변동성 (BTC 맞춤) 점수 ${Math.round(v)} (${T} 넘음) · ${fmtT(B[i].t)} 봉 · ${pfmt(B[i].c)}\n앞으로 1시간 크게 움직일 수 있어요 (방향은 몰라요)\nBTC 백테스트: 이럴 때 큰 움직임 확률 36% (평소 10%)`}))}
+window.chartVola=volaOne;
+let volaCfg={on:true,t:90},volaLast=0,volaBusy=false;
+try{const c=JSON.parse(lsGet('btcVola')||'null');if(c)volaCfg={on:c.on!==false,t:+c.t>=50&&+c.t<=99?+c.t:90}}catch(e){}
+const volaSave=()=>{try{lsSet('btcVola',JSON.stringify(volaCfg))}catch(e){}};
+async function volaScan(){if(!alarmOn||!volaCfg.on||volaBusy)return;volaBusy=true;
+  try{for(const sym of alarmCfg.syms){if(!alarmOn||!volaCfg.on)break;
+      for(const e of await volaOne(sym,volaCfg.t,1800)){if(alarmSeen.has(e.key))continue;alarmSeen.add(e.key);
+        alarmLog.unshift({sym,day:true,mode:e.mode,t:e.t,kind:'vola',d:null,p:e.p,sc:e.sc});alarmLog=alarmLog.slice(0,30);alarmNotify(e.title,e.body,e.key,null,{sym,day:true})}}
+  }finally{volaBusy=false;alarmSave();alarmDraw()}}
+function volaUi(){$('volaOn').checked=volaCfg.on;$('volaT').value=volaCfg.t}
+function volaRead(){volaCfg.on=$('volaOn').checked;const v=parseFloat(String($('volaT').value).replace(',','.'));if(v>=50&&v<=99)volaCfg.t=v;else $('volaT').value=volaCfg.t;volaSave()}
 // 신호 준비 상태 칸 (알람 탭): 지금 보는 종목, 3초에 한 번까지만 다시 계산
 let prepAt=0,prepTm=null;
 // 만들어지는 봉까지 넣은 단타 분석 (신호 준비 상태와 점수 칸이 같이 씀, 2.5초 안에는 다시 계산 안 함)
@@ -1609,7 +1630,8 @@ async function alarmScan(){
     }}finally{alarmBusy=false;alarmSave();jnSave();alarmDraw()}}
 function alarmTick(){if(!alarmOn)return;const P=dayOn?900:14400,now=Date.now()/1000,lc=Math.floor(now/P)*P;
   if(alarmLast!==lc&&now-lc>=8){alarmLast=lc;alarmScan()}
-  if(dayOn&&nearCfg.on&&now-nearLast>=180&&now-lc>=30){nearLast=now;nearScan()}}
+  if(dayOn&&nearCfg.on&&now-nearLast>=180&&now-lc>=30){nearLast=now;nearScan()}
+  {const q=Math.floor(now/900)*900;if(volaCfg.on&&volaLast!==q&&now-q>=8){volaLast=q;volaScan()}}}
 function alarmSet(on){alarmOn=on;$('alarmBtn').setAttribute('aria-pressed',on);$('alarmBtn').textContent=on?'🔔 알람 끄기':'🔔 알람 켜기';try{lsSet('btcAlarm',on?'1':'0')}catch(e){}
   clearInterval(alarmTimer);if(on){
     try{alarmCtx=alarmCtx||new (window.AudioContext||window.webkitAudioContext)();alarmCtx.resume&&alarmCtx.resume()}catch(e){}
@@ -3138,7 +3160,7 @@ function init(){
     if(q.has('s')||q.has('m'))history.replaceState(history.state,'',location.pathname+location.hash)}catch(e){}
   {let v=null;try{v=lsGet('btcIv')}catch(e){}interval=IVS.some(x=>x[0]===v)?v:modeIv()} // 처음엔 모드 봉 그대로
   dayUi();$('ivBar').addEventListener('click',e=>{const b=e.target.closest('[data-iv]');if(b)setIv(b.dataset.iv)});setInterval(sigPoll,15e3);
-  try{adxOn=lsGet('btcAdx')!=='0';scpOn=lsGet('btcScp')!=='0'}catch(e){}$('adxBtn').setAttribute('aria-pressed',adxOn);$('scpBtn').setAttribute('aria-pressed',scpOn);adxLayout();scpLayout();$('mcAdd').addEventListener('click',()=>{mcPick='new';symOpen(true)});try{if(lsGet('btcSplit')==='1')sideSet(true)}catch(e){}alarmPanel();nearUi();$('nearOn').addEventListener('change',nearRead);$('nearPct').addEventListener('change',nearRead);$('alarmCfg').addEventListener('change',alarmCfgRead);$('alarmAdd').addEventListener('click',()=>{const v=String($('alarmIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;const sym=/USDT$/.test(v)?v:v+'USDT';if(!alarmCfg.syms.includes(sym))alarmCfg.syms.push(sym);$('alarmIn').value='';alarmSave();alarmPanel();alarmDraw()});$('alarmTest').addEventListener('click',alarmTestRun);try{if(lsGet('btcAlarm')==='1')alarmSet(true);else alarmDraw()}catch(e){}
+  try{adxOn=lsGet('btcAdx')!=='0';scpOn=lsGet('btcScp')!=='0'}catch(e){}$('adxBtn').setAttribute('aria-pressed',adxOn);$('scpBtn').setAttribute('aria-pressed',scpOn);adxLayout();scpLayout();$('mcAdd').addEventListener('click',()=>{mcPick='new';symOpen(true)});try{if(lsGet('btcSplit')==='1')sideSet(true)}catch(e){}alarmPanel();nearUi();$('nearOn').addEventListener('change',nearRead);$('nearPct').addEventListener('change',nearRead);volaUi();$('volaOn').addEventListener('change',volaRead);$('volaT').addEventListener('change',volaRead);$('alarmCfg').addEventListener('change',alarmCfgRead);$('alarmAdd').addEventListener('click',()=>{const v=String($('alarmIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;const sym=/USDT$/.test(v)?v:v+'USDT';if(!alarmCfg.syms.includes(sym))alarmCfg.syms.push(sym);$('alarmIn').value='';alarmSave();alarmPanel();alarmDraw()});$('alarmTest').addEventListener('click',alarmTestRun);try{if(lsGet('btcAlarm')==='1')alarmSet(true);else alarmDraw()}catch(e){}
   cfgBuild();{let c=null;try{c=JSON.parse(lsGet('btcCfg')||'null');const a=JSON.parse(lsGet('btcAdxCfg')||'null');if(a&&!c)c={adxN:a.n,adxMin:a.min};if(c){if(c.dayMaD==null&&c.maD!=null)c.dayMaD=c.maD;if(c.dayAdxMin==null&&c.adxMin!=null)c.dayAdxMin=c.adxMin}}catch(e){}cfgApply(c||{},false);maUi()} // 예전 공통값은 15분 필터에도 그대로 이어받음
   ['setBtn','setBtnTop'].forEach(id=>$(id).addEventListener('click',()=>cfgOpen(true)));menuInit();jnInit();sigInit();$('setClose').addEventListener('click',()=>cfgOpen(false));
   $('cfgReset').addEventListener('click',()=>{CFG.forEach(c=>cfgPut(c,$('cfg_'+c.k),cfgDef(c)));['sw','day'].forEach(k=>$('maTog_'+k).checked=true);cfgSubUi();cfgMark()});$('cfgSave').addEventListener('click',cfgSave);
