@@ -56,7 +56,10 @@ async function push(e) {
 const browser = await chromium.launch(process.env.CHROME_CHANNEL ? { channel: process.env.CHROME_CHANNEL } : {});
 const page = await browser.newPage();
 page.on('pageerror', e => console.log('PAGEERROR', e.message));
-await page.addInitScript(c => { localStorage.setItem('btcCfg', JSON.stringify(c.cfg || {})); if (c.acct) localStorage.setItem('btcCalcAcct', JSON.stringify(c.acct)); localStorage.setItem('btcVp', '0'); localStorage.setItem('btcNet', '0'); localStorage.setItem('btcHm', '0'); }, CFG);
+await page.addInitScript(c => { localStorage.setItem('btcCfg', JSON.stringify(c.cfg || {})); if (c.acct) localStorage.setItem('btcCalcAcct', JSON.stringify(c.acct)); localStorage.setItem('btcVp', '0'); localStorage.setItem('btcNet', '0'); localStorage.setItem('btcHm', '0');
+  // 앱 설정 > 알람 > '알람 서버용 설정 복사'로 받은 저장값 (종목별 필터·이평·전략 켜기 등). 앱은 다른 종목을 계산할 때 그 종목 값(btcP.<종목>.btcCfg)을 씀
+  for (const [k, v] of Object.entries(c.ls || {})) if (/^btc[A-Za-z0-9.]*$/.test(k) && typeof v === 'string') localStorage.setItem(k, v);
+}, CFG);
 await page.route('**/*', async route => {
   const url = route.request().url(), u = new URL(url);
   if (u.hostname === 'app.local') {
