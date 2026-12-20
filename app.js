@@ -540,7 +540,16 @@ const SYM_CFG_DEF={ZECUSDT:{boSl:3,boD:6,adxN:10,dayBelowL:10}};
 const SYM_CFG_KEYS=[...new Set(Object.values(SYM_CFG_DEF).flatMap(Object.keys))];
 const cfgDef=(c,s=symbol)=>{const o=SYM_CFG_DEF[s];return o&&o[c.k]!=null?o[c.k]:c.d};
 const cfgEff=(c,s=symbol)=>{const v=cfgV[c.k];return v===c.d?cfgDef(c,s):v};
-function symCfgUse(s){SYM_CFG_KEYS.forEach(k=>{const c=CFG.find(x=>x.k===k);if(c&&cfgV[k]!=null)c.set(cfgEff(c,s))})}
+// 다른 종목을 계산할 때(알림·신호 성공 확률 등) 그 종목에 저장한 설정 전체(btcP.<종목>.btcCfg·이평 필터 켜기)를 잠깐 씀. 지금 보는 종목이면 화면 설정으로 되돌림
+let profSym=null,profKeep=null;
+function symCfgUse(s){if(!Object.keys(cfgV).length)return;
+  if(s===viewSym){if(profKeep){maOn=profKeep.maOn;maOnD=profKeep.maOnD;profKeep=null}if(profSym!=null&&profSym!==viewSym)CFG.forEach(c=>c.set(cfgEff(c,s)));else SYM_CFG_KEYS.forEach(k=>{const c=CFG.find(x=>x.k===k);if(c)c.set(cfgEff(c,s))});profSym=s;return}
+  if(!profKeep)profKeep={maOn,maOnD};
+  const g=k=>{const v=localStorage.getItem('btcP.'+s+'.'+k);return v==null?localStorage.getItem(k):v};let o=null;
+  try{o=JSON.parse(g('btcCfg')||'null');const a=JSON.parse(g('btcAdxCfg')||'null');if(a&&!o)o={adxN:a.n,adxMin:a.min};if(o){if(o.dayMaD==null&&o.maD!=null)o.dayMaD=o.maD;if(o.dayAdxMin==null&&o.adxMin!=null)o.dayAdxMin=o.adxMin}}catch(e){o=null}
+  o=o||{};CFG.forEach(c=>{const v=cfgFix(c,o[c.k]!=null?o[c.k]:c.d);c.set(v===c.d?cfgDef(c,s):v)});
+  try{maOn=g('btcMa30')!=='0';const d=g('btcMa30d');maOnD=d==null?maOn:d!=='0'}catch(e){}
+  profSym=s}
 const SYM_STRAT_DEF={ETHUSDT:{e180:0},XRPUSDT:{e180:0},POLUSDT:{e180:0},SOLUSDT:{e180:0},ADAUSDT:{e180:0},DOTUSDT:{ebo:0}};
 let symStratV={};try{symStratV=JSON.parse(localStorage.getItem('btcSymStrat')||'{}')||{}}catch(e){}
 const symStrat=(s=symbol)=>{const d=SYM_STRAT_DEF[s]||{},u=symStratV[s]||{},g=k=>u[k]!=null?!!u[k]:d[k]!=null?!!d[k]:true;return{e180:g('e180'),ebo:g('ebo'),def:{e180:d.e180!=null?!!d.e180:true,ebo:d.ebo!=null?!!d.ebo:true}}};
@@ -660,7 +669,7 @@ const devRe=up=>up?DAY_DEV_RL:DAY_DEV_RS,devOk=(g,up)=>{if(up?g<0:g>0)return tru
 function dayScore(ch,bo,volOk){let sc=bo?DAY_W.buf:0,tot=DAY_W.buf;ch.forEach(x=>{const w=DAY_W[x.id==='m30'?'side':x.id]||0;tot+=w;if(x.ok||(volOk&&x.id==='vol'))sc+=w});return tot?sc/tot*100:100}
 function nearStep(fired,x,pos,pct){const on=!pos&&x.fresh&&x.go&&x.dist<=pct/100;
   if(fired)return{fire:false,fired:!(pos||!x.fresh||x.dist>2*pct/100)};return{fire:on,fired:on}}
-function dayAnalyse(B,opt){const ss=symStrat(),e=R_E180,b=R_EBO,vs=viewSym;R_E180=e&&ss.e180;R_EBO=b&&ss.ebo;if(symbol!==vs)symCfgUse(symbol);try{return dayAnalyse0(B,opt)}finally{R_E180=e;R_EBO=b;if(symbol!==vs)symCfgUse(vs)}}
+function dayAnalyse(B,opt){const ps=profSym??viewSym,sw=symbol!==ps;if(sw)symCfgUse(symbol);const ss=symStrat(),e=R_E180,b=R_EBO;R_E180=e&&ss.e180;R_EBO=b&&ss.ebo;try{return dayAnalyse0(B,opt)}finally{R_E180=e;R_EBO=b;if(sw)symCfgUse(ps)}}
 function dayAnalyse0(B,opt){
   // opt.live: 마지막 봉은 아직 만들어지는 봉 → 거래는 그 앞 봉까지만 계산하고, 마지막 봉으로 '신호 준비 상태'(prep)를 만듦
   // opt.near: 과거 봉마다 '신호 임박'이 켜진 순간을 모음 (임박 기준 %)
@@ -713,8 +722,8 @@ function dayAnalyse0(B,opt){
     for(const up of [true,false]){let tp=trig(j,up),ch=chk(k,up,'180',tp),go,sc=null,nb=false;const fresh=up?c[j-1]<=ma[j-1]*U:c[j-1]>=ma[j-1]*L;
       if(DAY_SC>=100)go=ch.every(x=>x.ok||x.id==='vol'); // 거래량은 봉이 닫혀야 알 수 있어서 통과한다고 봄
       else{sc=dayScore(ch,true,false);if(dayScore(ch,false,true)>=DAY_SC-1e-9){tp=trig(j,up,true);nb=true;go=true}else go=dayScore(ch,true,true)>=DAY_SC-1e-9} // 0.3% 돌파 없이도 점수가 되면 180선 자체가 진입가
-      const dist=up?(tp-px)/px:(px-tp)/px;
-      out.push({d:up?'up':'down',tp,dist,fresh,checks:ch,pass:ch.filter(x=>x.ok).length,sc,go,nb,miss:DAY_SC<100?dayMiss(ch,!nb,true):[]})}
+      const dist=up?(tp-px)/px:(px-tp)/px,tb=trig(j,up),bo=tb!=null&&(up?px>tb:px<tb),bd=tb!=null?(up?(tb-px)/px:(px-tb)/px):null;
+      out.push({d:up?'up':'down',tp,dist,bo,bd,fresh,checks:ch,pass:ch.filter(x=>x.ok).length,sc,go,nb,miss:DAY_SC<100?dayMiss(ch,!nb,true):[]})}
     return out};
   const NL=opt.live?N-1:N,nearEv=[],nearSt={up:false,down:false};
   for(let i=R_E180?DAY_N+20:30;i<NL;i++){
@@ -1592,7 +1601,7 @@ function prepDraw(force){if($('pgTrend').hidden)return;const now=Date.now();
     hs.textContent=q.full?'확정 진입':q.cf?`선진입 · ${fmtT(q.cf).slice(-5)} 확정됨`:'선진입 · 확정 기다림';hs.className=q.full||q.cf?'go':'';h.append(hb,hs);w.append(h);
     const n=document.createElement('div');n.className='prepck soft';n.innerHTML='<span></span>';n.firstChild.textContent=q.full||q.cf?`${fmtT(q.t)} 진입 · ${fmt(q.en)}`:`남은 조건: ${q.miss.length?q.miss.join(', '):'거래량 (봉이 닫힐 때 확인)'}`;w.append(n);box.append(w)}
   pr.sides.forEach(x=>{const up=x.d==='up',w=document.createElement('div');w.className='prepside';w.style.setProperty('--c',up?'#00e5ff':'#c13cff');
-    const h=document.createElement('div');h.className='preph';const hb=document.createElement('b');hb.textContent=up?'롱':'숏';const hs=document.createElement('small');hs.textContent=x.sc!=null?(x.go?(x.miss.length?'진입가에서 마감하면 선진입':'진입가에서 마감하면 확정 진입'):'진입가에서도 점수 모자람'):`조건 ${x.pass}/${x.checks.length} 통과`;if(x.sc!=null&&x.go)hs.className='go';h.append(hb,hs);
+    const h=document.createElement('div');h.className='preph';const hb=document.createElement('b');hb.textContent=up?'롱':'숏';const hs=document.createElement('small');hs.textContent=x.sc!=null?(x.go?(x.miss.length?'진입가에서 마감하면 선진입':'진입가에서 마감하면 확정 진입'):'진입가에서도 점수 모자람'):`조건 ${x.pass+(x.bo?1:0)}/${x.checks.length+1} 통과`;if(x.sc!=null&&x.go)hs.className='go';h.append(hb,hs);
     const tg=document.createElement('div');tg.className='preptg';const tl=document.createElement('b');tl.textContent=`진입가 ${fmt(x.tp)} ${up?'위로':'아래로'} 마감`;const ts=document.createElement('small');ts.textContent=x.nb?`${DAY_N}선 (점수가 돼서 ${+(DAY_BUF*100).toFixed(2)}% 돌파 없이도 진입)`:`${DAY_N}선보다 ${+(DAY_BUF*100).toFixed(2)}% ${up?'위':'아래'}`;tl.append(ts);
     const tr=document.createElement('span');tr.className='pd';tr.textContent=x.dist>=0?`${up?'+':'−'}${(x.dist*100).toFixed(2)}% 남음`:'진입가 넘음';const tn=document.createElement('small');tn.textContent=`지금 ${fmt(px)}`;tr.append(tn);tg.append(tl,tr);
     const bar=document.createElement('div');bar.className='prepbar';const bi=document.createElement('i');bi.style.width=Math.round(Math.max(0,Math.min(1,1-x.dist/0.02))*100)+'%';bar.append(bi);w.append(h);
@@ -1606,7 +1615,9 @@ function prepDraw(force){if($('pgTrend').hidden)return;const now=Date.now();
     w.append(tg,bar);
     if(x.sc!=null&&x.go&&x.miss.length){const n=document.createElement('div');n.className='prepck soft';n.innerHTML='<span></span>';n.firstChild.textContent=`확정까지 남은 조건: ${x.miss.join(', ')}`;n.firstChild.style.color='var(--up)';w.append(n)}
     if(!x.fresh){const n=document.createElement('div');n.className='prepck soft';n.innerHTML='<span></span>';n.firstChild.textContent=`직전 봉이 이미 진입가 ${up?'위':'아래'}에서 닫혔어요. 한 번 ${up?'아래로':'위로'} 돌아왔다가 다시 ${up?'올라야':'내려야'} 신호가 나요`;n.firstChild.style.color='var(--warn)';w.append(n)}
-    const wt=DAY_W.buf+x.checks.reduce((a,c)=>a+(DAY_W[c.id==='m30'?'side':c.id]||0),0),pts=c=>x.sc!=null?` · ${Math.round((DAY_W[c.id==='m30'?'side':c.id]||0)/wt*100)}점`:'';
+    const wt=DAY_W.buf+x.checks.reduce((a,c)=>a+(DAY_W[c.id==='m30'?'side':c.id]||0),0),pts=c=>` · ${Math.round((DAY_W[c.id==='m30'?'side':c.id]||0)/wt*100)}점`;
+    {const row=document.createElement('div');row.className='prepck '+(x.bo?'ok':'no');const a1=document.createElement('span'),a2=document.createElement('span');a1.textContent=`진입가 돌파 (${DAY_N}선 ${+(DAY_BUF*100).toFixed(2)}% ${up?'위':'아래'})`+pts({id:'buf'});a2.textContent=x.bo?'넘음':x.bd!=null?`${up?'+':'−'}${(x.bd*100).toFixed(2)}% 남음`:'—';
+      const sm=document.createElement('small');sm.textContent='지금 가격 기준';a1.append(sm);row.append(a1,a2);w.append(row)}
     x.checks.forEach(c=>{const row=document.createElement('div');row.className='prepck '+(c.ok?'ok':'no');const a1=document.createElement('span'),a2=document.createElement('span');a1.textContent=c.lab+pts(c);a2.textContent=c.val;
       if(c.id==='vol'){const sm=document.createElement('small');sm.textContent='지금 봉 기준 · 봉이 닫힐 때까지 늘어요';a1.append(sm)}
       if(c.id==='side'||c.id==='dev'){const sm=document.createElement('small');sm.textContent='진입가 기준';a1.append(sm)}
