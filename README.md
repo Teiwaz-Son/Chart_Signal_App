@@ -51,7 +51,6 @@
 - `econ.js` 경제 일정(FOMC·CPI·고용지표·PCE·네 마녀의 날·옵션 만기)과 시황 분석의 주의 띠
 - `ta.js` 트레이딩뷰 기본 보조지표 계산 (한 종목 시세만으로 계산되는 것 전부)과 그룹 종합 지표
 - `manifest.webmanifest` 앱 이름·아이콘 정보
-- `news.js` 차트 아래 실시간 코인 뉴스 띠 ([cryptocurrency.cv](https://cryptocurrency.cv) 무료 뉴스, 1분마다 갱신, 고른 종목 기사 먼저)
 - `sw.js` 인터넷이 끊겨도 앱 화면이 열리게 해 주는 파일 (시세는 항상 새로 받음)
 - `icons/` 앱 아이콘
 - `vendor/` 차트 라이브러리 [lightweight-charts](https://github.com/tradingview/lightweight-charts) 4.1.3 (Apache-2.0)

@@ -7,7 +7,6 @@ interval='4h';
 // 그 종목에 아직 저장한 값이 없으면 예전 공통 값(접두어 없는 키)을 시작값으로 읽음
 // 켜지 않은 종목은 지금처럼 모두 같은 공통 설정을 씀
 const PK=new Set(['btcCfg','btcAdxCfg','btcMyMa','btcMyOn','btcShow','btcNetCfg','btcNet','btcAdx','btcEarly','btcVp','btcHm','btcMpoc','btcMa30','btcMa30d','btcTa']);
-const profHas=s=>true; // 예전 '전용 설정' 스위치는 없앰: 늘 종목별
 const lsKey=k=>PK.has(k)?'btcP.'+symbol+'.'+k:k;
 function lsGet(k){const v=localStorage.getItem(lsKey(k));return v==null&&PK.has(k)?localStorage.getItem(k):v}
 function lsSet(k,v){localStorage.setItem(lsKey(k),v)}
@@ -32,15 +31,7 @@ function ma200(B,N=200){
   B.forEach((b,i)=>{const D=dayOf(b.t);while(k+1<daily.length&&dayOf(daily[k+1].t)<D)k++;if(k>=0)out[i]=dm[k]});
   return out;
 }
-// 200주선: 4시간봉이 속한 주(월요일 UTC 0시 시작)의 직전까지 마감된 주봉 200개 종가 평균 (참고용, 신호와 무관)
-// 선물은 2019년 9월부터라 기록이 짧아서, 현물 주봉이 있으면 현물로 계산
 const weekOf=t=>Math.floor(((t-KST)/86400+3)/7); // 1970-01-01은 목요일 → 월요일 기준 주 번호
-function ma200w(B){
-  const out=Array(B.length).fill(null);if(weekly.length<200)return out;
-  const wm=sma(weekly.map(b=>b.c),200);let k=-1;
-  B.forEach((b,i)=>{const W=weekOf(b.t);while(k+1<weekly.length&&weekOf(weekly[k+1].t)<W)k++;if(k>=0)out[i]=wm[k]});
-  return out;
-}
 // 내 이평선: 사용자가 고른 이동평균(4시간/일/주 기준, 단순/지수, 기간, 색, 굵기). 표시용이라 신호와 무관
 // 일·주 기준은 4시간봉이 속한 날·주의 직전까지 마감된 봉으로만 계산 (다시 그려지지 않음)
 const MY_DEF=[{tf:'1d',kind:'S',n:20,color:'#ff6b9d',w:1,on:true},{tf:'1w',kind:'S',n:200,color:'#2ecc71',w:2,on:true}],MY_MAX=10,TF_NM={'4h':'4시간','1d':'일','1w':'주'};
@@ -1044,7 +1035,7 @@ function nowCard(a,B){
     row(`일봉 ${MD}일선`,`${d>=0?'위':'아래'} ${Math.abs(d*100).toFixed(1)}%${dev>0?(farMa?` · ${+(dev*100).toFixed(1)}% 넘게 멂, 진입 건너뜀${re>0?` (${+(re*100).toFixed(1)}%부터 다시 진입)`:''}`:re>0&&Math.abs(d)>=re?` · ${+(re*100).toFixed(1)}% 넘게 멂, 다시 진입 허용`:` · ${+(dev*100).toFixed(1)}% 이내`):''}`,farMa?C.w:d>=0?C.up:C.dn)}
   // ADX·DI
   cur=G.b;
-  const adUp=ad!=null&&adP!=null&&ad>adP+0.5,adDn=ad!=null&&adP!=null&&ad<adP-0.5,spread=(pd-md)*fs;
+  const spread=(pd-md)*fs;
   row('+DI / −DI',`${pd.toFixed(1)} / ${md.toFixed(1)} · ${pd>=md?'매수':'매도'} 쪽이 ${Math.abs(pd-md).toFixed(1)} 앞섬`,pd>=md?C.up:C.dn);
   row('거래량',`20봉 평균의 ${vr.toFixed(1)}배`,vr<1.2?C.m:'');
   // 돌파 힘: 약한 돌파(A 패턴) 표시 3가지
@@ -2809,10 +2800,6 @@ function symStratSet(){const s=symbol,ss=symStrat(),v={e180:$('symE180').checked
   symStratUi();if(bars.length){render();head();btStale()}}
 function profUi(){symStratUi()}
 function toast(m){const t=$('toast');if(!t)return;t.textContent=m;t.classList.remove('tlong');t.style.background='';t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3000)}
-// 맨 위 메뉴 바: 스크롤해도 종목과 함께 늘 보임. 화면 안 카드로 이동하거나 페이지·설정을 엶
-function menuGo(el){if(!el)return;if($('chartWrap').classList.contains('fs'))setFs(false);
-  const y=el.getBoundingClientRect().top+scrollY-$('stick').offsetHeight-8;scrollTo({top:Math.max(0,y),behavior:'smooth'});
-  el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
 // 메뉴 페이지: 한 번에 하나만 열림, 휴대폰 뒤로 가기로 닫힘
 let pgCur=null;
 function pgOpen(id,fromPop){if(pgCur===id)return;const prev=pgCur;
