@@ -1622,10 +1622,12 @@ function prepDraw(force){if($('pgTrend').hidden)return;const now=Date.now();
     w.append(tg,bar);
     if(x.sc!=null&&x.go&&x.miss.length){const n=document.createElement('div');n.className='prepck soft';n.innerHTML='<span></span>';n.firstChild.textContent=`확정까지 남은 조건: ${x.miss.join(', ')}`;n.firstChild.style.color='var(--up)';w.append(n)}
     if(!x.fresh){const n=document.createElement('div');n.className='prepck soft';n.innerHTML='<span></span>';n.firstChild.textContent=`직전 봉이 이미 진입가 ${up?'위':'아래'}에서 닫혔어요. 한 번 ${up?'아래로':'위로'} 돌아왔다가 다시 ${up?'올라야':'내려야'} 신호가 나요`;n.firstChild.style.color='var(--warn)';w.append(n)}
-    const wt=DAY_W.buf+x.checks.reduce((a,c)=>a+(DAY_W[c.id==='m30'?'side':c.id]||0),0),pts=c=>` · ${Math.round((DAY_W[c.id==='m30'?'side':c.id]||0)/wt*100)}점`;
-    {const row=document.createElement('div');row.className='prepck '+(x.bo?'ok':'no');const a1=document.createElement('span'),a2=document.createElement('span');a1.textContent=`진입가 돌파 (${DAY_N}선 ${+(DAY_BUF*100).toFixed(2)}% ${up?'위':'아래'})`+pts({id:'buf'});a2.textContent=x.bo?'넘음':x.bd!=null?`${up?'+':'−'}${(x.bd*100).toFixed(2)}% 남음`:'—';
+    const wOf=c=>DAY_W[c.id==='m30'?'side':c.id]||0,all=[{id:'buf'},...x.checks],wt=all.reduce((a,c)=>a+wOf(c),0),raw=all.map(c=>wt?wOf(c)/wt*100:0),al=raw.map(Math.floor); // 배점: 합이 100이 되게 큰 나머지부터 1점씩
+    {let left=wt?100-al.reduce((a,b)=>a+b,0):0;raw.map((v,i)=>[v-al[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0){al[i]++;left--}})}
+    const pts=(c,ok)=>{const v=al[all.indexOf(c)]??0;return ` · ${ok?v:0}/${v}점`};
+    {const row=document.createElement('div');row.className='prepck '+(x.bo?'ok':'no');const a1=document.createElement('span'),a2=document.createElement('span');a1.textContent=`진입가 돌파 (${DAY_N}선 ${+(DAY_BUF*100).toFixed(2)}% ${up?'위':'아래'})`+pts(all[0],x.bo);a2.textContent=x.bo?'넘음':x.bd!=null?`${up?'+':'−'}${(x.bd*100).toFixed(2)}% 남음`:'—';
       const sm=document.createElement('small');sm.textContent='지금 가격 기준';a1.append(sm);row.append(a1,a2);w.append(row)}
-    x.checks.forEach(c=>{const row=document.createElement('div');row.className='prepck '+(c.ok?'ok':'no');const a1=document.createElement('span'),a2=document.createElement('span');a1.textContent=c.lab+pts(c);a2.textContent=c.val;
+    x.checks.forEach(c=>{const row=document.createElement('div');row.className='prepck '+(c.ok?'ok':'no');const a1=document.createElement('span'),a2=document.createElement('span');a1.textContent=c.lab+pts(c,c.ok);a2.textContent=c.val;
       if(c.id==='vol'){const sm=document.createElement('small');sm.textContent='지금 봉 기준 · 봉이 닫힐 때까지 늘어요';a1.append(sm)}
       if(c.id==='side'||c.id==='dev'){const sm=document.createElement('small');sm.textContent='진입가 기준';a1.append(sm)}
       row.append(a1,a2);w.append(row)});
