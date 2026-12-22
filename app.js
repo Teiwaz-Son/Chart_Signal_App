@@ -3072,8 +3072,12 @@ function fxMap(){if(!FX.raw||!bars.length)return null;const mk=FX.at+'|'+bars.le
   const iv=ivSec(interval),al=a=>{const o=Array(bars.length).fill(null);let j=-1;bars.forEach((b,i)=>{const e=b.t-KST+iv;while(j+1<a.length&&a[j+1][0]<e)j++;if(j>=0)o[i]=a[j][1]});return o};
   FX.mp={fr:al(FX.raw.fr),oi:al(FX.raw.oi),ls:al(FX.raw.ls),tk:al(FX.raw.tk)};FX.mk=mk;return FX.mp}
 function fxNote(){if(FX.err)return' · '+FX.err;if(!FX.raw)return' · 선물 데이터 받는 중';const o=FX.raw.oi[0]||FX.raw.tk[0];if(!o)return'';const d=Math.max(1,Math.round((Date.now()/1000-o[0])/86400));return` · 최근 ${d}일 (바이낸스가 30일까지만 줘요)`}
+// 긴 기간 트릭스는 3중 EMA라 앞쪽 봉이 모자라면 값과 시그널 교차가 틀어짐 → 기간의 6.5배가 될 때까지 예전 봉을 더 받음 (실패하면 10초 뒤 다시)
+let taWarmAt=0;
+function taWarm(on){const s=on.find(s=>s.id==='trix');if(!s||!bars.length||bars.length>=s.p.n*6.5||oldDone||loadingOld||Date.now()-taWarmAt<10e3)return;
+  taWarmAt=Date.now();const my=token,n=bars.length;loadOlder().then(()=>{if(my===token&&bars.length>n){taWarmAt=0;taDraw()}})}
 function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||!window.TA)return;
-  const on=taSt.filter(s=>s.on);if(on.some(s=>s.id==='cbp'))cbEnsure();if(on.some(s=>s.id==='cfut'))fxEnsure();[...taObj.keys()].forEach(id=>{if(!on.some(s=>s.id===id))taDrop(id)});
+  const on=taSt.filter(s=>s.on);if(on.some(s=>s.id==='cbp'))cbEnsure();if(on.some(s=>s.id==='cfut'))fxEnsure();taWarm(on);[...taObj.keys()].forEach(id=>{if(!on.some(s=>s.id===id))taDrop(id)});
   on.forEach(st=>{const x=TA.byId(st.id);let o=taObj.get(st.id);
     if(!o){o={ser:[],hl:null,res:null};if(!x.ov)Object.assign(o,taPane(x));taObj.set(st.id,o)}
     const r=bars.length?TA.calc(x,bars,st.p,{tz:KST,cb:x.id==='cbp'?cbMap():null,fx:x.id==='cfut'?fxMap():null}):{plots:[]};o.res=r;
