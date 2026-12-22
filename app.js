@@ -212,7 +212,7 @@ function sideSet(on){splitOn=on;$('splitBtn').setAttribute('aria-pressed',on);$(
 
 // ── 설정 화면: 스윙·단타 규칙과 보조지표로 나눠 관리 (기본값 = 백테스트로 검증한 값). 기기에 저장 ──
 // k: 저장 이름, t: 탭(f 필터 · i 보조지표), g: 묶음, l: 이름, d: 기본값, lo/hi/st: 입력 범위, u: 단위, set: 값 적용, tog: 묶음 위에 이평 필터 켜기 칸(sw 스윙 · day 단타)
-let DI_SM=1,ADX_N=14,ADX_S=14,SW_N=350,SW_G=60,SW_MA=450,SW_BAND=0.05,DAY_N=180,DAY_BUF=0.003,DAY_DEV=0.05,DAY_DEV_RL=0,DAY_DEV_RS=0,DAY_SIDE_L=0,DAY_SIDE_S=0,DAY_FAR_L=0,DAY_MA_D=30,DAY_ADX_MIN=22,
+let DI_SM=1,ADX_N=14,ADX_S=14,SW_N=350,SW_G=60,SW_MA=450,SW_BAND=0.08,DAY_N=180,DAY_BUF=0.003,DAY_DEV=0.05,DAY_DEV_RL=0,DAY_DEV_RS=0,DAY_SIDE_L=0,DAY_SIDE_S=0,DAY_FAR_L=0,DAY_MA_D=30,DAY_ADX_MIN=22,
   R_E180=true,R_EVB=false,R_FADX=true,R_FDEV=true,R_FDI=true,R_FTRIX=true,TRIX_N=15,R_XSTOP=true,HS_K=2,R_FVOL=true,VOL_K=1.5,R_XHOLD=true,HOLD_E=4,R_XHR=true,HR_GAP=5,R_XAV=true,AV_T=35,AV_D=2,AV_F=0.3,AV_MIN=3,AV_R2=0,AV_F2=0.5,AV_R3=0,AV_F3=0.7,R_FS100=true,S100_N=100,DAY_SC=90,DAY_SCV=90,R_EARLY=true,R_MADD=true,VB_K=0.5,VB_SL=0.75,VB_MAX=0,VB_WIN=16,PYR_R=1,PYR_SZ=0.5,PYR_MAX=1,
   R_EBO=true,BO_D=8,BO_X=4,BO_MA=50,BO_SL=1,BO_SZ=50,BO_DEV=0,SV_P=0.6,VX_S=40,VX_L=80; // 8일 신고가 돌파 롱 (단타와 따로 포지션)
 const FB='신고가 돌파 롱 (단타와 따로)',FS='트릭스·이평선 (스윙)',F15='15분 필터 (단타)',FV='변동성 돌파 · 추가 진입 (단타)',RG={e:'단타 · 진입',f:'단타 · 필터',x:'단타 · 청산 (더하기)',m:'단타 · 자금관리'};
@@ -228,7 +228,7 @@ function dayWtxt(ks){const tot=ks.reduce((a,k)=>a+DAY_W[k],0),raw=ks.map(k=>DAY_
 const CFG=[
   {k:'swN',t:'f',g:FS,l:'트릭스 단기이동평균',d:350,lo:2,hi:1000,st:1,u:'일',x:'일봉 종가로 계산한 트릭스 기간. 트릭스가 시그널을 위로 뚫으면 롱 신호, 아래로 뚫으면 숏 신호',set:v=>SW_N=v},
   {k:'swG',t:'f',g:FS,l:'트릭스 Signal',d:60,lo:1,hi:500,st:1,u:'일',x:'트릭스의 지수 이동평균 기간',set:v=>SW_G=v},
-  {k:'swBand',t:'f',g:FS,l:'이평선에서 이 거리 안이면 진입',d:5,lo:0,hi:100,st:0.5,u:'%',x:'트릭스 신호가 난 뒤 일봉 종가가 아래 이평선의 위아래 이 % 안에 있으면 신호 방향으로 진입. 신호 하나에 한 번만. 0 = 거리를 안 보고 신호 즉시 진입',set:v=>SW_BAND=v/100},
+  {k:'swBand',t:'f',g:FS,l:'이평선에서 이 거리 안이면 진입',d:8,lo:0,hi:100,st:0.5,u:'%',x:'트릭스 신호가 난 뒤 일봉 종가가 아래 이평선의 위아래 이 % 안에 있으면 신호 방향으로 진입. 신호 하나에 한 번만. 0 = 거리를 안 보고 신호 즉시 진입',set:v=>SW_BAND=v/100},
   {k:'swMa',t:'f',g:FS,l:'진입·청산 이평선 (단순 이동평균)',d:450,lo:2,hi:1000,st:1,u:'일',x:'진입 거리를 재는 선. 일봉 종가가 이 선을 포지션 반대쪽으로 뚫으면 청산. 진입할 때 이미 반대쪽이면 선을 한 번 넘어온 뒤부터 적용',set:v=>SW_MA=v},
   {k:'dayMaD',t:'f',g:F15,l:'이평 필터 · 일봉 이평 기간',d:30,lo:2,hi:400,st:1,u:'일',set:v=>DAY_MA_D=v},
   {k:'dayDev',t:'f',g:F15,l:'이평 필터 · 이평선 이격거리 기준 진입 제외(롱/숏 모두)',d:5,lo:0,hi:50,st:0.5,u:'% 초과',x:'롱은 이평 위로, 숏은 이평 아래로 이 % 넘게 멀면 진입 안 함 (0 = 안 씀). 반대쪽(롱은 이평 아래, 숏은 이평 위)은 7-2·7-3이 정함',set:v=>DAY_DEV=v/100},
@@ -543,7 +543,7 @@ async function loadMacro(){
 }
 // ── 스윙 모드 (일봉 트릭스 · 450일선) ──
 // 방향: 일봉 트릭스(단기 350)가 시그널(60)을 위로 뚫으면 롱 신호, 아래로 뚫으면 숏 신호 (차트에 노란 점)
-// 진입: 신호가 난 봉부터, 일봉 종가가 450일선 ±5%(SW_BAND) 안인 첫 봉에서 신호 방향으로. 신호 하나에 한 번만, 반대 신호가 나면 기다리던 것은 취소
+// 진입: 신호가 난 봉부터, 일봉 종가가 450일선 ±8%(SW_BAND) 안인 첫 봉에서 신호 방향으로. 신호 하나에 한 번만, 반대 신호가 나면 기다리던 것은 취소
 // 청산: 트릭스 반대 신호 또는 일봉 종가가 450일 단순이동평균을 포지션 반대쪽으로 뚫을 때. 450일선으로 청산한 뒤엔 다음 트릭스 신호까지 쉼
 // 진입할 때 이미 450일선 반대쪽이면 그대로 들어가고, 선을 한 번 넘어온 뒤(arm)부터 450일선 청산을 적용. 그 전엔 손절선 없음(st = null)
 // 트릭스 식은 보조지표(ta.js trix)와 같음. 지수 이동평균을 세 번 겹쳐서 자료 앞부분 값은 믿을 수 없어 기간×3 + 시그널(1,110일)이 지난 뒤부터 신호를 냄
