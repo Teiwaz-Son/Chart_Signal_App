@@ -3,7 +3,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Chart Signal</title>
-<meta name="claude:search" content="비트코인 등 바이낸스 코인을 골라 볼 수 있는 실시간 캔들 차트에 추세 반전 신호를 화살표로 표시하는 페이지. 반전이 확정된 봉은 색이 바뀌고 화살표와 함께 진입선과 손절선이 그어지며, 과거 데이터로 규칙을 검증하는 표가 있다. 바이낸스 공개 시세를 받아 4시간봉 전용 트레이딩 차트 형태.">
+<meta name="claude:search" content="비트코인 등 바이낸스 코인을 골라 볼 수 있는 실시간 캔들 차트에 추세 반전 신호를 화살표로 표시하는 페이지. 반전이 확정된 봉은 색이 바뀌고 화살표와 함께 진입선과 손절선이 그어지며, 과거 데이터로 규칙을 검증하는 표가 있다. 바이낸스 공개 시세를 받아 일봉(스윙)·15분봉(단타) 신호를 보여주는 트레이딩 차트 형태.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b0e11">
@@ -685,9 +685,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <div class="row"><span>VWAP (일간)</span><span id="rVw">—</span></div>
         <div class="row"><span>지금 가격 위치</span><span id="rPos" style="white-space:normal;text-align:right">—</span></div>
         <div class="row"><span>추세 힘 (ADX)</span><span id="rAdx">—</span></div>
-        <div class="row"><span>펀딩·금 필터</span><span id="rMac" style="white-space:normal;text-align:right">—</span></div>
         <div class="row"><span>다음 진입 신호</span><span id="rNext" style="text-align:right">—</span></div>
-        <div class="row"><span>조기 진입</span><span id="rEarly" style="white-space:normal;text-align:right">—</span></div>
       </div>
       <div class="card" id="nowCard" data-ptab="off" hidden>
         <h2>지금 상황 분석 <small>봉이 닫힐 때마다 갱신</small></h2>
@@ -709,7 +707,6 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <div class="row"><span>진입가</span><span id="pen">—</span></div>
         <div class="row"><span>손절가</span><span id="pst">—</span></div>
         <div class="row"><span>신호봉 POC</span><span id="ppoc">—</span></div>
-        <div class="row"><span>추가 진입</span><span id="padd" style="white-space:normal;text-align:right">—</span></div>
         <div class="row"><span>상태</span><span id="pres">—</span></div>
         <div class="row"><span>화면에 불러온 기간 성적</span><span id="pstat">—</span></div>
       </div>
@@ -856,13 +853,12 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
     <div id="cfgDiff" class="cfgdiff" hidden></div>
     <p class="help" style="margin:10px 0 2px">설정은 종목마다 따로 저장돼요. 처음 보는 종목은 예전 공통 설정에서 시작해요.</p>
     <div class="tabs" id="setTabs" role="group" aria-label="설정 묶음" style="margin-top:8px"><button data-t="sw" aria-pressed="true">스윙</button><button data-t="day" aria-pressed="false">단타</button><button data-t="i" aria-pressed="false">보조지표</button><button data-t="a" aria-pressed="false">알람</button></div>
-    <div data-tab="sw"><p class="rnote help">스윙(4시간봉) 규칙이에요. 규칙을 켜고 끄는 칸 바로 아래에 그 규칙의 숫자 값이 있어요. 기본값은 예전 스윙 동작 그대로예요. 저장하면 차트 신호·알람·과거 데이터 분석에 바로 반영돼요.</p><div id="cfgSw"></div></div>
+    <div data-tab="sw"><p class="rnote help">스윙(일봉) 규칙이에요. 일봉 트릭스가 시그널을 뚫는 쪽으로 진입하고, 트릭스 반대 신호가 나오거나 일봉 종가가 450일선을 포지션 반대쪽으로 뚫으면 청산해요. 저장하면 차트 신호·알람·과거 데이터 분석에 바로 반영돼요.</p><div id="cfgSw"></div></div>
     <div data-tab="day" hidden><div class="symst"><b><span id="symStNm">BTC</span>에서 쓸 단타 전략</b><small id="symStSub"></small><label class="profbox" for="symE180"><span><b>180선 단타 (롱·숏)</b></span><input type="checkbox" id="symE180"></label><label class="profbox" for="symEbo"><span><b>8일 신고가 돌파 롱</b></span><input type="checkbox" id="symEbo"></label><label class="profbox" for="symChop"><span><b>ADX 보완 CHOP 기준 (180선)</b><small id="symChopSub"></small></span><input type="number" id="symChop" min="0" max="100" step="1" inputmode="numeric" style="width:64px"></label></div><p class="rnote">단타(15분봉) 규칙이에요. 진입은 하나 이상 골라요. 필터·청산·자금관리는 켠 것이 모든 진입에 더해져요. 진입 규칙을 둘 다 켜면 포지션을 규칙마다 따로 들어요. 규칙 바로 아래에 그 규칙의 숫자 값이 있어요.</p><div id="cfgDay"></div></div>
     <div data-tab="i" hidden>
     <h3>차트에 표시 <span class="live">누르면 바로 켜지고 꺼져요</span></h3>
     <div class="indtog" id="indTog">
-      <button data-a="ma30" id="ma30Btn" aria-pressed="true" title="지금 보는 쪽(4시간 또는 15분)의 이평 필터 켜기·끄기. 켜면 이평선 위 롱만·아래 숏만(너무 멀면 건너뜀). 4시간은 손절도 종가 이평 이탈. 값은 ⚙ 설정 > 필터">이평 필터</button>
-      <button data-a="early" id="earlyBtn" aria-pressed="true" title="4시간봉 마감 전에 1시간봉으로 돌파를 먼저 잡는 조기 진입 표시">조기 진입</button>
+      <button data-a="ma30" id="ma30Btn" aria-pressed="true" title="단타 이평 필터 켜기·끄기. 켜면 일봉 이평선 위 롱만·아래 숏만(너무 멀면 건너뜀). 값은 ⚙ 설정 > 단타">이평 필터</button>
       <button data-a="adx" id="adxBtn" aria-pressed="true" title="차트 아래에 추세 힘(ADX)과 +DI·−DI 선. 노란 점선 20 이상이면 진입 허용">ADX</button>
       <button data-a="scp" id="scpBtn" aria-pressed="true" title="단타 15분봉에서 차트 아래에 롱·숏 진입 점수 선. 노란 점선(선진입 기준)과 초록 점선(100, 확정). 마지막 봉은 지금 가격으로 계속 바뀜">신호 점수</button>
       <button data-a="vp" id="vpBtn" aria-pressed="true" title="캔들마다 거래가 가장 많았던 가격에 흰 선">최대 거래 가격</button>
@@ -950,12 +946,12 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
       <span class="ptag mk" id="mkt"></span>
       <span class="sp"></span>
       <span class="pxmini" id="pxMini" aria-hidden="true"></span>
-      <div class="seg" id="modeTabs" role="group" aria-label="매매 방식"><button data-m="swing" aria-pressed="true" title="4시간봉으로 계산한 추세 반전 신호, 며칠~몇 주 보유. 차트 시간대를 바꿔도 이 신호가 그 자리에 보여요">스윙</button><button data-m="day" aria-pressed="false" title="15분봉으로 계산한 180선 돌파 신호, 보통 반나절 안팎 보유. 차트 시간대를 바꿔도 이 신호가 그 자리에 보여요">단타</button></div>
+      <div class="seg" id="modeTabs" role="group" aria-label="매매 방식"><button data-m="swing" aria-pressed="true" title="일봉 트릭스·450일선으로 계산한 큰 추세 신호, 몇 달~몇 년 보유. 차트 시간대를 바꿔도 이 신호가 그 자리에 보여요">스윙</button><button data-m="day" aria-pressed="false" title="15분봉으로 계산한 180선 돌파 신호, 보통 반나절 안팎 보유. 차트 시간대를 바꿔도 이 신호가 그 자리에 보여요">단타</button></div>
       <button type="button" id="setBtnTop" class="ico" hidden title="필터·보조지표·이평선·알람 설정, 종목별 따로 저장" aria-label="설정"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><i class="dotn" id="setDotTop" hidden></i></button>
     </div>
   </div>
   <header class="pxhead">
-    <h1 hidden><span id="symName" hidden>비트코인</span><span id="tfName">4시간봉 반전 신호</span></h1>
+    <h1 hidden><span id="symName" hidden>비트코인</span><span id="tfName">스윙 신호 (일봉)</span></h1>
     <div class="pxl">
       <div class="price" id="px">—</div>
       <div class="pxsub"><span class="chg" id="chg"></span></div>
@@ -1007,7 +1003,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=5"></script>
-<script src="app.js?v=160"></script>
+<script src="app.js?v=161"></script>
 <script src="econ.js?v=1"></script>
 
 </html>

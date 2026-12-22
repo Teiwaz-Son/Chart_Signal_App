@@ -40,8 +40,9 @@ function mockKlines(url) {
   const src = mcache[s] || (mcache[s] = fs.readFileSync(f, 'utf8').trim().split('\n').map(l => l.split(',').map(Number)));
   const P = IV[iv], out = []; let cur = null;
   for (const r of src) { const t = Math.floor(r[0] / P) * P; if (!cur || cur[0] !== t) { cur = [t, r[1], r[2], r[3], r[4], r[5]]; out.push(cur); } else { cur[2] = Math.max(cur[2], r[2]); cur[3] = Math.min(cur[3], r[3]); cur[4] = r[4]; cur[5] += r[5]; } }
-  const end = +process.env.MOCK_END || Infinity;
-  return out.filter(x => x[0] + P <= end).slice(-lim).map(x => [x[0], ...x.slice(1).map(String), x[0] + P - 1]);
+  const end = +process.env.MOCK_END || Infinity, st = +u.searchParams.get('startTime') || 0, en = +u.searchParams.get('endTime') || Infinity;
+  const r = out.filter(x => x[0] + P <= end && x[0] >= st && x[0] <= en);
+  return (st ? r.slice(0, lim) : r.slice(-lim)).map(x => [x[0], ...x.slice(1).map(String), x[0] + P - 1]);
 }
 
 async function push(e) {
