@@ -182,7 +182,7 @@ const X=[
 {id:'smi',n:'SMI 에르고딕 지표',e:'SMI Ergodic Indicator',g:'osc',p:[P('s','짧은 기간',5),P('l','긴 기간',20),P('g','시그널',5)],f:(B,p)=>{const e=tsi(S(B).c,p.s,p.l);return{plots:[L('SMI',e,C.b),L('시그널',ema(e,p.g),C.o)],hl:[0]}}},
 {id:'smio',n:'SMI 에르고딕 오실레이터',e:'SMI Ergodic Oscillator',g:'osc',p:[P('s','짧은 기간',5),P('l','긴 기간',20),P('g','시그널',5)],f:(B,p)=>{const e=tsi(S(B).c,p.s,p.l);return{plots:[H('',z((a,b)=>a-b,e,ema(e,p.g)),updn)],hl:[0]}}},
 // 나무증권 앱 트릭스 설정 화면과 같은 칸·색. 매매 신호 = TRIX가 시그널을 뚫은 봉 (마감된 봉만)
-{id:'trix',n:'트릭스 TRIX',e:'TRIX',g:'osc',p:[len(60,'단기이동평균'),P('g','Signal',300),{...P('mk','TRIX 매매 신호 보기 (1=켬)',1,0,1),hide:1}],
+{id:'trix',n:'트릭스 TRIX',e:'TRIX',g:'osc',p:[len(350,'단기이동평균'),P('g','Signal',60),{...P('mk','TRIX 매매 신호 보기 (1=켬)',1,0,1),hide:1}],
  f:(B,p)=>{const e=ema(ema(ema(S(B).c.map(Math.log),p.n),p.n),p.n),t=chg(e).map(v=>N(v)?null:v*10000),g=ema(t,p.g),mk=[];
   if(p.mk)for(let i=2;i<B.length-1;i++){const a=t[i-1]-g[i-1],b=t[i]-g[i];if(a<=0&&b>0)mk.push({i,up:true});else if(a>=0&&b<0)mk.push({i,up:false})}
   return{plots:[L('TRIX',t,'#FF0010',1),L('시그널',g,'#BF00FF',1)],hl:[0],mk}}},
