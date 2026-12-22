@@ -228,7 +228,7 @@ function dayWtxt(ks){const tot=ks.reduce((a,k)=>a+DAY_W[k],0),raw=ks.map(k=>DAY_
   raw.map((v,i)=>[v-fl[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0){fl[i]++;left--}});return ks.map((k,i)=>[k,fl[i]]).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${DAY_WN[k]} ${v}`).join(' · ')}
 const CFG=[
   {k:'swBand',t:'f',g:FS,l:'이평선에서 이 거리 안이면 진입',d:8,lo:0,hi:100,st:0.5,u:'%',x:'트릭스 신호가 난 뒤 일봉 종가가 아래 이평선의 위아래 이 % 안에 있으면 신호 방향으로 진입. 신호 하나에 한 번만. 0 = 거리를 안 보고 신호 즉시 진입',set:v=>SW_BAND=v/100},
-  {k:'swMa',t:'f',g:FS,l:'진입·청산 이평선 (단순 이동평균)',d:450,lo:2,hi:1000,st:1,u:'일',x:'진입 거리를 재는 선. 일봉 종가가 이 선을 포지션 반대쪽으로 뚫으면 청산. 진입할 때 이미 반대쪽이면 선을 한 번 넘어온 뒤부터 적용',set:v=>SW_MA=v},
+  {k:'swMa',t:'f',g:FS,l:'진입·청산 이평선 (단순 이동평균)',d:450,lo:2,hi:1000,st:1,u:'일',x:'진입 거리를 재는 선. 일봉 종가가 이 선을 포지션 반대쪽으로 뚫으면 청산. 진입할 때 이미 반대쪽이면 선을 한 번 넘어온 뒤부터 적용. 값은 신호 계산에만 쓰고 차트에 선은 안 그림 (선을 보려면 보조지표에서 이평선 추가)',set:v=>SW_MA=v},
   {k:'dayMaD',t:'f',g:F15,l:'이평 필터 · 일봉 이평 기간',d:30,lo:2,hi:400,st:1,u:'일',set:v=>DAY_MA_D=v},
   {k:'dayDev',t:'f',g:F15,l:'이평 필터 · 이평선 이격거리 기준 진입 제외(롱/숏 모두)',d:5,lo:0,hi:50,st:0.5,u:'% 초과',x:'롱은 이평 위로, 숏은 이평 아래로 이 % 넘게 멀면 진입 안 함 (0 = 안 씀). 반대쪽(롱은 이평 아래, 숏은 이평 위)은 7-2·7-3이 정함',set:v=>DAY_DEV=v/100},
   {k:'dayBelowL',t:'f',g:F15,l:'이평 필터 · 이평선 아래에서 롱 진입 허용 거리',d:20,lo:0,hi:100,st:0.5,u:'% 이상',x:'이평 아래로 이 % 이상 떨어졌을 때 롱 허용 (0 = 이평 위에서만). 이평 아래 0%~이 % 사이에선 롱 안 함',set:v=>DAY_SIDE_L=-v/100},
@@ -844,11 +844,12 @@ function render(){
   const SS=ivSec(modeIv()),ki=bars.map(b=>leT(sb,bEnd(b.t)-SS)),kt=ki.map(j=>j>=0?sb[j].t:null);
   candle.setData(bars.map(b=>{const o={time:b.t,open:b.o,high:b.h,low:b.l,close:b.c};const p=paint[b.t];if(p){o.color=p;o.wickColor=p;o.borderColor=p}return o}));
   ohlcMain();
-  {const M=a.ma180;d180S.applyOptions({title:`${dayOn?DAY_N:SW_MA}${dayOn?'선':'일선'}`});d180S.setData(M?bars.map((b,i)=>M[ki[i]]==null?{time:b.t}:{time:b.t,value:M[ki[i]]}):[])}
+  // 스윙 이평선(SW_MA)은 신호·청산 계산에만 쓰고 안 그림. 그 선을 따라가는 손절선도 마찬가지 (선은 보조지표에서 켠 것만)
+  {const M=dayOn?a.ma180:null;d180S.applyOptions({title:`${DAY_N}선`});d180S.setData(M?bars.map((b,i)=>M[ki[i]]==null?{time:b.t}:{time:b.t,value:M[ki[i]]}):[])}
   adxDraw();scpDraw(true);
   lastA=a;markDraw();nowCard(a,closed);posScore(closed);ciLoad();mktDraw();
   const sv=new Map(),ev=new Map(),first=new Set();
-  a.trades.forEach(x=>{const end=x.xt||Infinity,ft=dispOf(x.t);if(ft!=null)first.add(ft);bars.forEach((b,i)=>{const k=kt[i];if(k!=null&&k>=x.t&&k<=end&&(k<end||!x.xt||!a.trades.some(y=>y.t===end))){const q=x.stl&&x.stl[k]!=null?x.stl[k]:dayOn?x.st:null;if(q!=null)sv.set(b.t,q);ev.set(b.t,x.en)}})});
+  a.trades.forEach(x=>{const end=x.xt||Infinity,ft=dispOf(x.t);if(ft!=null)first.add(ft);bars.forEach((b,i)=>{const k=kt[i];if(k!=null&&k>=x.t&&k<=end&&(k<end||!x.xt||!a.trades.some(y=>y.t===end))){const q=!dayOn?null:x.stl&&x.stl[k]!=null?x.stl[k]:x.st;if(q!=null)sv.set(b.t,q);ev.set(b.t,x.en)}})});
   // 선 시리즈는 빈 칸을 건너뛰고 다음 점과 이어 그리므로, 다음 거래 시작 점으로 이어지는 구간은 투명하게 (대각선 방지)
   const seg=m=>{const out=bars.map(b=>m.has(b.t)?{time:b.t,value:m.get(b.t)}:{time:b.t});let nextFirst=false;
     for(let i=out.length-1;i>=0;i--){const o=out[i];if(o.value===undefined)continue;if(nextFirst)o.color='rgba(0,0,0,0)';nextFirst=first.has(o.time)}return out};
@@ -863,7 +864,7 @@ function render(){
    const mid=ma!=null&&!up&&!dn,mu=mid&&vv>ma;rp.textContent=ma==null?'200일선 데이터 부족':up?'둘 다 위 · 롱이 순방향':dn?'둘 다 아래 · 숏이 순방향':mu?'사이 · VWAP이 위라 롱이 순방향':'사이 · VWAP이 아래라 숏이 순방향';rp.style.color=up||mu?'var(--up)':'var(--dn)';if(ma==null)rp.style.color='var(--mute)';}
   plines.forEach(p=>candle.removePriceLine(p));plines=[];
   const T=a.cur,live=T&&!T.res,pc=x=>{const d=(x-T.en)/T.en*100;return ` (${d>=0?'+':''}${d.toFixed(2)}%)`};
-  {const sl=!!live&&T.st!=null;stopS.applyOptions({lastValueVisible:sl,title:sl?'손절':''})};entS.applyOptions({lastValueVisible:!!live,title:live?'진입':''});
+  {const sl=dayOn&&!!live&&T.st!=null;stopS.applyOptions({lastValueVisible:sl,title:sl?'손절':''})};entS.applyOptions({lastValueVisible:!!live,title:live?'진입':''});
   const pl=$('plan');
   if(T){pl.textContent=(T.d==='up'?'롱 (매수)':'숏 (매도)')+' · '+fmtT(T.t);pl.style.color=T.d==='up'?'#00e5ff':'#c13cff';
     const pa=$('pal');pa.textContent=T.side+' (위험 1배)';pa.style.color=T.al?'var(--up)':T.side==='역방향'?'var(--warn)':'var(--mute)';$('pen').textContent=fmt(T.en);$('pst').textContent=!dayOn?(T.st==null?`${SW_BOTH?'트릭스가 반대로 돈 뒤부터 '+SW_MA+'일선':SW_MA+'일선을 넘은 뒤부터'} (지금 ${fmt(a.sw.ma[a.sw.ma.length-1])})`:`${SW_MA}일선 ${fmt(T.st)}${pc(T.st)}${T.res?'':' · 일봉 종가 이탈 시'}`):(DAY_N+'선 '+(T.d==='up'?'−':'+')+(+(DAY_BUF*100).toFixed(2))+'% ')+fmt(T.st)+pc(T.st)+(!T.res?' · 종가 이탈 시':'');$('pres').textContent=T.res?T.res+(T.why?' ('+T.why+')':''):'진행 중';}
