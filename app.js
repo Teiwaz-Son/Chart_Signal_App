@@ -82,7 +82,8 @@ function myPanel(){
     const q=f=>r.querySelector(`[data-f="${f}"]`);q('on').checked=d.on;q('tf').value=d.tf;q('kind').value=d.kind;q('n').value=d.n;q('color').value=d.color;q('w').value=d.w;box.append(r)});
   $('myAdd').disabled=myEd.l.length>=MY_MAX;$('my200').checked=myEd.s200;$('myVw').checked=myEd.vw;
 }
-function myApply(rebuild){myMA=myMA.map(myFix);mySave();if(rebuild)myBuildSeries();else{myMA.forEach((d,j)=>myS[j]&&myS[j].applyOptions({title:myName(d),color:d.color,lineWidth:d.w,visible:d.on&&myOn}));maS.applyOptions({visible:show200&&myOn});vwS.applyOptions({visible:showVw&&myOn})}myDraw();myEd=null;myPanel()}
+function myApply(rebuild){myMA=myMA.map(myFix);mySave();if(rebuild)myBuildSeries();else{myMA.forEach((d,j)=>myS[j]&&myS[j].applyOptions({title:myName(d),color:d.color,lineWidth:d.w,visible:d.on&&myOn}));maS.applyOptions({visible:show200&&myOn});vwS.applyOptions({visible:showVw&&myOn})}myDraw();myEd=null;myPanel();
+  if(bars.length&&dyPages()>1&&daily.length<dyNeed()){const my=token;loadDaily(dyPages()).then(d=>{if(my===token&&d.length>daily.length){daily=d;render()}})}}
 async function loadWeekly(){
   for(const mk of ['spot','futures']){const d=await klines('','1w',mk);if(d&&d.length)return d.filter(x=>x[6]<Date.now()).map(toBar)}
   return [];
@@ -1893,6 +1894,8 @@ async function swingK(sym,mk,tries=3){const key=sym+'|'+mk;let H=swC[key];
   else{H=await back();if(!H||!H.length)return null}
   return swC[key]=futCut(sym,H)}
 function showMarket(){const m=$('mkt');m.textContent=market==='futures'?'선물':'현물';m.title=market==='futures'?'바이낸스 선물 시세':'바이낸스 현물 시세';m.style.color=market==='futures'?'var(--warn)':'var(--mute)'}
+// 내 이평선에 긴 일 기준(예: 1400일)이 있으면 일봉을 그만큼 더 받음 (한 번에 1000개)
+const dyNeed=()=>Math.max(0,...myMA.filter(d=>d.on&&d.tf==='1d').map(d=>d.n))+400,dyPages=()=>Math.max(1,Math.ceil(dyNeed()/1000));
 async function loadDaily(pages=1){
   let all=[],end='';
   for(let k=0;k<pages;k++){const d=await klinesR(end,'1d',3);if(!d||!d.length)break;all=d.filter(x=>x[6]<Date.now()).map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}
@@ -2777,7 +2780,7 @@ async function load(){
   if(my!==token)return;
   if(!data){const f=await klines('',interval,'spot');if(my!==token)return;if(f&&f.length){market='spot';data=f}}
   showMarket();
-  const [dd,wk,sg]=await Promise.all([loadDaily(1),loadWeekly(),sameIv()?null:loadSig(ivSec(interval)>ivSec(modeIv())?3:1)]);
+  const [dd,wk,sg]=await Promise.all([loadDaily(dyPages()),loadWeekly(),sameIv()?null:loadSig(ivSec(interval)>ivSec(modeIv())?3:1)]);
   if(my!==token)return;
   daily=dd;weekly=wk;sbars=sg||[];
   if(!data){$('msg').textContent=`${symbol} 시세를 불러오지 못했어요. 종목 이름이 맞는지, 인터넷이 연결됐는지 확인해 주세요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.`;setLive('off','연결 안 됨');if(allV)allFail();return}
@@ -2800,7 +2803,7 @@ function applyBar(my,b){
   if(my!==token)return;
   const last=bars[bars.length-1];if(last&&b.t<last.t)return;
   if(last&&last.t===b.t){bars[bars.length-1]=b;candle.update({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c});taSoon();if(ohlcT==null||ohlcT===b.t)ohlcMain()}
-  else{const nd=last&&dayOf(b.t)!==dayOf(last.t);bars.push(b);render();if(allV&&allV.fit)allFit();if(nd)loadDaily(1).then(d=>{if(my===token&&d.length){daily=d;render()}})}
+  else{const nd=last&&dayOf(b.t)!==dayOf(last.t);bars.push(b);render();if(allV&&allV.fit)allFit();if(nd)loadDaily(dyPages()).then(d=>{if(my===token&&d.length){daily=d;render()}})}
   head();
 }
 function connect(my){
@@ -3057,9 +3060,11 @@ function fxMap(){if(!FX.raw||!bars.length)return null;const mk=FX.at+'|'+bars.le
   FX.mp={fr:al(FX.raw.fr),oi:al(FX.raw.oi),ls:al(FX.raw.ls),tk:al(FX.raw.tk)};FX.mk=mk;return FX.mp}
 function fxNote(){if(FX.err)return' · '+FX.err;if(!FX.raw)return' · 선물 데이터 받는 중';const o=FX.raw.oi[0]||FX.raw.tk[0];if(!o)return'';const d=Math.max(1,Math.round((Date.now()/1000-o[0])/86400));return` · 최근 ${d}일 (바이낸스가 30일까지만 줘요)`}
 // 긴 기간 트릭스는 3중 EMA라 앞쪽 봉이 모자라면 값과 시그널 교차가 틀어짐 → 단기×6 + 시그널×2.5가 될 때까지 예전 봉을 더 받음 (실패하면 10초 뒤 다시)
+// 단순·지수 이동평균도 긴 기간(예: 1400)이면 처음 받은 1000봉으로는 모자람 → 단순은 기간+500봉, 지수는 기간×3봉까지
 let taWarmAt=0;
-function taWarm(on){const s=on.find(s=>s.id==='trix');if(!s||!bars.length||dayPre()||bars.length>=s.p.n*6+s.p.g*2.5||oldDone||loadingOld||Date.now()-taWarmAt<10e3)return;
-  taWarmAt=Date.now();const my=token,n=bars.length;loadOlder().then(()=>{if(my===token&&bars.length>n){taWarmAt=0;taDraw()}})}
+const taNeed=s=>s.ls?Math.max(...s.ls.map(l=>s.id==='ema'?l.n*3:l.n+500)):s.id==='trix'&&!dayPre()?s.p.n*6+s.p.g*2.5:0;
+function taWarm(on){if(!bars.length||bars.length>=Math.max(0,...on.map(taNeed))||oldDone||loadingOld||Date.now()-taWarmAt<10e3)return;
+  taWarmAt=Date.now();const my=token,n=bars.length;loadOlder().then(()=>{if(my===token&&bars.length>n){taWarmAt=0;taDraw()}else if(my===token&&oldDone)taLegend()})}
 function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||!window.TA)return;
   const on=taSt.filter(s=>s.on);if(on.some(s=>s.id==='cbp'))cbEnsure();if(on.some(s=>s.id==='cfut'))fxEnsure();taWarm(on);[...taObj.keys()].forEach(id=>{if(!on.some(s=>s.id===id))taDrop(id)});
   on.forEach(st=>{const x=TA.byId(st.id);let o=taObj.get(st.id);
@@ -3085,6 +3090,7 @@ function taLegend(){const leg=$('taLeg');if(!leg)return;const i0=taCross==null?b
   taSt.filter(s=>s.on).forEach(st=>{const x=TA.byId(st.id),o=taObj.get(st.id);if(!o||!o.res)return;
     const vals=o.res.plots.map(pl=>{const v=pl.d[i];const n=v&&typeof v==='object'?v.v:v;return{c:pl.c||(v&&v.c)||'#848e9c',n:N0(n)?null:n,lb:pl.n}}).filter(v=>v.n!=null).slice(0,st.ls?TA_LMAX:7);
     const spans=vals.map(v=>{const s=document.createElement('span');s.style.color=v.c;s.textContent=fv(v.n,x.ov&&!x.vol);return s});
+    if(st.id==='sma'&&oldDone)st.ls.filter(l=>l.n>bars.length).forEach(l=>{const s=document.createElement('span');s.style.color='#848e9c';s.textContent=`${l.n}은 봉 부족`;spans.push(s)}); // 상장한 지 얼마 안 된 코인
     if(o.pc){o.val.replaceChildren(...spans)}
     else{const row=document.createElement('div');const b=document.createElement('button');b.type='button';b.dataset.cfg=x.id;b.textContent=taLabel(x,st);b.title='설정값 바꾸기';const off=document.createElement('button');off.type='button';off.dataset.off=x.id;off.textContent='✕';off.title='차트에서 빼기';if(st.ls&&st.ls.length>1)row.className='ml';row.append(b,off,...spans);leg.append(row)}});
   const oh=$('ohlc');leg.style.top=(oh?oh.offsetTop+oh.offsetHeight+2:22)+'px';leg.hidden=!leg.childElementCount}
