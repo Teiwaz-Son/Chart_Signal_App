@@ -181,8 +181,11 @@ const X=[
  f:(B,p)=>{const s=S(B),r=z((a,b)=>b?a/b:0,sum(swma(z((c,o)=>c-o,s.c,s.o)),p.n),sum(swma(z((h,l)=>h-l,s.h,s.l)),p.n));return{plots:[L('RVGI',r,'#089981'),L('시그널',swma(r),C.r)],hl:[0]}}},
 {id:'smi',n:'SMI 에르고딕 지표',e:'SMI Ergodic Indicator',g:'osc',p:[P('s','짧은 기간',5),P('l','긴 기간',20),P('g','시그널',5)],f:(B,p)=>{const e=tsi(S(B).c,p.s,p.l);return{plots:[L('SMI',e,C.b),L('시그널',ema(e,p.g),C.o)],hl:[0]}}},
 {id:'smio',n:'SMI 에르고딕 오실레이터',e:'SMI Ergodic Oscillator',g:'osc',p:[P('s','짧은 기간',5),P('l','긴 기간',20),P('g','시그널',5)],f:(B,p)=>{const e=tsi(S(B).c,p.s,p.l);return{plots:[H('',z((a,b)=>a-b,e,ema(e,p.g)),updn)],hl:[0]}}},
-{id:'trix',n:'트릭스 TRIX',e:'TRIX',g:'osc',p:[len(18,'단기 이동평균 기간'),P('g','시그널 기간',9)],
- f:(B,p)=>{const e=ema(ema(ema(S(B).c.map(Math.log),p.n),p.n),p.n),t=chg(e).map(v=>N(v)?null:v*10000);return{plots:[L('TRIX',t,C.r),L('시그널',ema(t,p.g),C.b)],hl:[0]}}},
+// 나무증권 앱 트릭스 설정 화면과 같은 칸·색. 매매 신호 = TRIX가 시그널을 뚫은 봉 (마감된 봉만)
+{id:'trix',n:'트릭스 TRIX',e:'TRIX',g:'osc',p:[len(60,'단기이동평균'),P('g','Signal',300),{...P('mk','TRIX 매매 신호 보기 (1=켬)',1,0,1),hide:1}],
+ f:(B,p)=>{const e=ema(ema(ema(S(B).c.map(Math.log),p.n),p.n),p.n),t=chg(e).map(v=>N(v)?null:v*10000),g=ema(t,p.g),mk=[];
+  if(p.mk)for(let i=2;i<B.length-1;i++){const a=t[i-1]-g[i-1],b=t[i]-g[i];if(a<=0&&b>0)mk.push({i,up:true});else if(a>=0&&b<0)mk.push({i,up:false})}
+  return{plots:[L('TRIX',t,'#FF0010',1),L('시그널',g,'#BF00FF',1)],hl:[0],mk}}},
 {id:'tsi',n:'진정한 강도 지수 TSI',e:'True Strength Index',g:'osc',p:[P('l','긴 기간',25),P('s','짧은 기간',13),P('g','시그널',13)],f:(B,p)=>{const t=tsi(S(B).c,p.s,p.l).map(v=>N(v)?null:100*v);return{plots:[L('TSI',t,C.b),L('시그널',ema(t,p.g),C.r)],hl:[0]}}},
 {id:'uo',n:'궁극 오실레이터',e:'Ultimate Oscillator',g:'osc',p:[P('a','기간 1',7),P('b','기간 2',14),P('c','기간 3',28)],
  f:(B,p)=>{const bp=B.map((b,i)=>i?b.c-Math.min(b.l,B[i-1].c):null),tr=B.map((b,i)=>i?Math.max(b.h,B[i-1].c)-Math.min(b.l,B[i-1].c):null),av=n=>z((a,b)=>b?a/b:0,sum(bp,n),sum(tr,n));
@@ -277,6 +280,6 @@ const X=[
 X.forEach(x=>{if(x.ov==null)x.ov=0});
 // 기본값 채워서 계산 (잘못된 값은 범위 안으로)
 const fix=(x,p)=>{const o={};x.p.forEach(q=>{let v=p&&p[q.k]!=null?+p[q.k]:q.d;if(!isFinite(v))v=q.d;v=Math.min(q.hi,Math.max(q.lo,v));if(q.st>=1)v=Math.round(v);o[q.k]=+v.toFixed(4)});return o};
-const label=(x,p)=>{const v=x.p.map(q=>p[q.k]);return x.n+(v.length?' '+v.join(' '):'')};
+const label=(x,p)=>{const v=x.p.filter(q=>!q.hide).map(q=>p[q.k]);return x.n+(v.length?' '+v.join(' '):'')};
 return{LIST:X,GROUPS:G,byId:id=>X.find(x=>x.id===id),fix,label,calc:(x,B,p,ctx)=>{try{return x.f(B,fix(x,p),ctx||{tz:0})}catch(e){console.error(x.id,e);return{plots:[]}}}};
 })();

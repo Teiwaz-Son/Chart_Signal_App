@@ -3002,7 +3002,7 @@ function uxInit(){
 // 가격 위에 겹치는 지표는 메인 차트에, 나머지는 차트 아래 칸을 하나씩 만들어 그림. 켠 지표·설정값은 'btcTa'에 저장 (종목별 설정 대상)
 let taSt=[],taObj=new Map(),taTimer=null,taAt=0,taBusy=false,taG='all',taEdit=null,taCross=null;
 const TAL=window.TA?TA.LIST:[];
-function taLoad(){let a=null;try{a=JSON.parse(lsGet('btcTa')||'null')}catch(e){}taSt=(Array.isArray(a)?a:[]).filter(s=>s&&TA.byId(s.id)).map(s=>({id:s.id,on:!!s.on,p:TA.fix(TA.byId(s.id),s.p)}))}
+function taLoad(){let a=null;try{a=JSON.parse(lsGet('btcTa')||'null')}catch(e){}taSt=(Array.isArray(a)?a:[]).filter(s=>s&&TA.byId(s.id)).map(s=>({id:s.id,on:!!s.on,p:TA.fix(TA.byId(s.id),s.id==='trix'&&s.p&&s.p.g==null&&s.p.n===18?{}:s.p)}))} // 시그널이 없던 때의 트릭스 기본값(18)은 새 기본값으로
 function taSave(){try{lsSet('btcTa',JSON.stringify(taSt))}catch(e){}}
 const taOf=id=>taSt.find(s=>s.id===id);
 const taFmt=v=>{const a=Math.abs(v);return a>=1e5?(v<0?'-':'')+fmtV(a):a>=100?v.toFixed(1):a>=1?v.toFixed(2):a===0?'0':v.toPrecision(3)};
@@ -3072,9 +3072,9 @@ function fxMap(){if(!FX.raw||!bars.length)return null;const mk=FX.at+'|'+bars.le
   const iv=ivSec(interval),al=a=>{const o=Array(bars.length).fill(null);let j=-1;bars.forEach((b,i)=>{const e=b.t-KST+iv;while(j+1<a.length&&a[j+1][0]<e)j++;if(j>=0)o[i]=a[j][1]});return o};
   FX.mp={fr:al(FX.raw.fr),oi:al(FX.raw.oi),ls:al(FX.raw.ls),tk:al(FX.raw.tk)};FX.mk=mk;return FX.mp}
 function fxNote(){if(FX.err)return' · '+FX.err;if(!FX.raw)return' · 선물 데이터 받는 중';const o=FX.raw.oi[0]||FX.raw.tk[0];if(!o)return'';const d=Math.max(1,Math.round((Date.now()/1000-o[0])/86400));return` · 최근 ${d}일 (바이낸스가 30일까지만 줘요)`}
-// 긴 기간 트릭스는 3중 EMA라 앞쪽 봉이 모자라면 값과 시그널 교차가 틀어짐 → 기간의 6.5배가 될 때까지 예전 봉을 더 받음 (실패하면 10초 뒤 다시)
+// 긴 기간 트릭스는 3중 EMA라 앞쪽 봉이 모자라면 값과 시그널 교차가 틀어짐 → 단기×6 + 시그널×2.5가 될 때까지 예전 봉을 더 받음 (실패하면 10초 뒤 다시)
 let taWarmAt=0;
-function taWarm(on){const s=on.find(s=>s.id==='trix');if(!s||!bars.length||bars.length>=s.p.n*6.5||oldDone||loadingOld||Date.now()-taWarmAt<10e3)return;
+function taWarm(on){const s=on.find(s=>s.id==='trix');if(!s||!bars.length||bars.length>=s.p.n*6+s.p.g*2.5||oldDone||loadingOld||Date.now()-taWarmAt<10e3)return;
   taWarmAt=Date.now();const my=token,n=bars.length;loadOlder().then(()=>{if(my===token&&bars.length>n){taWarmAt=0;taDraw()}})}
 function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||!window.TA)return;
   const on=taSt.filter(s=>s.on);if(on.some(s=>s.id==='cbp'))cbEnsure();if(on.some(s=>s.id==='cfut'))fxEnsure();taWarm(on);[...taObj.keys()].forEach(id=>{if(!on.some(s=>s.id===id))taDrop(id)});
@@ -3083,6 +3083,7 @@ function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||
     const r=bars.length?TA.calc(x,bars,st.p,{tz:KST,cb:x.id==='cbp'?cbMap():null,fx:x.id==='cfut'?fxMap():null}):{plots:[]};o.res=r;
     if(o.ser.length!==r.plots.length&&bars.length){if(o.pc)o.ser.forEach(s=>o.pc.removeSeries(s));else o.ser.forEach(s=>chart.removeSeries(s));o.ser=r.plots.map((pl,k)=>taSeries(o,x,pl,k));o.hl=null}
     r.plots.forEach((pl,k)=>{const s=o.ser[k];if(!s)return;s.setData(bars.map((b,i)=>{const v=pl.d[i];return v==null||(typeof v==='object'?!isFinite(v.v):!isFinite(v))?{time:b.t}:typeof v==='object'?{time:b.t,value:v.v,color:v.c}:{time:b.t,value:v}}))});
+    if(o.ser.length&&r.mk)o.ser[0].setMarkers(r.mk.map(m=>({time:bars[m.i].t,position:m.up?'belowBar':'aboveBar',color:m.up?'#0ecb81':'#f6465d',shape:m.up?'arrowUp':'arrowDown',text:m.up?'매수':'매도'})));
     if(!bars.length)o.ser.forEach(s=>s.setData([]));
     if(o.ser.length&&!o.hl&&r.hl){o.hl=r.hl.map(h=>o.ser[0].createPriceLine({price:h,color:'rgba(132,142,156,.45)',lineWidth:1,lineStyle:2,axisLabelVisible:false}))}
     if(!o.pc&&!x.vol&&o.pd!==PD&&o.ser.length){o.pd=PD;o.ser.forEach(z=>z.applyOptions({priceFormat:{type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)}}))}
