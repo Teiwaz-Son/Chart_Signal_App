@@ -555,22 +555,22 @@ async function loadMacro(){
 //   그래서 손절선(st)은 트릭스가 반대로 돌아선 뒤부터만 있음
 // 청산(SW_BOTH 끔): 트릭스 반대 신호 또는 일봉 종가가 450일 단순이동평균을 포지션 반대쪽으로 뚫을 때. 450일선으로 청산한 뒤엔 다음 트릭스 신호까지 쉼
 // 진입할 때 이미 450일선 반대쪽이면 그대로 들어가고, 선을 한 번 넘어온 뒤(arm)부터 450일선 청산을 적용. 그 전엔 손절선 없음(st = null)
-// 트릭스 식은 보조지표(ta.js trix)와 같음. 지수 이동평균을 세 번 겹쳐서 자료 앞부분 값은 믿을 수 없어 기간×3 + 시그널(1,110일)이 지난 뒤부터 신호를 냄
+// 트릭스 식은 보조지표(ta.js trix)와 같음. 두 선이 교차한 모든 곳이 신호 (Son 결정, 자료 앞부분도 포함). 앞부분 교차 날짜는 자료 시작일에 따라 달라질 수 있음. 맨 처음엔 두 선이 같은 값에서 출발하므로 셋째 변화(SW_I0)부터 봄
 // 1R = 진입가와 450일선 거리와 일봉 ATR×1.5 중 큰 쪽 (물량 계산·R 표시용)
-const swWarm=()=>Math.max(SW_N*3+SW_G,SW_MA),bandOf=()=>+(SW_BAND*100).toFixed(2)+'%',distOf=(p,m)=>`${p>=m?'+':'−'}${(Math.abs(p/m-1)*100).toFixed(1)}%`;
+const SW_I0=3,bandOf=()=>+(SW_BAND*100).toFixed(2)+'%',distOf=(p,m)=>`${p>=m?'+':'−'}${(Math.abs(p/m-1)*100).toFixed(1)}%`;
 function analyse(B){
   const c=B.map(b=>b.c),n=B.length-1,tx=trixOf(c,SW_N),sg=n>0?[null,...ema(tx.slice(1),SW_G)]:[null],ma=smaFast(c,SW_MA),m200=ma200(B),vw=vwapDaily(B),ad=adx(B,ADX_N,ADX_S);
   const atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27);
-  const marks=[],log=[],trades=[],crosses=[],w0=swWarm(),LN=`${SW_MA}일선`;let cur=null;const TXR='트릭스 반대 신호',BOTH=`${LN} 이탈 + 트릭스 반대`;
+  const marks=[],log=[],trades=[],crosses=[],LN=`${SW_MA}일선`;let cur=null;const TXR='트릭스 반대 신호',BOTH=`${LN} 이탈 + 트릭스 반대`;
   const close=(i,why)=>{cur.res=why;cur.exit=c[i];cur.xt=B[i].t;cur.xi=i;const up=cur.d==='up';
     marks.push({time:B[i].t,position:up?'aboveBar':'belowBar',color:up?'#00e5ff':'#c13cff',shape:'square',size:0.6,text:`청산 · ${why===TXR?'트릭스 반대':why===BOTH?LN+'+트릭스':LN}`});cur=null};
   let xm=null; // 마지막 트릭스 신호의 차트 표시
   let wait=null; // 트릭스 신호는 났고 450일선 근처를 기다리는 방향
-  const near=i=>!SW_BAND||Math.abs(c[i]/ma[i]-1)<=SW_BAND;
-  for(let i=Math.max(2,w0);i<=n;i++){const t=B[i].t,g0=tx[i-1]-sg[i-1],g=tx[i]-sg[i],x=g0<=0&&g>0?'up':g0>=0&&g<0?'down':null;
+  const near=i=>ma[i]!=null&&(!SW_BAND||Math.abs(c[i]/ma[i]-1)<=SW_BAND);
+  for(let i=SW_I0;i<=n;i++){const t=B[i].t,g0=tx[i-1]-sg[i-1],g=tx[i]-sg[i],x=g0<=0&&g>0?'up':g0>=0&&g<0?'down':null;
     if(x){const up=x==='up';if(cur&&!SW_BOTH)close(i,TXR);if(wait)xm.text+=' · 진입 없음';wait=cur&&cur.d===x?null:x;crosses.push({t,d:x});
       marks.push(xm={time:t,position:up?'belowBar':'aboveBar',color:'#ffd54a',shape:'circle',size:1,text:`트릭스 ${up?'롱':'숏'} 신호`});
-      log.push({t,tx:true,d:x,why:`트릭스가 시그널 ${up?'위로':'아래로'} 교차${near(i)?'':` · ${LN}에서 ${distOf(c[i],ma[i])}라 ±${bandOf()} 안에 올 때까지 기다림`}`,p:c[i]})}
+      log.push({t,tx:true,d:x,why:`트릭스가 시그널 ${up?'위로':'아래로'} 교차${near(i)?'':ma[i]==null?` · ${LN}이 아직 없어 진입은 기다림 (일봉 ${SW_MA}개 필요)`:` · ${LN}에서 ${distOf(c[i],ma[i])}라 ±${bandOf()} 안에 올 때까지 기다림`}`,p:c[i]})}
     if(SW_BOTH&&cur&&(tx[i]>sg[i])!==(cur.d==='up')){const s=cur.d==='up'?c[i]-ma[i]:ma[i]-c[i];cur.st=ma[i];cur.stl[t]=ma[i];if(s<0)close(i,BOTH)}
     else if(SW_BOTH&&cur)cur.st=null;
     if(wait&&!cur&&near(i)){const d=wait,up=d==='up',right=up?c[i]>ma[i]:c[i]<ma[i],st=right&&!SW_BOTH?ma[i]:null,side=sideOf(d,c[i],m200[i],vw[i]);wait=null;
@@ -580,12 +580,13 @@ function analyse(B){
     if(!cur||SW_BOTH)continue;const s=cur.d==='up'?c[i]-ma[i]:ma[i]-c[i];
     if(s>0)cur.arm=true;
     if(cur.arm){cur.st=ma[i];cur.stl[t]=ma[i];if(s<0)close(i,`${LN} 이탈`)}}
-  const has=n>=w0&&tx[n]!=null,up=has&&tx[n]>sg[n],next=[];
-  if(!has)next.push({d:'up',p:null,lab:`일봉 ${w0.toLocaleString('en-US')}개가 쌓여야 신호가 나요 (지금 ${B.length.toLocaleString('en-US')}개)`});
+  const has=n>=SW_I0,up=has&&tx[n]>sg[n],next=[];
+  if(!has)next.push({d:'up',p:null,lab:'일봉 자료가 모자라요'});
   else{if(cur&&wait){const u=cur.d==='up';next.push({d:wait,p:null,lab:`${u?'롱':'숏'} 청산 · 일봉 종가가 ${LN}(${fmt(ma[n])}) ${u?'아래':'위'}일 때 (트릭스는 이미 반대)`})}
+    else if(wait&&ma[n]==null)next.push({d:wait,p:null,lab:`${wait==='up'?'롱':'숏'} 진입 · 일봉이 ${SW_MA}개 쌓여 ${LN}이 생긴 뒤 (지금 ${B.length}개)`});
     else if(wait)next.push({d:wait,p:null,lab:`${wait==='up'?'롱':'숏'} 진입 · 일봉 종가가 ${LN} ±${bandOf()} (${fmt(ma[n]*(1-SW_BAND))} ~ ${fmt(ma[n]*(1+SW_BAND))}) 안일 때 · 지금 ${distOf(c[n],ma[n])}`});
     next.push({d:up?'down':'up',p:null,lab:`${up?'숏':'롱'} 신호 · 트릭스가 시그널 ${up?'아래로':'위로'} 뚫을 때`})}
-  return{marks,log,trades,cur:cur||trades[trades.length-1]||null,state:has?(up?'up':'down'):null,adx:ad[n],next,m200,vw,ma180:ma,sw:{tx,sg,ma,atr,crosses,wait,has,w0}};
+  return{marks,log,trades,cur:cur||trades[trades.length-1]||null,state:has?(up?'up':'down'):null,adx:ad[n],next,m200,vw,ma180:ma,sw:{tx,sg,ma,atr,crosses,wait,has}};
 }
 
 // ── 단타 모드 (15분봉 180선) ──
@@ -983,7 +984,7 @@ function nowCard(a,B){
   const adUp=ad!=null&&adP!=null&&ad>adP+0.5,adDn=ad!=null&&adP!=null&&ad<adP-0.5,spread=(pd-md)*fs;
   let weak=0;const why=[],X=a.sw;
   if(!dayOn){if(X.has){const q=X.crosses[X.crosses.length-1];row(`트릭스 (${SW_N}) / 시그널 (${SW_G})`,`${X.tx[n].toFixed(2)} / ${X.sg[n].toFixed(2)} · ${X.tx[n]>X.sg[n]?'시그널 위 (롱 쪽)':'시그널 아래 (숏 쪽)'}`,X.tx[n]>X.sg[n]?C.up:C.dn);if(q)row('마지막 트릭스 신호',`${q.d==='up'?'롱':'숏'} · ${fmtD(q.t)}`,q.d==='up'?C.up:C.dn)}
-    else row('트릭스',`일봉 ${X.w0.toLocaleString('en-US')}개가 필요해요 (지금 ${B.length.toLocaleString('en-US')}개)`,C.w)}
+    else row('트릭스','일봉 자료가 모자라요',C.w)}
   else{row('+DI / −DI',`${pd.toFixed(1)} / ${md.toFixed(1)} · ${pd>=md?'매수':'매도'} 쪽이 ${Math.abs(pd-md).toFixed(1)} 앞섬`,pd>=md?C.up:C.dn);
   row('거래량',`20봉 평균의 ${vr.toFixed(1)}배`,vr<1.2?C.m:'');
   // 돌파 힘: 약한 돌파(A 패턴) 표시 3가지
@@ -1004,7 +1005,7 @@ function nowCard(a,B){
   // 한 줄 요약
   let txt,col;
   if(T){txt=`${T.d==='up'?'롱':'숏'} 보유 중`;col=T.d==='up'?'#00e5ff':'#c13cff'}
-  else if(!dayOn){txt=!X.has?'일봉 자료가 모자라 신호 없음':X.wait?`트릭스 ${X.wait==='up'?'롱':'숏'} 신호 · ${SW_MA}일선 ±${bandOf()} 안에 오길 기다리는 중`:'포지션 없음 · 다음 트릭스 신호 기다리는 중';col=X.wait?C.w:C.m}
+  else if(!dayOn){txt=!X.has?'일봉 자료가 모자라 신호 없음':X.wait?`트릭스 ${X.wait==='up'?'롱':'숏'} 신호 · ${X.ma[n]==null?`일봉이 ${SW_MA}개 쌓여 ${SW_MA}일선이 생기길`:`${SW_MA}일선 ±${bandOf()} 안에 오길`} 기다리는 중`:'포지션 없음 · 다음 트릭스 신호 기다리는 중';col=X.wait?C.w:C.m}
   else if(ad!=null&&ad<adxMinNow()){txt='추세 약함 · 쉬어갈 때';col=C.m}
   else if(farMa){txt=`${MD}일선에서 너무 멂 · 진입 건너뛸 구간`;col=C.w}
   else if(wrongSide){txt=`${MD}일선 반대쪽 · ${fd==='up'?'롱':'숏'} 신호 안 나옴`;col=C.m}
@@ -2245,7 +2246,7 @@ function compTable(){
   const f=x=>x.toLocaleString('en-US',{maximumFractionDigits:0}),all=lastData.a.trades.filter(x=>x.res),t=all.filter(inPer); // 분석 기간: 신호가 난 때 기준(한국 시각 날짜). 페이지 전체가 이 거래만 씀
   const D=lastData['4h'],i0=pFrom==null?0:leT(D,pFrom-1)+1,i1=pTo==null?D.length-1:leT(D,pTo-1); // 거래가 있던 날이 아니라 실제로 분석한 봉의 처음~끝
   const sw=lastData.a.sw;
-  anPer=i0<=i1&&D[i0]?{from:D[i0].t,to:D[i1].t,warm:sw?(D[sw.w0]||{t:Infinity}).t:null,open:lastData.a.trades.filter(x=>!x.res&&inPer(x))}:null;
+  anPer=i0<=i1&&D[i0]?{from:D[i0].t,to:D[i1].t,warm:sw?(D[SW_MA-1]||{t:Infinity}).t:null,open:lastData.a.trades.filter(x=>!x.res&&inPer(x))}:null;
   anList=t;compSimple=$('compKind').value==='simple';
   compG=new Map();compA=new Map();const liqD=1/L-0.005;let eq=1,peak=1,mdd=0,mddA=0,nLiq=0,nCut=0,marMax=0,lsMin=1e9,lsMax=0,lsSum=0;
   t.forEach(x=>{const sp=(x.r0||Math.abs(x.en-x.st))/x.en;let rf=p/100; // 단리: 물량을 매번 시작 시드 기준으로 정함 (번 돈은 다시 넣지 않음)
@@ -2930,8 +2931,8 @@ function trixCalc(x,p,ctx){
   if(trixSw()){const A=sbars.length?sbars.filter(b=>b.t<bars[0].t):null,B=A?A.concat(bars):bars,k=B.length-bars.length,r=TA.calc(x,B,p,ctx),X=lastA&&lastA.sw,at=new Map(bars.map((b,i)=>[b.t,i]));
     return{...r,plots:r.plots.map(q=>({...q,d:A?q.d.slice(k):bars.map(()=>null)})),mk:p.mk&&X?X.crosses.filter(q=>at.has(q.t)).map(q=>({i:at.get(q.t),up:q.d==='up'})):[]}}
   const A=dayPre();if(!A)return TA.calc(x,bars,p,ctx);
-  const k=A.length,r=TA.calc(x,A.concat(bars),p,ctx),w=Math.max(p.n*3+p.g,SW_MA); // 스윙처럼 자료 앞부분(기간×3+시그널)의 교차는 믿을 수 없어 화살표를 안 그림
-  return{...r,plots:r.plots.map(q=>({...q,d:q.d.slice(k)})),mk:r.mk&&r.mk.filter(m=>m.i>=Math.max(k,w)).map(m=>({...m,i:m.i-k}))}}
+  const k=A.length,r=TA.calc(x,A.concat(bars),p,ctx); // 화살표 자리는 스윙 신호와 같음 (SW_I0부터)
+  return{...r,plots:r.plots.map(q=>({...q,d:q.d.slice(k)})),mk:r.mk&&r.mk.filter(m=>m.i>=Math.max(k,SW_I0)).map(m=>({...m,i:m.i-k}))}}
 function taLoad(){let a=null;try{a=JSON.parse(lsGet('btcTa')||'null')}catch(e){}taSt=(Array.isArray(a)?a:[]).filter(s=>s&&TA.byId(s.id)).map(s=>({id:s.id,on:!!s.on,p:s.id==='trix'?trixFix(TA.byId(s.id),s):TA.fix(TA.byId(s.id),s.p),...(TA_ML.has(s.id)?{ls:taLsFix(TA.byId(s.id),s)}:{})}))}
 function taSave(){try{lsSet('btcTa',JSON.stringify(taSt))}catch(e){}}
 const taOf=id=>taSt.find(s=>s.id===id);
