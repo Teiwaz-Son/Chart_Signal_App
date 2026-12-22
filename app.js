@@ -3002,7 +3002,14 @@ function uxInit(){
 // 가격 위에 겹치는 지표는 메인 차트에, 나머지는 차트 아래 칸을 하나씩 만들어 그림. 켠 지표·설정값은 'btcTa'에 저장 (종목별 설정 대상)
 let taSt=[],taObj=new Map(),taTimer=null,taAt=0,taBusy=false,taG='all',taEdit=null,taCross=null;
 const TAL=window.TA?TA.LIST:[];
-function taLoad(){let a=null;try{a=JSON.parse(lsGet('btcTa')||'null')}catch(e){}taSt=(Array.isArray(a)?a:[]).filter(s=>s&&TA.byId(s.id)).map(s=>({id:s.id,on:!!s.on,p:TA.fix(TA.byId(s.id),s.id==='trix'&&s.p&&s.p.g==null&&s.p.n===18?{}:s.p)}))} // 시그널이 없던 때의 트릭스 기본값(18)은 새 기본값으로
+// 단순·지수 이동평균은 선을 여러 개: ls=[{n:기간,c:색}] (설정값 p.n은 첫 선의 기간과 같게 둠)
+const TA_ML=new Set(['sma','ema']),TA_LMAX=10,TA_LC=['#2962ff','#ffd166','#ef476f','#06d6a0','#a78bfa','#f4a261','#4cc9f0','#ff6b9d','#2ecc71','#eaecef'],TA_LN=[20,60,120,200,5,10,50,100,150,300];
+const taLsFix=(x,s)=>{const a=Array.isArray(s.ls)?s.ls.filter(l=>l&&typeof l==='object').slice(0,TA_LMAX):[];return(a.length?a:[{n:s.p&&s.p.n}]).map(l=>({n:TA.fix(x,{n:l.n}).n,c:/^#[0-9a-f]{6}$/i.test(l.c)?l.c:TA_LC[0]}))};
+const taNew=(x,on)=>{const p=TA.fix(x,{});return{id:x.id,on,p,...(TA_ML.has(x.id)?{ls:taLsFix(x,{p})}:{})}};
+const taGet=x=>{let s=taOf(x.id);if(!s){s=taNew(x,false);taSt.push(s)}return s};
+const taLabel=(x,st)=>st.ls?x.n+' '+st.ls.map(l=>l.n).join(' '):TA.label(x,st.p);
+const taCalc=(x,st,ctx)=>st.ls?{plots:st.ls.map(l=>({...TA.calc(x,bars,{n:l.n},ctx).plots[0],c:l.c}))}:TA.calc(x,bars,st.p,ctx);
+function taLoad(){let a=null;try{a=JSON.parse(lsGet('btcTa')||'null')}catch(e){}taSt=(Array.isArray(a)?a:[]).filter(s=>s&&TA.byId(s.id)).map(s=>({id:s.id,on:!!s.on,p:TA.fix(TA.byId(s.id),s.id==='trix'&&s.p&&s.p.g==null&&s.p.n===18?{}:s.p),...(TA_ML.has(s.id)?{ls:taLsFix(TA.byId(s.id),s)}:{})}))} // 시그널이 없던 때의 트릭스 기본값(18)은 새 기본값으로
 function taSave(){try{lsSet('btcTa',JSON.stringify(taSt))}catch(e){}}
 const taOf=id=>taSt.find(s=>s.id===id);
 const taFmt=v=>{const a=Math.abs(v);return a>=1e5?(v<0?'-':'')+fmtV(a):a>=100?v.toFixed(1):a>=1?v.toFixed(2):a===0?'0':v.toPrecision(3)};
@@ -3080,9 +3087,9 @@ function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||
   const on=taSt.filter(s=>s.on);if(on.some(s=>s.id==='cbp'))cbEnsure();if(on.some(s=>s.id==='cfut'))fxEnsure();taWarm(on);[...taObj.keys()].forEach(id=>{if(!on.some(s=>s.id===id))taDrop(id)});
   on.forEach(st=>{const x=TA.byId(st.id);let o=taObj.get(st.id);
     if(!o){o={ser:[],hl:null,res:null};if(!x.ov)Object.assign(o,taPane(x));taObj.set(st.id,o)}
-    const r=bars.length?TA.calc(x,bars,st.p,{tz:KST,cb:x.id==='cbp'?cbMap():null,fx:x.id==='cfut'?fxMap():null}):{plots:[]};o.res=r;
+    const r=bars.length?taCalc(x,st,{tz:KST,cb:x.id==='cbp'?cbMap():null,fx:x.id==='cfut'?fxMap():null}):{plots:[]};o.res=r;
     if(o.ser.length!==r.plots.length&&bars.length){if(o.pc)o.ser.forEach(s=>o.pc.removeSeries(s));else o.ser.forEach(s=>chart.removeSeries(s));o.ser=r.plots.map((pl,k)=>taSeries(o,x,pl,k));o.hl=null}
-    r.plots.forEach((pl,k)=>{const s=o.ser[k];if(!s)return;s.setData(bars.map((b,i)=>{const v=pl.d[i];return v==null||(typeof v==='object'?!isFinite(v.v):!isFinite(v))?{time:b.t}:typeof v==='object'?{time:b.t,value:v.v,color:v.c}:{time:b.t,value:v}}))});
+    r.plots.forEach((pl,k)=>{const s=o.ser[k];if(!s)return;if(st.ls)s.applyOptions({color:pl.c});s.setData(bars.map((b,i)=>{const v=pl.d[i];return v==null||(typeof v==='object'?!isFinite(v.v):!isFinite(v))?{time:b.t}:typeof v==='object'?{time:b.t,value:v.v,color:v.c}:{time:b.t,value:v}}))});
     if(o.ser.length&&r.mk)o.ser[0].setMarkers(r.mk.map(m=>({time:bars[m.i].t,position:m.up?'belowBar':'aboveBar',color:m.up?'#0ecb81':'#f6465d',shape:m.up?'arrowUp':'arrowDown',text:m.up?'매수':'매도'})));
     if(!bars.length)o.ser.forEach(s=>s.setData([]));
     if(o.ser.length&&!o.hl&&r.hl){o.hl=r.hl.map(h=>o.ser[0].createPriceLine({price:h,color:'rgba(132,142,156,.45)',lineWidth:1,lineStyle:2,axisLabelVisible:false}))}
@@ -3099,13 +3106,13 @@ function taSoon(){if(!taSt.some(s=>s.on)&&!taObj.size)return;if(taTimer)return;c
 function taLegend(){const leg=$('taLeg');if(!leg)return;const i0=taCross==null?bars.length-1:ohlcFind(bars,taCross),i=i0<0?bars.length-1:i0;leg.replaceChildren();
   const fv=(v,ov)=>v==null?'—':ov?fmt(v):taFmt(v);
   taSt.filter(s=>s.on).forEach(st=>{const x=TA.byId(st.id),o=taObj.get(st.id);if(!o||!o.res)return;
-    const vals=o.res.plots.map(pl=>{const v=pl.d[i];const n=v&&typeof v==='object'?v.v:v;return{c:pl.c||(v&&v.c)||'#848e9c',n:N0(n)?null:n,lb:pl.n}}).filter(v=>v.n!=null).slice(0,7);
+    const vals=o.res.plots.map(pl=>{const v=pl.d[i];const n=v&&typeof v==='object'?v.v:v;return{c:pl.c||(v&&v.c)||'#848e9c',n:N0(n)?null:n,lb:pl.n}}).filter(v=>v.n!=null).slice(0,st.ls?TA_LMAX:7);
     const spans=vals.map(v=>{const s=document.createElement('span');s.style.color=v.c;s.textContent=fv(v.n,x.ov&&!x.vol);return s});
     if(o.pc){o.val.replaceChildren(...spans)}
-    else{const row=document.createElement('div');const b=document.createElement('button');b.type='button';b.dataset.cfg=x.id;b.textContent=TA.label(x,st.p);b.title='설정값 바꾸기';const off=document.createElement('button');off.type='button';off.dataset.off=x.id;off.textContent='✕';off.title='차트에서 빼기';row.append(b,off,...spans);leg.append(row)}});
+    else{const row=document.createElement('div');const b=document.createElement('button');b.type='button';b.dataset.cfg=x.id;b.textContent=taLabel(x,st);b.title='설정값 바꾸기';const off=document.createElement('button');off.type='button';off.dataset.off=x.id;off.textContent='✕';off.title='차트에서 빼기';if(st.ls&&st.ls.length>1)row.className='ml';row.append(b,off,...spans);leg.append(row)}});
   const oh=$('ohlc');leg.style.top=(oh?oh.offsetTop+oh.offsetHeight+2:22)+'px';leg.hidden=!leg.childElementCount}
 const N0=v=>v==null||!isFinite(v);
-function taSet(id,on){let s=taOf(id);if(!s){s={id,on,p:TA.fix(TA.byId(id),{})};taSt.push(s)}else{s.on=on;if(on){taSt=taSt.filter(z=>z!==s);taSt.push(s)}}taSave();taDraw();taListDraw()}
+function taSet(id,on){let s=taOf(id);if(!s){s=taNew(TA.byId(id),on);taSt.push(s)}else{s.on=on;if(on){taSt=taSt.filter(z=>z!==s);taSt.push(s)}}taSave();taDraw();taListDraw()}
 // 설정 > 보조지표: 검색 · 묶음 · 목록 (체크 = 차트에 적용, ⚙ = 설정값)
 function taListDraw(){const el=$('taList');if(!el||!window.TA)return;const q=$('taQ').value.trim().toLowerCase();el.replaceChildren();
   const cnt=taSt.filter(s=>s.on).length;$('taCnt').textContent=cnt?`켠 지표 ${cnt}개`:'켠 지표 없음';
@@ -3118,8 +3125,20 @@ function taListDraw(){const el=$('taList');if(!el||!window.TA)return;const q=$('
     const g=document.createElement('button');g.type='button';g.className='btn2 tagear';g.dataset.gear=x.id;g.textContent='⚙';g.title='설정값';g.setAttribute('aria-expanded',taEdit===x.id);g.disabled=!x.p.length;if(!x.p.length)g.title='바꿀 설정값이 없어요';
     row.append(lb,g);el.append(row);
     if(taEdit===x.id&&x.p.length){const p=st?st.p:TA.fix(x,{}),box=document.createElement('div');box.className='taedit';
-      x.p.forEach(q=>{const l=document.createElement('label');l.textContent=q.l+' ';const i=document.createElement('input');i.inputMode='decimal';i.value=p[q.k];i.dataset.pk=q.k;i.dataset.id=x.id;l.append(i);box.append(l)});
+      if(TA_ML.has(x.id))taLines(box,x,st||taNew(x,false));
+      else x.p.forEach(q=>{const l=document.createElement('label');l.textContent=q.l+' ';const i=document.createElement('input');i.inputMode='decimal';i.value=p[q.k];i.dataset.pk=q.k;i.dataset.id=x.id;l.append(i);box.append(l)});
       const r=document.createElement('button');r.type='button';r.className='btn2';r.dataset.def=x.id;r.textContent='기본값';box.append(r);el.append(box)}})}
+// 단순·지수 이동평균 설정: 선마다 기간 · 색상 변경 · 삭제, 아래에 선 추가
+function taLines(box,x,st){
+  st.ls.forEach((d,j)=>{const r=document.createElement('div');r.className='taline';
+    const l=document.createElement('label');l.textContent=`선 ${j+1} 기간 `;const i=document.createElement('input');i.inputMode='numeric';i.value=d.n;i.dataset.ln=j;i.dataset.id=x.id;l.append(i);
+    const c=document.createElement('label');c.className='btn2 tacol';const sw=document.createElement('i');sw.style.background=d.c;const ci=document.createElement('input');ci.type='color';ci.value=d.c;ci.dataset.lc=j;ci.dataset.id=x.id;ci.setAttribute('aria-label',`선 ${j+1} 색상 변경`);c.append(sw,'색상 변경',ci);
+    const del=document.createElement('button');del.type='button';del.className='btn2';del.dataset.ldel=j;del.dataset.id=x.id;del.textContent='✕';del.title='이 선 빼기';del.setAttribute('aria-label',`선 ${j+1} 삭제`);del.disabled=st.ls.length<2;
+    r.append(l,c,del);box.append(r)});
+  const a=document.createElement('button');a.type='button';a.className='btn2';a.dataset.ladd=x.id;a.textContent='+ 선 추가';a.disabled=st.ls.length>=TA_LMAX;if(a.disabled)a.title=`선은 ${TA_LMAX}개까지예요`;box.append(a)}
+function taLineAdd(id){const s=taGet(TA.byId(id));if(s.ls.length>=TA_LMAX)return;const free=(a,k)=>a.find(v=>!s.ls.some(l=>l[k]===v));
+  s.ls.push({n:free(TA_LN,'n')||20,c:free(TA_LC,'c')||TA_LC[0]});if(s.on){taSave();taDraw();taListDraw()}else taSet(id,true)} // 꺼져 있었으면 켜서 바로 보이게
+function taLineDel(id,j){const s=taOf(id);if(!s||s.ls.length<2)return;s.ls.splice(j,1);s.p.n=s.ls[0].n;taSave();if(s.on)taDraw();taListDraw()}
 function taCfg(id){taEdit=id;taG='all';$('taQ').value='';cfgOpen(true);cfgTab('i');taListDraw();setTimeout(()=>{const b=document.querySelector(`#taList [data-gear="${id}"]`);if(b)b.closest('.tarow').scrollIntoView({block:'center'})},50)}
 function taInit(){if(!window.TA)return;taLoad();
   chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(taBusy||!r)return;taBusy=true;taObj.forEach(o=>{if(o.pc)try{o.pc.timeScale().setVisibleLogicalRange(r)}catch(e){}});taBusy=false});
@@ -3130,10 +3149,15 @@ function taInit(){if(!window.TA)return;taLoad();
   $('taQ').addEventListener('input',()=>{$('taList').scrollTop=0;taListDraw()});
   const L=$('taList');
   L.addEventListener('change',e=>{const t=e.target;if(t.dataset.on){taSet(t.dataset.on,t.checked);return}
-    if(t.dataset.pk){const x=TA.byId(t.dataset.id);let s=taOf(x.id);if(!s){s={id:x.id,on:false,p:TA.fix(x,{})};taSt.push(s)}s.p=TA.fix(x,{...s.p,[t.dataset.pk]:t.value});t.value=s.p[t.dataset.pk];taSave();if(s.on)taDraw()}});
-  L.addEventListener('click',e=>{const g=e.target.closest('[data-gear]'),d=e.target.closest('[data-def]');
+    if(t.dataset.ln){const x=TA.byId(t.dataset.id),s=taGet(x),d=s.ls[+t.dataset.ln];if(String(t.value).trim()&&isFinite(+t.value))d.n=TA.fix(x,{n:t.value}).n;t.value=d.n;s.p.n=s.ls[0].n;taSave();if(s.on)taDraw();return}
+    if(t.dataset.pk){const x=TA.byId(t.dataset.id),s=taGet(x);s.p=TA.fix(x,{...s.p,[t.dataset.pk]:t.value});t.value=s.p[t.dataset.pk];taSave();if(s.on)taDraw()}});
+  // 색을 고르는 동안 차트 선 색도 바로 바뀜 (목록은 다시 그리지 않아야 색 고르기 창이 안 닫힘)
+  L.addEventListener('input',e=>{const t=e.target;if(!t.dataset.lc)return;const s=taGet(TA.byId(t.dataset.id)),j=+t.dataset.lc;s.ls[j].c=t.value;t.parentNode.querySelector('i').style.background=t.value;taSave();
+    const o=taObj.get(s.id);if(o&&o.res&&o.res.plots[j]){o.res.plots[j].c=t.value;if(o.ser[j])o.ser[j].applyOptions({color:t.value});taLegend()}});
+  L.addEventListener('click',e=>{const la=e.target.closest('[data-ladd]'),ld=e.target.closest('[data-ldel]');if(la){taLineAdd(la.dataset.ladd);return}if(ld){taLineDel(ld.dataset.id,+ld.dataset.ldel);return}
+    const g=e.target.closest('[data-gear]'),d=e.target.closest('[data-def]');
     if(g){taEdit=taEdit===g.dataset.gear?null:g.dataset.gear;taListDraw();return}
-    if(d){const x=TA.byId(d.dataset.def),s=taOf(x.id);if(s){s.p=TA.fix(x,{});taSave();if(s.on)taDraw()}taListDraw()}});
+    if(d){const x=TA.byId(d.dataset.def),s=taOf(x.id);if(s){s.p=TA.fix(x,{});if(s.ls)s.ls=taLsFix(x,{p:s.p});taSave();if(s.on)taDraw()}taListDraw()}});
   const pick=e=>{const c=e.target.closest('[data-cfg]'),o=e.target.closest('[data-off]');if(c)taCfg(c.dataset.cfg);else if(o)taSet(o.dataset.off,false)};
   $('taLeg').addEventListener('click',pick);$('taPanes').addEventListener('click',pick);
   taListDraw();taDraw()}
