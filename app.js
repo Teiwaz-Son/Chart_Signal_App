@@ -1881,7 +1881,10 @@ async function swingK(sym,mk,tries=3){const key=sym+'|'+mk;let H=swC[key];
   else{H=await back(mk,0);if(!H||!H.length)return null;
     if(mk==='futures'){const p=await back('spot',H[0][0]-1);if(p&&p.length&&H[0][0]-p[p.length-1][0]<=2*864e5){const q=+H[0][1]/+p[p.length-1][4];if(q>0.8&&q<1.25)H=p.concat(H)}
       if(!p)return H}} // 현물을 못 받았으면(없는 종목이거나 끊김) 기억하지 않고 다음에 다시
-  return swC[key]=H}
+  return swC[key]=oldK(sym,H)}
+// 비트코인은 바이낸스 상장(2017-08-17) 전 일봉(btc-old.js)도 앞에 붙임. 하루도 안 비고 이어질 때만
+function oldK(sym,H){const O=window.BTC_OLD,D=864e5;if(sym!=='BTCUSDT'||!O||!H.length||H[0][0]!==O.t0+O.d.length*D)return H;
+  return O.d.map((x,i)=>[O.t0+i*D,x[0],x[1],x[2],x[3],0,O.t0+(i+1)*D-1]).concat(H)}
 function showMarket(){const m=$('mkt');m.textContent=market==='futures'?'선물':'현물';m.title=market==='futures'?'바이낸스 선물 시세':'바이낸스 현물 시세';m.style.color=market==='futures'?'var(--warn)':'var(--mute)'}
 async function loadDaily(pages=1){
   let all=[],end='';
@@ -2202,7 +2205,7 @@ function summaryText(){
 }
 function saveData(){
   if(!lastData)return;
-  const out={source:'Binance '+(market==='futures'?'USDⓈ-M futures ':'spot ')+symbol+' klines',symbol,market,saved:new Date().toISOString(),columns:['openTimeUTCms','open','high','low','close','volume'],fee:FEE,rule:ruleOf(),summary:summaryText(),klines:{}};
+  const out={source:'Binance '+(market==='futures'?'USDⓈ-M futures ':'spot ')+symbol+' klines'+(!dayOn&&symbol==='BTCUSDT'&&window.BTC_OLD?' (2017-08-17 전 일봉은 공개 집계 자료, 거래량 없음)':''),symbol,market,saved:new Date().toISOString(),columns:['openTimeUTCms','open','high','low','close','volume'],fee:FEE,rule:ruleOf(),summary:summaryText(),klines:{}};
   out.klines[dayOn?'15m':'1d']=(lastData['4h']||[]).map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v]);if(dayOn)out.klines['1d']=daily.map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v]);
   const d=new Date(),p=n=>String(n).padStart(2,'0');
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
@@ -2563,7 +2566,7 @@ function ssBuild(trades,day){const g={},add=(k,x,r)=>{const o=g[k]||(g[k]={n:0,w
   for(const k in g){const o=g[k];delete o.run;['r','r2','best','worst'].forEach(f=>o[f]=+o[f].toFixed(2))}return g}
 function ssSave(sym,day,trades,from,to,sig){if(!trades)return;sigStat[ssK(sym,day)]={at:Date.now(),sig:sig!=null?sig:ssSig(sym,day),from,to,g:ssBuild(trades,day)};
   try{localStorage.setItem(SS_KEY,JSON.stringify(sigStat))}catch(e){}ssDone(sym,day)}
-const ssStale=(sym,day)=>{const S=sigStat[ssK(sym,day)];return !S||Date.now()-S.at>SS_TTL||S.sig!==ssSig(sym,day)};
+const ssStale=(sym,day)=>{const S=sigStat[ssK(sym,day)];return !S||Date.now()-S.at>SS_TTL||(!day&&sym==='BTCUSDT'&&window.BTC_OLD&&S.from>1502841600+KST)||S.sig!==ssSig(sym,day)};
 // 신호(e: {k,d,early} 또는 거래 x)의 과거 성적. kind로 직접 고를 수도 (확정 알림은 'ecf')
 function ssGet(sym,day,e,kind){const S=sigStat[ssK(sym,day)];if(!S)return null;const k=kind||ssKind(e,day),o=S.g[k+'|'+e.d];
   return{S,k,o,name:`${ssName(k)} ${e.d==='up'?'롱':'숏'}`,stale:ssStale(sym,day)}}
