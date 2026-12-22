@@ -1881,7 +1881,10 @@ async function swingK(sym,mk,tries=3){const key=sym+'|'+mk;let H=swC[key];
   else{H=await back(mk,0);if(!H||!H.length)return null;
     if(mk==='futures'){const p=await back('spot',H[0][0]-1);if(p&&p.length&&H[0][0]-p[p.length-1][0]<=2*864e5){const q=+H[0][1]/+p[p.length-1][4];if(q>0.8&&q<1.25)H=p.concat(H)}
       if(!p)return H}} // 현물을 못 받았으면(없는 종목이거나 끊김) 기억하지 않고 다음에 다시
-  return swC[key]=H}
+  return swC[key]=oldK(sym,H)}
+// 비트코인은 바이낸스 상장(2017-08-17) 전 일봉(btc-old.js)도 앞에 붙임. 하루도 안 비고 이어질 때만
+function oldK(sym,H){const O=window.BTC_OLD,D=864e5;if(sym!=='BTCUSDT'||!O||!H.length||H[0][0]!==O.t0+O.d.length*D)return H;
+  return O.d.map((x,i)=>[O.t0+i*D,x[0],x[1],x[2],x[3],0,O.t0+(i+1)*D-1]).concat(H)}
 function showMarket(){const m=$('mkt');m.textContent=market==='futures'?'선물':'현물';m.title=market==='futures'?'바이낸스 선물 시세':'바이낸스 현물 시세';m.style.color=market==='futures'?'var(--warn)':'var(--mute)'}
 async function loadDaily(pages=1){
   let all=[],end='';
@@ -2153,6 +2156,7 @@ function riskStats(a){
 }
 const fR=x=>`<span style="color:${x>=0?'var(--up)':'var(--dn)'}">${x>=0?'+':''}${x.toFixed(1)}R</span>`;
 // 연도별 성적 (신호가 난 해·달 기준, 한국 시각). 연도 줄 → 월별, 월 줄 → 그달 거래 내역
+let anPer=null; // 분석 기간 {from,to: 고른 기간에 든 첫 봉·마지막 봉, warm: 첫 신호가 나올 수 있는 봉, open: 아직 안 끝난 거래들}
 let compSimple=false,anList=[],anHtml=[],monthText='',compG=new Map(),compA=new Map(),yrOpen=null,moOpen=new Set();
 const fmtDT=t=>{const d=new Date(t*1000),p=n=>String(n).padStart(2,'0');return `${d.getUTCFullYear()}.${p(d.getUTCMonth()+1)}.${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`};
 const fU=v=>`${v>=0?'+':'−'}${Math.abs(v).toLocaleString('en-US',{maximumFractionDigits:Math.abs(v)<10?2:0})}`;
@@ -2162,6 +2166,8 @@ function yearTable(a){
   const Y={},add=(o,x,r,g,c)=>{o.n++;if(r>0)o.w++;o.s+=r;o.g=compSimple?o.g+g:o.g*(1+g);o.u+=c?c.pnl:0;o.t.push(x)},mk=()=>({n:0,w:0,s:0,g:1,u:0,t:[]});
   anList.forEach(x=>{const d=new Date(sigT(x)*1000),y=d.getUTCFullYear(),m=d.getUTCMonth()+1,r=rOf(x),c=compA.get(x);
     const g=compG.get(x)||0,o=Y[y]=Y[y]||Object.assign(mk(),{m:{}});add(o,x,r,g,c);add(o.m[m]=o.m[m]||mk(),x,r,g,c)});
+  const y0=anPer?new Date(anPer.from*1000).getUTCFullYear():0,y1=anPer?new Date(anPer.to*1000).getUTCFullYear():-1,yAll=[...new Set([...Object.keys(Y),...Array.from({length:y1-y0+1},(_,k)=>String(y0+k))])].sort(); // 거래가 없던 해도 줄을 둬서 분석한 기간이 모두 보이게
+  const noTr=y=>{const n=anPer.open.filter(x=>new Date(sigT(x)*1000).getUTCFullYear()===+y).length;return n?`진행 중 ${n}회`:anPer.warm!=null&&anPer.warm>=Date.UTC(+y+1,0,1)/1000?'트릭스 계산 준비 기간':'새 거래 없음'};
   const ys=Object.keys(Y).sort(),open=yrOpen||(yrOpen=new Set([ys[ys.length-1]])),money=compA.size&&compA.values().next().value.seed>0;
   const tab=$('btTab'),pct=o=>Math.round(o.w/o.n*100)+'%',gP=o=>{const v=(o.g-1)*100;return `${v>=0?'+':''}${Math.abs(v)>=100?Math.round(v).toLocaleString('en-US'):v.toFixed(1)}%`};
   const col=v=>v>=0?'var(--up)':'var(--dn)',fP=o=>(money?`<td><span style="color:${col(o.u)}">${fU(o.u)}</span></td>`:'')+`<td class="pc"><span style="color:${col(o.g-1)}">${gP(o)}</span></td>`,nC=money?6:5;
@@ -2171,7 +2177,8 @@ function yearTable(a){
       +`<br><small>종료 ${fmt(x.exit)} · ${x.xt!=null?fmtDT(x.xt+iv):''} · ${why}${money&&c.pos?` · 진입 금액 ${Math.round(c.pos).toLocaleString('en-US')} USDT`:''}</small>`,
       text:`  ${up?'롱':'숏'} ${fmtDT(sigT(x))}${E?' ('+E.text+')':''} | 진입 ${fmt(x.en)} | 손절 ${fSt(st0)}${Math.abs(x.st-st0)>1e-12?'→'+fSt(x.st):''}${c.liqP?' | 청산가 '+fmt(c.liqP):''} | 종료 ${fmt(x.exit)} ${x.xt!=null?fmtDT(x.xt+iv):''} ${why} | ${r>=0?'+':''}${r.toFixed(2)}R${money&&c.pnl!=null?' | '+fU(c.pnl)+' USDT':''}${money&&c.pos?' | 진입 금액 '+Math.round(c.pos).toLocaleString('en-US')+' USDT':''}`}};
   let html=`<thead><tr><th>연도·월</th><th>거래</th><th>승률</th><th>누적</th>${money?'<th>수익<br><small>USDT</small></th>':''}<th class="pc">${compSimple?'단리<br><small>시드 대비</small>':'복리<br><small>수익률</small>'}</th></tr></thead><tbody>`;monthText='';
-  ys.forEach(y=>{const o=Y[y],ms=Object.keys(o.m).map(Number),rs=ms.map(m=>o.m[m].s),pos=rs.filter(r=>r>0).length;
+  yAll.forEach(y=>{if(!Y[y]){const v=noTr(y);html+=`<tr class="yr0"><td>${y}</td><td colspan="${nC-1}"><small>${v}</small></td></tr>`;monthText+=`\n${y}년 | ${v}`;return}
+    const o=Y[y],ms=Object.keys(o.m).map(Number),rs=ms.map(m=>o.m[m].s),pos=rs.filter(r=>r>0).length;
     const best=rs.length?Math.max(...rs):0,worst=rs.length?Math.min(...rs):0;
     html+=`<tr class="yr" data-y="${y}" tabindex="0" role="button" aria-expanded="false"><td><span class="tw">▸</span> ${y}<br><small>플러스 달 ${pos}/${ms.length}</small></td><td>${o.n}회</td><td>${pct(o)}</td><td>${fR(o.s)}</td>${fP(o)}</tr>`;
     monthText+=`\n${y}년${money?' | '+fU(o.u)+' USDT':''}`;
@@ -2198,7 +2205,7 @@ function summaryText(){
 }
 function saveData(){
   if(!lastData)return;
-  const out={source:'Binance '+(market==='futures'?'USDⓈ-M futures ':'spot ')+symbol+' klines',symbol,market,saved:new Date().toISOString(),columns:['openTimeUTCms','open','high','low','close','volume'],fee:FEE,rule:ruleOf(),summary:summaryText(),klines:{}};
+  const out={source:'Binance '+(market==='futures'?'USDⓈ-M futures ':'spot ')+symbol+' klines'+(!dayOn&&symbol==='BTCUSDT'&&window.BTC_OLD?' (2017-08-17 전 일봉은 공개 집계 자료, 거래량 없음)':''),symbol,market,saved:new Date().toISOString(),columns:['openTimeUTCms','open','high','low','close','volume'],fee:FEE,rule:ruleOf(),summary:summaryText(),klines:{}};
   out.klines[dayOn?'15m':'1d']=(lastData['4h']||[]).map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v]);if(dayOn)out.klines['1d']=daily.map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v]);
   const d=new Date(),p=n=>String(n).padStart(2,'0');
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
@@ -2228,7 +2235,11 @@ function compTable(){
   const mode=$('compMode').value,q=Math.max(0,parseFloat(String($('compSize').value).replace(/,/g,''))||0);
   const per=$('compPer').value,now=Date.now()/1000+KST,y0=Date.UTC(new Date(now*1000).getUTCFullYear(),0,1)/1000,dt=v=>{const d=Date.parse(v+'T00:00:00Z');return isFinite(d)?d/1000:null}; // 봉 시각은 한국 시각으로 맞춰 둔 값
   const pFrom=per==='1y'?now-365*86400:per==='ytd'?y0:per==='y25'?Date.UTC(2025,0,1)/1000:per==='cus'?dt($('compFrom').value):null,pTo=per==='cus'&&dt($('compTo').value)!=null?dt($('compTo').value)+86400:null;
-  const f=x=>x.toLocaleString('en-US',{maximumFractionDigits:0}),all=lastData.a.trades.filter(x=>x.res),t=all.filter(x=>(pFrom==null||x.t>=pFrom)&&(pTo==null||x.t<pTo)); // 분석 기간: 신호가 난 때 기준(한국 시각 날짜). 페이지 전체가 이 거래만 씀
+  const inPer=x=>(pFrom==null||x.t>=pFrom)&&(pTo==null||x.t<pTo);
+  const f=x=>x.toLocaleString('en-US',{maximumFractionDigits:0}),all=lastData.a.trades.filter(x=>x.res),t=all.filter(inPer); // 분석 기간: 신호가 난 때 기준(한국 시각 날짜). 페이지 전체가 이 거래만 씀
+  const D=lastData['4h'],i0=pFrom==null?0:leT(D,pFrom-1)+1,i1=pTo==null?D.length-1:leT(D,pTo-1); // 거래가 있던 날이 아니라 실제로 분석한 봉의 처음~끝
+  const sw=lastData.a.sw;
+  anPer=i0<=i1&&D[i0]?{from:D[i0].t,to:D[i1].t,warm:sw?(D[sw.w0]||{t:Infinity}).t:null,open:lastData.a.trades.filter(x=>!x.res&&inPer(x))}:null;
   anList=t;compSimple=$('compKind').value==='simple';
   compG=new Map();compA=new Map();const liqD=1/L-0.005;let eq=1,peak=1,mdd=0,mddA=0,nLiq=0,nCut=0,marMax=0,lsMin=1e9,lsMax=0,lsSum=0;
   t.forEach(x=>{const sp=(x.r0||Math.abs(x.en-x.st))/x.en;let rf=p/100; // 단리: 물량을 매번 시작 시드 기준으로 정함 (번 돈은 다시 넣지 않음)
@@ -2244,8 +2255,9 @@ function compTable(){
   $('compTab').innerHTML=`<thead><tr><th>최종 금액</th><th>총 수익</th><th>최대 낙폭</th><th>청산</th></tr></thead><tbody><tr><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${seed?f(seed*eq)+' USDT<br><small>':''}${eq.toFixed(2)}배${seed?'</small>':''}</td><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${seed?fU(seed*(eq-1))+' USDT<br><small>'+gP+'</small>':gP}</td><td style="color:var(--dn)">−${(mdd*100).toFixed(1)}%${seed?`<br><small>−${f(seed*mddA)} USDT</small>`:''}</td><td style="color:${nLiq?'var(--dn)':''}">${nLiq}회</td></tr></tbody>`;
   rkDraw();yearTable(lastData.a);anCharts();
   const pc=x=>(x*100).toFixed(x<0.1?2:1)+'%';
-  const iv0=ivSec(modeIv()),perLab=$('compPer').selectedOptions[0].textContent;
-  $('perInfo').textContent=t.length?`${fmtD(t[0].t+iv0)} ~ ${fmtD(t[t.length-1].t+iv0)} · 거래 ${t.length}회${t.length<all.length?` (전체 ${all.length}회 중)`:''}`:`이 기간엔 거래가 없어요 (전체 ${all.length}회)`;
+  const perLab=$('compPer').selectedOptions[0].textContent;
+  const nOp=anPer?anPer.open.length:0;
+  $('perInfo').textContent=anPer?`${fmtD(anPer.from)} ~ ${fmtD(anPer.to)} · 끝난 거래 ${t.length}회${nOp?` · 진행 중 ${nOp}회`:''}`:'고른 기간에 데이터가 없어요';
   document.querySelectorAll('#rk .cfgsec').forEach(w=>{const b=w.querySelector('.cfgsech b'),sm=w.querySelector('.cfgsech small');if(!b||!sm)return;const v=b.textContent==='수익금 결과'?(compSimple?'단리':'복리'):perLab;sm.hidden=false;sm.textContent=v});
   $('compInfo').textContent=`${compSimple?'단리: 매번 시작 시드 '+(seed?f(seed)+' USDT':'')+' 기준으로 들어가요 · ':''}${L}배 기준 · 증거금은 계좌의 ${mode==='size'?pc(marMax):'최대 '+Math.round(marMax*100)+'%'}${mode==='size'&&t.length?` · 한 번 손절될 때 잃는 돈은 계좌의 ${pc(lsMin)}~${pc(lsMax)} (평균 ${pc(lsSum/t.length)})`:''}${nCut?` · 레버리지가 모자라 물량을 줄인 거래 ${nCut}회`:''}${nLiq?` · 청산 거래 ${nLiq}회 (레버리지를 낮추면 줄어요)`:''}`;
 }
@@ -2281,11 +2293,16 @@ function anCharts(){
   anEqS.applyOptions({priceFormat:{type:'custom',formatter:v=>money?Math.round(v).toLocaleString('en-US'):v.toFixed(2)+'배'}});
   anMoS.applyOptions({priceFormat:{type:'custom',formatter:v=>money?Math.round(v).toLocaleString('en-US'):v.toFixed(1)+'%'}});
   const eq=[],dd=[],M=new Map();let last=0,peak=1;
-  if(t.length){const t0=t[0].t;eq.push({time:t0,value:money?seed:1});dd.push({time:t0,value:0});last=t0}
-  t.forEach(x=>{const c=compA.get(x);if(!c)return;let tm=(x.xt!=null?x.xt:x.t)+iv;if(tm<=last)tm=last+1;last=tm;peak=Math.max(peak,c.after);
+  if(t.length){const t0=anPer?Math.min(anPer.from,t[0].t):t[0].t;eq.push({time:t0,value:money?seed:1});dd.push({time:t0,value:0});last=t0}
+  // 차트는 점 개수만큼 같은 간격으로 그려서, 거래가 드문 스윙은 달마다 그대로인 점을 채워야 기간이 제 길이로 보임
+  const mons=[];if(anPer){const a=new Date(anPer.from*1000);for(let y=a.getUTCFullYear(),m=a.getUTCMonth();;m++){const k=Date.UTC(y,m,1)/1000;if(k>anPer.to)break;mons.push(k)}}
+  const fill=to=>{if(dayOn||!eq.length)return;const v=eq[eq.length-1].value,q=dd[dd.length-1].value;mons.forEach(k=>{if(k>last&&k<to){eq.push({time:k,value:v});dd.push({time:k,value:q});last=k}})};
+  t.forEach(x=>{const c=compA.get(x);if(!c)return;let tm=(x.xt!=null?x.xt:x.t)+iv;fill(tm);if(tm<=last)tm=last+1;last=tm;peak=Math.max(peak,c.after);
     eq.push({time:tm,value:money?seed*c.after:c.after});dd.push({time:tm,value:-(1-c.after/peak)*100});
     const d=new Date((x.t+iv)*1000),k=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1000,o=M.get(k)||{u:0,g:1};o.u+=c.pnl;const gx=compG.get(x)||0;o.g=compSimple?o.g+gx:o.g*(1+gx);M.set(k,o)});
+  if(anPer)fill(anPer.to+iv);if(eq.length&&anPer&&anPer.to+iv>last){eq.push({time:anPer.to+iv,value:eq[eq.length-1].value});dd.push({time:anPer.to+iv,value:dd[dd.length-1].value})} // 분석 기간 끝까지 이어 그림
   anEqS.setData(eq);anDdS.setData(dd);
+  if(t.length)mons.forEach(k=>{if(!M.has(k))M.set(k,{u:0,g:1})}); // 거래 없는 달도 자리를 둠
   anMoS.setData([...M.keys()].sort((a,b)=>a-b).map(k=>{const o=M.get(k),v=money?o.u:(o.g-1)*100;return{time:k,value:v,color:v>=0?'#0ecb81':'#f6465d'}}));
   anEqC.timeScale().fitContent();anMoC.timeScale().fitContent();wlDraw();trendDraw();
 }
@@ -2549,7 +2566,7 @@ function ssBuild(trades,day){const g={},add=(k,x,r)=>{const o=g[k]||(g[k]={n:0,w
   for(const k in g){const o=g[k];delete o.run;['r','r2','best','worst'].forEach(f=>o[f]=+o[f].toFixed(2))}return g}
 function ssSave(sym,day,trades,from,to,sig){if(!trades)return;sigStat[ssK(sym,day)]={at:Date.now(),sig:sig!=null?sig:ssSig(sym,day),from,to,g:ssBuild(trades,day)};
   try{localStorage.setItem(SS_KEY,JSON.stringify(sigStat))}catch(e){}ssDone(sym,day)}
-const ssStale=(sym,day)=>{const S=sigStat[ssK(sym,day)];return !S||Date.now()-S.at>SS_TTL||S.sig!==ssSig(sym,day)};
+const ssStale=(sym,day)=>{const S=sigStat[ssK(sym,day)];return !S||Date.now()-S.at>SS_TTL||(!day&&sym==='BTCUSDT'&&window.BTC_OLD&&S.from>1502841600+KST)||S.sig!==ssSig(sym,day)};
 // 신호(e: {k,d,early} 또는 거래 x)의 과거 성적. kind로 직접 고를 수도 (확정 알림은 'ecf')
 function ssGet(sym,day,e,kind){const S=sigStat[ssK(sym,day)];if(!S)return null;const k=kind||ssKind(e,day),o=S.g[k+'|'+e.d];
   return{S,k,o,name:`${ssName(k)} ${e.d==='up'?'롱':'숏'}`,stale:ssStale(sym,day)}}
