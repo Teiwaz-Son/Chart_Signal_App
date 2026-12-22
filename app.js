@@ -585,7 +585,7 @@ function analyse(B){
   else{if(cur&&wait){const u=cur.d==='up';next.push({d:wait,p:null,lab:`${u?'롱':'숏'} 청산 · 일봉 종가가 ${LN}(${fmt(ma[n])}) ${u?'아래':'위'}일 때 (트릭스는 이미 반대)`})}
     else if(wait)next.push({d:wait,p:null,lab:`${wait==='up'?'롱':'숏'} 진입 · 일봉 종가가 ${LN} ±${bandOf()} (${fmt(ma[n]*(1-SW_BAND))} ~ ${fmt(ma[n]*(1+SW_BAND))}) 안일 때 · 지금 ${distOf(c[n],ma[n])}`});
     next.push({d:up?'down':'up',p:null,lab:`${up?'숏':'롱'} 신호 · 트릭스가 시그널 ${up?'아래로':'위로'} 뚫을 때`})}
-  return{marks,log,trades,cur:cur||trades[trades.length-1]||null,state:has?(up?'up':'down'):null,adx:ad[n],next,m200,vw,ma180:ma,sw:{tx,sg,ma,atr,crosses,wait,has,w0,t0:B[w0]?B[w0].t:null}};
+  return{marks,log,trades,cur:cur||trades[trades.length-1]||null,state:has?(up?'up':'down'):null,adx:ad[n],next,m200,vw,ma180:ma,sw:{tx,sg,ma,atr,crosses,wait,has,w0}};
 }
 
 // ── 단타 모드 (15분봉 180선) ──
@@ -2927,12 +2927,11 @@ function dayPre(){if(interval!=='1d'||!bars.length)return null;const H=swC[symbo
 // 스윙 모드의 일봉 차트에서는 스윙이 보조지표 값으로 계산한 교차(lastA.sw.crosses)를 화살표로 그대로 그림. 노란 점과 화살표가 따로 계산돼 어긋날 수 없게
 const trixSw=()=>!dayOn&&interval==='1d';
 function trixCalc(x,p,ctx){
-  if(trixSw()){const A=sbars.length?sbars.filter(b=>b.t<bars[0].t):null,B=A?A.concat(bars):bars,k=B.length-bars.length,r=TA.calc(x,B,p,ctx),X=lastA&&lastA.sw,w=X&&X.has?B.findIndex(b=>b.t===X.t0):-1,at=new Map(bars.map((b,i)=>[b.t,i]));
-    const weak=A&&w>0&&r.mk?r.mk.filter(m=>m.i>=k&&m.i<w).map(m=>({...m,i:m.i-k,weak:true})):[];
-    return{...r,plots:r.plots.map(q=>({...q,d:A?q.d.slice(k):bars.map(()=>null)})),mk:p.mk&&X?weak.concat(X.crosses.filter(q=>at.has(q.t)).map(q=>({i:at.get(q.t),up:q.d==='up'}))):[]}}
+  if(trixSw()){const A=sbars.length?sbars.filter(b=>b.t<bars[0].t):null,B=A?A.concat(bars):bars,k=B.length-bars.length,r=TA.calc(x,B,p,ctx),X=lastA&&lastA.sw,at=new Map(bars.map((b,i)=>[b.t,i]));
+    return{...r,plots:r.plots.map(q=>({...q,d:A?q.d.slice(k):bars.map(()=>null)})),mk:p.mk&&X?X.crosses.filter(q=>at.has(q.t)).map(q=>({i:at.get(q.t),up:q.d==='up'})):[]}}
   const A=dayPre();if(!A)return TA.calc(x,bars,p,ctx);
-  const k=A.length,r=TA.calc(x,A.concat(bars),p,ctx),w=p.n*3+p.g; // 스윙처럼 자료 앞부분(기간×3+시그널)의 교차는 믿을 수 없어 회색
-  return{...r,plots:r.plots.map(q=>({...q,d:q.d.slice(k)})),mk:r.mk&&r.mk.filter(m=>m.i>=k).map(m=>({...m,i:m.i-k,weak:m.i<w}))}}
+  const k=A.length,r=TA.calc(x,A.concat(bars),p,ctx),w=Math.max(p.n*3+p.g,SW_MA); // 스윙처럼 자료 앞부분(기간×3+시그널)의 교차는 믿을 수 없어 화살표를 안 그림
+  return{...r,plots:r.plots.map(q=>({...q,d:q.d.slice(k)})),mk:r.mk&&r.mk.filter(m=>m.i>=Math.max(k,w)).map(m=>({...m,i:m.i-k}))}}
 function taLoad(){let a=null;try{a=JSON.parse(lsGet('btcTa')||'null')}catch(e){}taSt=(Array.isArray(a)?a:[]).filter(s=>s&&TA.byId(s.id)).map(s=>({id:s.id,on:!!s.on,p:s.id==='trix'?trixFix(TA.byId(s.id),s):TA.fix(TA.byId(s.id),s.p),...(TA_ML.has(s.id)?{ls:taLsFix(TA.byId(s.id),s)}:{})}))}
 function taSave(){try{lsSet('btcTa',JSON.stringify(taSt))}catch(e){}}
 const taOf=id=>taSt.find(s=>s.id===id);
@@ -3014,7 +3013,7 @@ function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||
     const r=bars.length?taCalc(x,st,{tz:KST,cb:x.id==='cbp'?cbMap():null,fx:x.id==='cfut'?fxMap():null}):{plots:[]};o.res=r;
     if(o.ser.length!==r.plots.length&&bars.length){if(o.pc)o.ser.forEach(s=>o.pc.removeSeries(s));else o.ser.forEach(s=>chart.removeSeries(s));o.ser=r.plots.map((pl,k)=>taSeries(o,x,pl,k));o.hl=null}
     r.plots.forEach((pl,k)=>{const s=o.ser[k];if(!s)return;if(st.ls)s.applyOptions({color:pl.c});s.setData(bars.map((b,i)=>{const v=pl.d[i];return v==null||(typeof v==='object'?!isFinite(v.v):!isFinite(v))?{time:b.t}:typeof v==='object'?{time:b.t,value:v.v,color:v.c}:{time:b.t,value:v}}))});
-    if(o.ser.length&&r.mk)o.ser[0].setMarkers(r.mk.map(m=>({time:bars[m.i].t,position:m.up?'belowBar':'aboveBar',color:m.weak?'#6b7480':m.up?'#0ecb81':'#f6465d',shape:m.up?'arrowUp':'arrowDown',text:(m.up?'매수':'매도')+(m.weak?' (자료 부족)':'')})));
+    if(o.ser.length&&r.mk)o.ser[0].setMarkers(r.mk.map(m=>({time:bars[m.i].t,position:m.up?'belowBar':'aboveBar',color:m.up?'#0ecb81':'#f6465d',shape:m.up?'arrowUp':'arrowDown',text:m.up?'매수':'매도'})));
     if(!bars.length)o.ser.forEach(s=>s.setData([]));
     if(o.ser.length&&!o.hl&&r.hl){o.hl=r.hl.map(h=>o.ser[0].createPriceLine({price:h,color:'rgba(132,142,156,.45)',lineWidth:1,lineStyle:2,axisLabelVisible:false}))}
     if(!o.pc&&!x.vol&&o.pd!==PD&&o.ser.length){o.pd=PD;o.ser.forEach(z=>z.applyOptions({priceFormat:{type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)}}))}
