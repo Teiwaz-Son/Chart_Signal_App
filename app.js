@@ -579,7 +579,7 @@ function analyse(B){
   else{if(cur&&wait){const u=cur.d==='up';next.push({d:wait,p:null,lab:`${u?'롱':'숏'} 청산 · 일봉 종가가 ${LN}(${fmt(ma[n])}) ${u?'아래':'위'}일 때 (트릭스는 이미 반대)`})}
     else if(wait)next.push({d:wait,p:null,lab:`${wait==='up'?'롱':'숏'} 진입 · 일봉 종가가 ${LN} ±${bandOf()} (${fmt(ma[n]*(1-SW_BAND))} ~ ${fmt(ma[n]*(1+SW_BAND))}) 안일 때 · 지금 ${distOf(c[n],ma[n])}`});
     next.push({d:up?'down':'up',p:null,lab:`${up?'숏':'롱'} 신호 · 트릭스가 시그널 ${up?'아래로':'위로'} 뚫을 때`})}
-  return{marks,log,trades,cur:cur||trades[trades.length-1]||null,state:has?(up?'up':'down'):null,adx:ad[n],next,m200,vw,ma180:ma,sw:{tx,sg,ma,atr,crosses,wait,has,w0}};
+  return{marks,log,trades,cur:cur||trades[trades.length-1]||null,state:has?(up?'up':'down'):null,adx:ad[n],next,m200,vw,ma180:ma,sw:{tx,sg,ma,atr,crosses,wait,has,w0,t0:B[w0]?B[w0].t:null}};
 }
 
 // ── 단타 모드 (15분봉 180선) ──
@@ -1872,20 +1872,18 @@ async function klinesR(extra,iv,tries=5,sym=symbol,mk=market){
   }
   return null;
 }
-// 스윙용 일봉 전체 (마감 안 된 마지막 봉 포함, 바이낸스 원본 모양). 선물 상장 전은 같은 코인의 현물 일봉으로 이어 붙임:
-// 트릭스 350은 자료가 길수록 값이 맞고, 선물만 쓰면 비트코인도 2019년 9월부터라 신호가 몇 년 늦게 시작됨. 이어지는 자리 가격이 20% 넘게 다르면(다른 코인) 안 붙임
+// 스윙용 일봉 전체 (마감 안 된 마지막 봉 포함, 바이낸스 원본 모양). 바이낸스 선물 시작일부터만 씀 (Son 결정): 차트에 보이는 봉과 같은 자료라 신호 날짜를 차트에서 그대로 확인할 수 있음
+// 트릭스 350은 자료 시작일에 따라 교차 날짜가 몇 달씩 달라지므로, 스윙 신호·보조지표·과거 데이터 분석이 모두 이 함수의 봉을 씀
+// FUT0 = 선물 일봉 시작일. 알람 서버처럼 선물 시세가 막혀 현물로 대신 받을 때도 같은 날부터 쓰려고 둠. 선물 봉을 제대로 받으면 자르는 것이 없음
+const FUT0={BTCUSDT:'2019-09-08',ETHUSDT:'2019-11-27',XRPUSDT:'2020-01-06',ZECUSDT:'2020-02-05',DOTUSDT:'2020-08-22',SOLUSDT:'2020-09-14'};
+const futCut=(sym,H)=>{const t=Date.parse(FUT0[sym]||'');return t&&H[0][0]<t-30*864e5?H.filter(x=>x[0]>=t):H};
 // 예전 봉은 바뀌지 않으니 종목별로 기억해 두고 새 봉만 받음
 const swC={};
 async function swingK(sym,mk,tries=3){const key=sym+'|'+mk;let H=swC[key];
-  const back=async(m,end)=>{let all=[];for(let k=0;k<12;k++){const d=await klinesR(end?`&endTime=${end}`:'','1d',m===mk?tries:2,sym,m);if(!d)return null;const o=all.length?d.filter(x=>x[0]<all[0][0]):d;if(!o.length)break;all=o.concat(all);end=all[0][0]-1;if(d.length<1000)break}return all};
+  const back=async()=>{let all=[],end=0;for(let k=0;k<12;k++){const d=await klinesR(end?`&endTime=${end}`:'','1d',tries,sym,mk);if(!d)return null;const o=all.length?d.filter(x=>x[0]<all[0][0]):d;if(!o.length)break;all=o.concat(all);end=all[0][0]-1;if(d.length<1000)break}return all};
   if(H){const d=await klinesR(`&startTime=${H[H.length-1][0]}`,'1d',tries,sym,mk);if(!d)return null;if(d.length)H=H.filter(x=>x[0]<d[0][0]).concat(d)}
-  else{H=await back(mk,0);if(!H||!H.length)return null;
-    if(mk==='futures'){const p=await back('spot',H[0][0]-1);if(p&&p.length&&H[0][0]-p[p.length-1][0]<=2*864e5){const q=+H[0][1]/+p[p.length-1][4];if(q>0.8&&q<1.25)H=p.concat(H)}
-      if(!p)return H}} // 현물을 못 받았으면(없는 종목이거나 끊김) 기억하지 않고 다음에 다시
-  return swC[key]=oldK(sym,H)}
-// 비트코인은 바이낸스 상장(2017-08-17) 전 일봉(btc-old.js)도 앞에 붙임. 하루도 안 비고 이어질 때만
-function oldK(sym,H){const O=window.BTC_OLD,D=864e5;if(sym!=='BTCUSDT'||!O||!H.length||H[0][0]!==O.t0+O.d.length*D)return H;
-  return O.d.map((x,i)=>[O.t0+i*D,x[0],x[1],x[2],x[3],0,O.t0+(i+1)*D-1]).concat(H)}
+  else{H=await back();if(!H||!H.length)return null}
+  return swC[key]=futCut(sym,H)}
 function showMarket(){const m=$('mkt');m.textContent=market==='futures'?'선물':'현물';m.title=market==='futures'?'바이낸스 선물 시세':'바이낸스 현물 시세';m.style.color=market==='futures'?'var(--warn)':'var(--mute)'}
 async function loadDaily(pages=1){
   let all=[],end='';
@@ -2206,7 +2204,7 @@ function summaryText(){
 }
 function saveData(){
   if(!lastData)return;
-  const out={source:'Binance '+(market==='futures'?'USDⓈ-M futures ':'spot ')+symbol+' klines'+(!dayOn&&symbol==='BTCUSDT'&&window.BTC_OLD?' (2017-08-17 전 일봉은 공개 집계 자료, 거래량 없음)':''),symbol,market,saved:new Date().toISOString(),columns:['openTimeUTCms','open','high','low','close','volume'],fee:FEE,rule:ruleOf(),summary:summaryText(),klines:{}};
+  const out={source:'Binance '+(market==='futures'?'USDⓈ-M futures ':'spot ')+symbol+' klines',symbol,market,saved:new Date().toISOString(),columns:['openTimeUTCms','open','high','low','close','volume'],fee:FEE,rule:ruleOf(),summary:summaryText(),klines:{}};
   out.klines[dayOn?'15m':'1d']=(lastData['4h']||[]).map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v]);if(dayOn)out.klines['1d']=daily.map(b=>[(b.t-KST)*1000,b.o,b.h,b.l,b.c,b.v]);
   const d=new Date(),p=n=>String(n).padStart(2,'0');
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
@@ -2567,7 +2565,7 @@ function ssBuild(trades,day){const g={},add=(k,x,r)=>{const o=g[k]||(g[k]={n:0,w
   for(const k in g){const o=g[k];delete o.run;['r','r2','best','worst'].forEach(f=>o[f]=+o[f].toFixed(2))}return g}
 function ssSave(sym,day,trades,from,to,sig){if(!trades)return;sigStat[ssK(sym,day)]={at:Date.now(),sig:sig!=null?sig:ssSig(sym,day),from,to,g:ssBuild(trades,day)};
   try{localStorage.setItem(SS_KEY,JSON.stringify(sigStat))}catch(e){}ssDone(sym,day)}
-const ssStale=(sym,day)=>{const S=sigStat[ssK(sym,day)];return !S||Date.now()-S.at>SS_TTL||(!day&&sym==='BTCUSDT'&&window.BTC_OLD&&S.from>1502841600+KST)||S.sig!==ssSig(sym,day)};
+const ssStale=(sym,day)=>{const S=sigStat[ssK(sym,day)];return !S||Date.now()-S.at>SS_TTL||(!day&&FUT0[sym]&&S.from<Date.parse(FUT0[sym])/1000-30*86400)||S.sig!==ssSig(sym,day)};
 // 신호(e: {k,d,early} 또는 거래 x)의 과거 성적. kind로 직접 고를 수도 (확정 알림은 'ecf')
 function ssGet(sym,day,e,kind){const S=sigStat[ssK(sym,day)];if(!S)return null;const k=kind||ssKind(e,day),o=S.g[k+'|'+e.d];
   return{S,k,o,name:`${ssName(k)} ${e.d==='up'?'롱':'숏'}`,stale:ssStale(sym,day)}}
@@ -2914,12 +2912,18 @@ const taNew=(x,on)=>{const p=TA.fix(x,{});return{id:x.id,on,p,...(TA_ML.has(x.id
 const taGet=x=>{let s=taOf(x.id);if(!s){s=taNew(x,false);taSt.push(s)}return s};
 const taLabel=(x,st)=>st.ls?x.n+' '+st.ls.map(l=>l.n).join(' '):TA.label(x,st.p);
 const taCalc=(x,st,ctx)=>st.ls?{plots:st.ls.map(l=>({...TA.calc(x,bars,{n:l.n},ctx).plots[0],c:l.c}))}:x.id==='trix'?trixCalc(x,st.p,ctx):TA.calc(x,bars,st.p,ctx);
-// 일봉 차트의 트릭스는 스윙 신호와 같은 일봉(swingK: 선물 상장 전은 현물, 비트코인은 2014년부터)을 앞에 붙여 계산. 차트에 있는 선물 봉만 쓰면 교차 날짜가 며칠~몇 달 달라져서, 화살표보다 스윙 진입이 먼저 나온 것처럼 보였음
+// 일봉 차트의 트릭스는 스윙 신호와 같은 일봉(swingK: 바이낸스 선물 시작일부터)을 앞에 붙여 계산. 차트에 불러온 봉만 쓰면 교차 날짜가 며칠~몇 달 달라져서, 화살표보다 스윙 진입이 먼저 나온 것처럼 보였음
 let dpAt=0;const DP={src:null,t0:0,B:[]};
 function dayPre(){if(interval!=='1d'||!bars.length)return null;const H=swC[symbol+'|'+market];
   if(!H){if(Date.now()-dpAt>15e3){dpAt=Date.now();const my=token;swingK(symbol,market).then(k=>{if(k&&my===token)taSoon()}).catch(()=>{})}return null}
   const t0=bars[0].t;if(DP.src!==H||DP.t0!==t0){DP.src=H;DP.t0=t0;DP.B=H.map(toBar).filter(b=>b.t<t0)}return DP.B}
-function trixCalc(x,p,ctx){const A=dayPre();if(!A)return TA.calc(x,bars,p,ctx);
+// 스윙 모드의 일봉 차트에서는 트릭스 칸이 지표 설정 대신 스윙 설정값(SW_N·SW_G)을 쓰고, 화살표는 스윙이 계산한 교차(lastA.sw.crosses)를 그대로 옮겨 그림. 노란 점과 화살표가 따로 계산돼 어긋날 수 없게
+const trixSw=()=>!dayOn&&interval==='1d',trixP=p=>trixSw()?{...p,n:SW_N,g:SW_G}:p;
+function trixCalc(x,p0,ctx){const p=trixP(p0);
+  if(trixSw()){const A=sbars.length?sbars.filter(b=>b.t<bars[0].t):null,B=A?A.concat(bars):bars,k=B.length-bars.length,r=TA.calc(x,B,p,ctx),X=lastA&&lastA.sw,w=X&&X.has?B.findIndex(b=>b.t===X.t0):-1,at=new Map(bars.map((b,i)=>[b.t,i]));
+    const weak=A&&w>0&&r.mk?r.mk.filter(m=>m.i>=k&&m.i<w).map(m=>({...m,i:m.i-k,weak:true})):[];
+    return{...r,plots:r.plots.map(q=>({...q,d:A?q.d.slice(k):bars.map(()=>null)})),mk:p.mk&&X?weak.concat(X.crosses.filter(q=>at.has(q.t)).map(q=>({i:at.get(q.t),up:q.d==='up'}))):[]}}
+  const A=dayPre();if(!A)return TA.calc(x,bars,p,ctx);
   const k=A.length,r=TA.calc(x,A.concat(bars),p,ctx),w=p.n*3+p.g; // 스윙처럼 자료 앞부분(기간×3+시그널)의 교차는 믿을 수 없어 회색
   return{...r,plots:r.plots.map(q=>({...q,d:q.d.slice(k)})),mk:r.mk&&r.mk.filter(m=>m.i>=k).map(m=>({...m,i:m.i-k,weak:m.i<w}))}}
 function taLoad(){let a=null;try{a=JSON.parse(lsGet('btcTa')||'null')}catch(e){}taSt=(Array.isArray(a)?a:[]).filter(s=>s&&TA.byId(s.id)).map(s=>({id:s.id,on:!!s.on,p:TA.fix(TA.byId(s.id),s.id==='trix'&&s.p&&s.p.g==null&&s.p.n===18?{}:s.p),...(TA_ML.has(s.id)?{ls:taLsFix(TA.byId(s.id),s)}:{})}))} // 시그널이 없던 때의 트릭스 기본값(18)은 새 기본값으로
@@ -3007,7 +3011,7 @@ function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||
     if(!bars.length)o.ser.forEach(s=>s.setData([]));
     if(o.ser.length&&!o.hl&&r.hl){o.hl=r.hl.map(h=>o.ser[0].createPriceLine({price:h,color:'rgba(132,142,156,.45)',lineWidth:1,lineStyle:2,axisLabelVisible:false}))}
     if(!o.pc&&!x.vol&&o.pd!==PD&&o.ser.length){o.pd=PD;o.ser.forEach(z=>z.applyOptions({priceFormat:{type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)}}))}
-    if(o.pc){o.nm.textContent=TA.label(x,st.p)+(x.id==='cbp'?cbNote(r):x.id==='cfut'?fxNote():'');const rg=chart.timeScale().getVisibleLogicalRange();if(rg){taBusy=true;try{o.pc.timeScale().setVisibleLogicalRange(rg)}catch(e){}taBusy=false}}});
+    if(o.pc){o.nm.textContent=TA.label(x,x.id==='trix'?trixP(st.p):st.p)+(x.id==='trix'&&trixSw()?' · 스윙 설정값':'')+(x.id==='cbp'?cbNote(r):x.id==='cfut'?fxNote():'');const rg=chart.timeScale().getVisibleLogicalRange();if(rg){taBusy=true;try{o.pc.timeScale().setVisibleLogicalRange(rg)}catch(e){}taBusy=false}}});
   // 지표 칸 순서 = 켠 순서
   const box=$('taPanes');on.forEach(st=>{const o=taObj.get(st.id);if(o&&o.el)box.append(o.el)});box.hidden=!on.some(s=>!TA.byId(s.id).ov);
   taLegend()}
@@ -3037,7 +3041,7 @@ function taListDraw(){const el=$('taList');if(!el||!window.TA)return;const q=$('
     const nm=document.createElement('span');nm.className='nm';const b=document.createElement('b');b.textContent=x.n;const sm=document.createElement('small');sm.textContent=x.e+' · '+(x.ov?'가격 위':'아래 칸')+' · '+TA.GROUPS[x.g];nm.append(b,sm);lb.append(cb,nm);
     const g=document.createElement('button');g.type='button';g.className='btn2 tagear';g.dataset.gear=x.id;g.textContent='⚙';g.title='설정값';g.setAttribute('aria-expanded',taEdit===x.id);g.disabled=!x.p.length;if(!x.p.length)g.title='바꿀 설정값이 없어요';
     row.append(lb,g);el.append(row);
-    if(taEdit===x.id&&x.p.length){const p=st?st.p:TA.fix(x,{}),box=document.createElement('div');box.className='taedit';
+    if(taEdit===x.id&&x.p.length){const p=st?st.p:TA.fix(x,{}),box=document.createElement('div');box.className='taedit';if(x.id==='trix'&&trixSw()){const n=document.createElement('p');n.className='live';n.textContent=`지금 화면(스윙 모드 일봉 차트)에서는 여기 값 대신 설정 > 스윙의 트릭스 값(${SW_N}/${SW_G})으로 그려요. 여기 값은 단타 모드와 다른 시간대 차트에 써요.`;box.append(n)}
       if(TA_ML.has(x.id))taLines(box,x,st||taNew(x,false));
       else x.p.forEach(q=>{const l=document.createElement('label');l.textContent=q.l+' ';const i=document.createElement('input');i.inputMode='decimal';i.value=p[q.k];i.dataset.pk=q.k;i.dataset.id=x.id;l.append(i);box.append(l)});
       const r=document.createElement('button');r.type='button';r.className='btn2';r.dataset.def=x.id;r.textContent='기본값';box.append(r);el.append(box)}})}
