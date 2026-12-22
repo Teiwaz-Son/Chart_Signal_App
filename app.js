@@ -164,7 +164,7 @@ function mcCard(x){
     if(b.dataset.iv){x.iv=b.dataset.iv;mcSave();mcLoad(x,true)}
     else if(b.dataset.x)mcRemove(x);
     else if(b.dataset.pick){mcPick=x;symOpen(true)}
-    else if(b.dataset.open){if(IVS.some(v=>v[0]===x.iv)&&x.iv!==interval){interval=x.iv;try{lsSet('btcIv',x.iv)}catch(e){}dayUi()}setSymbol(x.s);window.scrollTo({top:0,behavior:'smooth'})}});
+    else if(b.dataset.open){allOff();if(IVS.some(v=>v[0]===x.iv)&&x.iv!==interval){interval=x.iv;try{lsSet('btcIv',x.iv)}catch(e){}dayUi()}setSymbol(x.s);window.scrollTo({top:0,behavior:'smooth'})}});
   more.addEventListener('change',()=>{if(!more.value)return;x.iv=more.value;mcSave();mcLoad(x,true)});
   return el}
 function mcInit(x){if(x.chart||!window.LightweightCharts)return;
@@ -2693,7 +2693,7 @@ function ivUi(){const box=$('ivBar');if(!box)return;
   [...box.children].forEach(b=>{b.setAttribute('aria-pressed',b.dataset.iv===interval);b.classList.toggle('sig',b.dataset.iv===modeIv());b.title=b.dataset.iv===modeIv()?`${dayOn?'단타':'스윙'} 신호를 계산하는 봉`:''});
   // 고른 시간대가 줄 가운데쯤 보이게 (옆으로 밀려서 가려지지 않게)
   const on=box.querySelector('[aria-pressed=true]');if(on&&box.scrollWidth>box.clientWidth)box.scrollLeft=Math.max(0,on.offsetLeft-box.offsetLeft-(box.clientWidth-on.offsetWidth)/2)}
-function setIv(iv){if(iv===interval||!IVS.some(x=>x[0]===iv))return;interval=iv;try{lsSet('btcIv',iv)}catch(e){}dayUi();setSymbol(symbol)}
+function setIv(iv){if(allV&&IVS.some(x=>x[0]===iv)){if(iv===interval){try{lsSet('btcIv',iv)}catch(e){}allLeave();return}allEnd()}if(iv===interval||!IVS.some(x=>x[0]===iv))return;interval=iv;try{lsSet('btcIv',iv)}catch(e){}dayUi();setSymbol(symbol)}
 // 종목을 바꿀 때 그 종목(또는 공통) 설정을 다시 읽어 차트·버튼·설정 화면에 반영
 let symInit=false;
 function profLoad(){
@@ -2750,7 +2750,7 @@ function menuInit(){
   new MutationObserver(cp).observe(px,{childList:true,characterData:true,subtree:true});new MutationObserver(cp).observe($('chg'),{attributes:true,childList:true,subtree:true});
   if('IntersectionObserver' in window)new IntersectionObserver(([en])=>mini.classList.toggle('on',!en.isIntersecting),{rootMargin:`-${$('stick').offsetHeight}px 0px 0px 0px`}).observe(px);
 }
-function setSymbol(v){scaleSync(true);
+function setSymbol(v){if(allV){if(allV.go)allV.go=false;else allOff()}scaleSync(true);
   v=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;if(!/USDT$/.test(v))v+='USDT';
   symInit=true;symbol=viewSym=v;profLoad();symCfgUse(v);profUi();riskLoad(); // 종목별 기본값이 있는 종목을 오가면 설정 칸 표시도 다시
   if(pgCur)setTimeout(pgSub,0);
@@ -2780,14 +2780,15 @@ async function load(){
   const [dd,wk,sg]=await Promise.all([loadDaily(1),loadWeekly(),sameIv()?null:loadSig(ivSec(interval)>ivSec(modeIv())?3:1)]);
   if(my!==token)return;
   daily=dd;weekly=wk;sbars=sg||[];
-  if(!data){$('msg').textContent=`${symbol} 시세를 불러오지 못했어요. 종목 이름이 맞는지, 인터넷이 연결됐는지 확인해 주세요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.`;setLive('off','연결 안 됨');return}
+  if(!data){$('msg').textContent=`${symbol} 시세를 불러오지 못했어요. 종목 이름이 맞는지, 인터넷이 연결됐는지 확인해 주세요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.`;setLive('off','연결 안 됨');if(allV)allFail();return}
   bars=data.map(toBar);$('msg').hidden=true;try{lsSet('btcSym',symbol)}catch(e){}
   const lp=bars[bars.length-1].c;PD=lp>=1000?2:lp>=10?3:lp>=1?4:lp>=0.01?5:7;
   const pf={type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)};candle.applyOptions({priceFormat:pf});d180S.applyOptions({priceFormat:pf});stopS.applyOptions({priceFormat:pf});entS.applyOptions({priceFormat:pf});maS.applyOptions({priceFormat:pf});myS.forEach(x=>x.applyOptions({priceFormat:pf}));vwS.applyOptions({priceFormat:pf});mpS&&mpS.applyOptions({priceFormat:pf});
   // 새 종목에 맞게 화면 초기화: 세로 가격 눈금 자동 맞춤, 가로 확대·위치를 기본값으로 되돌리고 최신 봉으로
   chart.priceScale('right').applyOptions({autoScale:true});
   render();head();
-  const ts=chart.timeScale();ts.applyOptions({barSpacing:bsSaved(),rightOffset:6});ts.resetTimeScale();ts.scrollToRealTime();bsAt=Date.now();
+  const ts=chart.timeScale();ts.applyOptions({barSpacing:bsSaved(),rightOffset:6});ts.resetTimeScale();ts.scrollToPosition(6,false);bsAt=Date.now(); // 움직이는 효과로 옮기면 칸끼리 맞추다 멈출 수 있어 한 번에
+  if(allV)allLoad(my);
   connect(my);loadMacro();
 }
 
@@ -2799,7 +2800,7 @@ function applyBar(my,b){
   if(my!==token)return;
   const last=bars[bars.length-1];if(last&&b.t<last.t)return;
   if(last&&last.t===b.t){bars[bars.length-1]=b;candle.update({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c});taSoon();if(ohlcT==null||ohlcT===b.t)ohlcMain()}
-  else{const nd=last&&dayOf(b.t)!==dayOf(last.t);bars.push(b);render();if(nd)loadDaily(1).then(d=>{if(my===token&&d.length){daily=d;render()}})}
+  else{const nd=last&&dayOf(b.t)!==dayOf(last.t);bars.push(b);render();if(allV&&allV.fit)allFit();if(nd)loadDaily(1).then(d=>{if(my===token&&d.length){daily=d;render()}})}
   head();
 }
 function connect(my){
@@ -2840,20 +2841,68 @@ addEventListener('popstate',()=>{if(ovSkip){ovSkip--;return}const o=ovStack.pop(
 // 확대(봉 간격) 기억: 종목·시간대를 바꾸거나 다시 열어도 마지막으로 맞춘 확대 그대로
 let bsAt=0;
 function bsSaved(){let v=8;try{v=+lsGet('btcBs')||8}catch(e){}return Math.min(40,Math.max(2,v))}
-function bsKeep(){if(!chart||Date.now()-bsAt<1500)return;const ts=chart.timeScale(),r=ts.getVisibleLogicalRange(),w=ts.width();if(!r||!w)return;
+function bsKeep(){if(!chart||allV||Date.now()-bsAt<1500)return;const ts=chart.timeScale(),r=ts.getVisibleLogicalRange(),w=ts.width();if(!r||!w)return;
   const v=w/Math.max(1,r.to-r.from);clearTimeout(bsKeep.h);bsKeep.h=setTimeout(()=>{try{lsSet('btcBs',v.toFixed(2))}catch(e){}},400)}
 
 // 차트 위 떠 있는 버튼: 지난 봉을 보고 있으면 » (최신으로), 가격 눈금·확대·위치를 바꿨으면 자동 (기본 보기로 다시 맞춤)
-function fabUpd(){if(!chart)return;const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();
+function fabUpd(){if(!chart)return;allUi();
+  if(allV&&allV.fit&&!allV.hold&&!allV.re){const q=chart.timeScale().getVisibleLogicalRange();if(q&&(q.from>0||allV.w!==chart.timeScale().width())){const V=allV;V.re=true;requestAnimationFrame(()=>{V.re=false;if(allV===V&&V.fit&&!V.hold)allFit()})}} // 손대지 않았는데 폭이 바뀌거나 아래 칸이 밀면 다시 맞춤
+  const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();
   const away=!!(r&&bars.length&&r.to<bars.length-1.5),manual=chart.priceScale('right').options().autoScale===false;
-  if($('fabNow').hidden===away)$('fabNow').hidden=!away;const off=manual||away||!!(r&&ts.width()&&Math.abs(ts.width()/Math.max(1,r.to-r.from)/8-1)>.15);if($('fabAuto').hidden===off)$('fabAuto').hidden=!off;
+  if($('fabNow').hidden===away)$('fabNow').hidden=!away;const off=allV&&allV.fit?manual:manual||away||!!(r&&ts.width()&&Math.abs(ts.width()/Math.max(1,r.to-r.from)/8-1)>.15);if($('fabAuto').hidden===off)$('fabAuto').hidden=!off;
   const f=$('fab'),pw=chart.priceScale('right').width(),th=ts.height();if(pw&&f._pw!==pw){f._pw=pw;f.style.right=(pw+8)+'px'}if(th&&f._th!==th){f._th=th;f.style.bottom=(th+8)+'px'}}
 // 최신 봉으로: 위아래 칸(ADX)이 서로 범위를 맞추느라 움직이는 애니메이션이 멈춰 버려서, 한 번에 이동
 function goLatest(){if(chart)chart.timeScale().scrollToPosition(6,false);fabUpd()}
 // 자동: 화면 전체를 기본 보기로 되돌림. 가로(확대·위치)는 기본 봉 간격으로 최신 봉에 붙이고, 세로 가격 눈금은 보이는 봉에 맞춤
-function autoFit(){[chart,ichart,schart,...mcCharts(),...[...taObj.values()].map(o=>o.pc)].forEach(c=>{if(c)c.priceScale('right').applyOptions({autoScale:true})});
+function autoFit(){if(allV){const iv=interval;allOff();if(iv!==interval){setSymbol(symbol);return}}
+  [chart,ichart,schart,...mcCharts(),...[...taObj.values()].map(o=>o.pc)].forEach(c=>{if(c)c.priceScale('right').applyOptions({autoScale:true})});
   if(chart){const ts=chart.timeScale();bsAt=Date.now();try{lsSet('btcBs','8')}catch(e){}ts.applyOptions({barSpacing:8,rightOffset:6});ts.resetTimeScale();ts.scrollToPosition(6,false)}
   mcCharts().forEach(c=>{try{c.timeScale().resetTimeScale();c.timeScale().scrollToRealTime()}catch(e){}});fabUpd()}
+
+// 전 구간 보기: 상장 때부터 지금까지를 한 화면에. 다시 누르면 보던 시간대·위치로 돌아감
+// 지금 시간대로 ALL_MAX봉이 넘으면(예: 비트코인 15분봉은 25만 봉) 일봉으로 잠깐 바꿔서 보여줌. 바꾼 시간대는 저장하지 않음
+// allV={iv,r: 돌아갈 시간대와 보던 구간(끝 봉 기준), t0: 첫 봉 시각(ms), on: 다 불러와 맞춤, fit: 지금 전 구간이 보임}
+const ALL_MAX=5000,ALL_MIN=.01;let allV=null;
+const allMin=v=>[chart,ichart,schart,...[...taObj.values()].map(o=>o.pc)].forEach(c=>{if(c)c.timeScale().applyOptions({minBarSpacing:v})});
+function allUi(){const b=$('allBtn'),on=!!(allV&&allV.fit),busy=!!(allV&&!allV.on);b.setAttribute('aria-pressed',on);b.setAttribute('aria-busy',busy);const t=on?'원래 보던 화면으로':'전 구간 보기: 상장 때부터 지금까지 한눈에';if(b.title!==t)b.title=t}
+function allCov(){const r=chart.timeScale().getVisibleLogicalRange(),n=bars.length;return !!r&&n>1&&r.from<=n*.02&&r.to>=n-1-n*.02}
+// 오른쪽 60px은 비워서 선 이름표(450일선 등)가 최근 봉을 가리지 않게
+function allFit(){if(!allV||!bars.length)return;const n=bars.length;allV.on=allV.fit=true;const w=allV.w=chart.timeScale().width(),k=w>160?w/(w-60):1;chart.priceScale('right').applyOptions({autoScale:true});chart.timeScale().setVisibleLogicalRange({from:-.5,to:n*k-.5});fabUpd()}
+// 넓게 본 확대가 '마지막 확대'로 저장되지 않게, 다시 불러올 때까지 bsKeep을 멈춤 (load가 bsAt을 다시 맞춤)
+function allEnd(){allV=null;if(chart)allMin(.5);bsAt=Date.now()+60e3}
+// 전 구간 보기 상태만 지우고 원래 시간대 값으로 (차트를 새로 불러오는 건 부르는 쪽에서)
+function allOff(){if(!allV)return;const v=allV;allEnd();if(v.iv!==interval){interval=v.iv;dayUi()}allUi()}
+// 시간대는 그대로 두고 전 구간 보기만 끝냄: 최신 봉, 저장된 확대로
+function allLeave(){allEnd();bsAt=Date.now();const ts=chart.timeScale();ts.applyOptions({barSpacing:bsSaved(),rightOffset:6});ts.resetTimeScale();ts.scrollToPosition(6,false);fabUpd()}
+async function allTap(){
+  if(!chart||!bars.length||(allV&&!allV.on))return;
+  if(allV){if(!allV.fit){allFit();return}
+    const v=allV,same=v.iv===interval;allOff();if(!same){setSymbol(symbol);return}
+    bsAt=Date.now();const n=bars.length;if(v.r)chart.timeScale().setVisibleLogicalRange({from:n+v.r.from,to:n+v.r.to});fabUpd();return}
+  const my=token,r=chart.timeScale().getVisibleLogicalRange(),n=bars.length;
+  const V=allV={iv:interval,r:r&&{from:r.from-n,to:r.to-n},t0:null,on:false,fit:false};allUi();
+  const d=await klines('&startTime=0'),ok=my===token&&allV===V; // 이 종목의 첫 봉
+  if(!ok){if(allV===V){allV=null;allUi()}return}
+  if(!d||!d.length){allFail();return}
+  V.t0=d[0][0];
+  if(ivSec(interval)<86400&&(Date.now()-V.t0)/1000/ivSec(interval)>ALL_MAX){interval='1d';dayUi();V.go=true;setSymbol(symbol);toast(`${ivNm(V.iv)}봉은 너무 많아서 일봉으로 보여줘요 · 다시 누르면 돌아가요`)}
+  else allLoad(my)}
+function allFail(){const v=allV;if(!v)return;const same=v.iv===interval;allOff();toast('예전 봉을 못 불러왔어요. 잠시 뒤 다시 눌러 주세요');if(!same)setSymbol(symbol)}
+// 첫 봉까지 모두 받은 뒤 한 번만 다시 그림
+async function allLoad(my){const V=allV,live=()=>my===token&&allV===V;
+  while(loadingOld&&live())await new Promise(z=>setTimeout(z,100));
+  if(!live())return;loadingOld=true;$('hist').textContent='전 구간 불러오는 중…';
+  try{
+    const back=async(B,iv,till)=>{let a=B;while(a.length&&a[0].t>till){const d=await klinesR(`&endTime=${(a[0].t-KST)*1000-1}`,iv,3);if(!live()||!d)return null;const o=d.map(toBar).filter(b=>b.t<a[0].t);if(!o.length)break;a=o.concat(a);if(d.length<1000)break}return a};
+    const old=oldDone?bars:await back(bars.slice(),interval,-Infinity);
+    if(!live())return;if(!old){$('hist').textContent='';loadingOld=false;allFail();return}
+    // 200일선에 필요한 일봉도 차트 시작점까지
+    const dl=daily.length?await back(daily.slice(),'1d',old[0].t-200*86400):daily;if(!live())return;if(dl)daily=dl;
+    // 받는 동안 실시간으로 바뀐 봉은 지금 것을 씀
+    if(old[0].t<bars[0].t)bars=old.filter(b=>b.t<bars[0].t).concat(bars);
+    oldDone=true;render();allMin(ALL_MIN);allFit();
+    const d0=new Date((bars[0].t-KST)*1000);$('hist').textContent=`상장 시점까지 모두 불러왔어요 · ${d0.getUTCFullYear()}.${String(d0.getUTCMonth()+1).padStart(2,'0')}부터 ${bars.length.toLocaleString()}봉`;
+  }finally{if(my===token){loadingOld=false;if(allV!==V)$('hist').textContent=''}}}
 
 // 종목 고르기 시트: 검색 · 즐겨찾기(★) · 최근 본 종목 · 바이낸스 선물 전체(거래량 순)와 현재가·24시간 등락
 const FAV_DEF=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT'];
@@ -2895,6 +2944,10 @@ function uxInit(){
   $('fabAuto').addEventListener('click',e=>{e.stopPropagation();autoFit()});
   chart.timeScale().subscribeVisibleLogicalRangeChange(()=>{fabUpd();bsKeep()});
   ['pointerup','touchend','wheel'].forEach(t=>$('chart').addEventListener(t,()=>setTimeout(fabUpd,50),{passive:true}));setInterval(fabUpd,1000);
+  $('allBtn').addEventListener('click',allTap);
+  // 전 구간 보기: 손으로 움직인 뒤 아직 전 구간이 보이는지 확인
+  ['pointerdown','touchstart','wheel'].forEach(t=>$('mainPane').addEventListener(t,()=>{if(allV)allV.hold=true},{passive:true,capture:true}));
+  ['pointerup','touchend','touchcancel','wheel'].forEach(t=>addEventListener(t,()=>setTimeout(()=>{if(allV&&allV.on&&allV.hold){allV.hold=false;allV.fit=allCov();fabUpd()}},80),{passive:true}));
   // 설정: 바깥(어두운 곳)을 눌러도 닫힘
   $('setPage').addEventListener('click',e=>{if(e.target===e.currentTarget)cfgOpen(false)});
   // 종목 시트
@@ -2942,7 +2995,7 @@ function taPane(x){const box=$('taPanes'),el=document.createElement('div');el.cl
   const lab=document.createElement('div');lab.className='talab';const nm=document.createElement('button');nm.type='button';nm.dataset.cfg=x.id;nm.title='설정값 바꾸기';
   const val=document.createElement('span');val.className='taval';const off=document.createElement('button');off.type='button';off.dataset.off=x.id;off.textContent='✕';off.title='차트에서 빼기';
   lab.append(nm,off,val);el.append(lab);box.append(el);
-  const pc=LightweightCharts.createChart(el,{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:0,scaleMargins:{top:0.12,bottom:0.06}},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:8,visible:false},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:false},axisDoubleClickReset:true}});
+  const pc=LightweightCharts.createChart(el,{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:0,scaleMargins:{top:0.12,bottom:0.06}},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:8,minBarSpacing:allV&&allV.on?ALL_MIN:.5,visible:false},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:false},axisDoubleClickReset:true}});
   // 이 칸을 손으로 움직일 때만 메인 차트를 따라오게 (데이터를 새로 넣을 때 생기는 범위 변화는 무시)
   let act=0;['pointerdown','touchstart','wheel'].forEach(t=>el.addEventListener(t,()=>act=Date.now(),{passive:true,capture:true}));
   pc.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(taBusy||!r||Date.now()-act>4000)return;taBusy=true;try{chart.timeScale().setVisibleLogicalRange(r)}catch(e){}taBusy=false});
