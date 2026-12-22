@@ -558,11 +558,12 @@ function analyse(B){
   const marks=[],log=[],trades=[],crosses=[],w0=swWarm(),LN=`${SW_MA}일선`;let cur=null;const TXR='트릭스 반대 신호',BOTH=`${LN} 이탈 + 트릭스 반대`;
   const close=(i,why)=>{cur.res=why;cur.exit=c[i];cur.xt=B[i].t;cur.xi=i;const up=cur.d==='up';
     marks.push({time:B[i].t,position:up?'aboveBar':'belowBar',color:up?'#00e5ff':'#c13cff',shape:'square',size:0.6,text:`청산 · ${why===TXR?'트릭스 반대':why===BOTH?LN+'+트릭스':LN}`});cur=null};
+  let xm=null; // 마지막 트릭스 신호의 차트 표시
   let wait=null; // 트릭스 신호는 났고 450일선 근처를 기다리는 방향
   const near=i=>!SW_BAND||Math.abs(c[i]/ma[i]-1)<=SW_BAND;
   for(let i=Math.max(2,w0);i<=n;i++){const t=B[i].t,g0=tx[i-1]-sg[i-1],g=tx[i]-sg[i],x=g0<=0&&g>0?'up':g0>=0&&g<0?'down':null;
-    if(x){const up=x==='up';if(cur&&!SW_BOTH)close(i,TXR);wait=cur&&cur.d===x?null:x;crosses.push({t,d:x});
-      marks.push({time:t,position:up?'belowBar':'aboveBar',color:'#ffd54a',shape:'circle',size:1,text:`트릭스 ${up?'롱':'숏'} 신호`});
+    if(x){const up=x==='up';if(cur&&!SW_BOTH)close(i,TXR);if(wait)xm.text+=' · 진입 없음';wait=cur&&cur.d===x?null:x;crosses.push({t,d:x});
+      marks.push(xm={time:t,position:up?'belowBar':'aboveBar',color:'#ffd54a',shape:'circle',size:1,text:`트릭스 ${up?'롱':'숏'} 신호`});
       log.push({t,tx:true,d:x,why:`트릭스가 시그널 ${up?'위로':'아래로'} 교차${near(i)?'':` · ${LN}에서 ${distOf(c[i],ma[i])}라 ±${bandOf()} 안에 올 때까지 기다림`}`,p:c[i]})}
     if(SW_BOTH&&cur&&(tx[i]>sg[i])!==(cur.d==='up')){const s=cur.d==='up'?c[i]-ma[i]:ma[i]-c[i];cur.st=ma[i];cur.stl[t]=ma[i];if(s<0)close(i,BOTH)}
     else if(SW_BOTH&&cur)cur.st=null;
@@ -2912,7 +2913,15 @@ const taLsFix=(x,s)=>{const a=Array.isArray(s.ls)?s.ls.filter(l=>l&&typeof l==='
 const taNew=(x,on)=>{const p=TA.fix(x,{});return{id:x.id,on,p,...(TA_ML.has(x.id)?{ls:taLsFix(x,{p})}:{})}};
 const taGet=x=>{let s=taOf(x.id);if(!s){s=taNew(x,false);taSt.push(s)}return s};
 const taLabel=(x,st)=>st.ls?x.n+' '+st.ls.map(l=>l.n).join(' '):TA.label(x,st.p);
-const taCalc=(x,st,ctx)=>st.ls?{plots:st.ls.map(l=>({...TA.calc(x,bars,{n:l.n},ctx).plots[0],c:l.c}))}:TA.calc(x,bars,st.p,ctx);
+const taCalc=(x,st,ctx)=>st.ls?{plots:st.ls.map(l=>({...TA.calc(x,bars,{n:l.n},ctx).plots[0],c:l.c}))}:x.id==='trix'?trixCalc(x,st.p,ctx):TA.calc(x,bars,st.p,ctx);
+// 일봉 차트의 트릭스는 스윙 신호와 같은 일봉(swingK: 선물 상장 전은 현물, 비트코인은 2014년부터)을 앞에 붙여 계산. 차트에 있는 선물 봉만 쓰면 교차 날짜가 며칠~몇 달 달라져서, 화살표보다 스윙 진입이 먼저 나온 것처럼 보였음
+let dpAt=0;const DP={src:null,t0:0,B:[]};
+function dayPre(){if(interval!=='1d'||!bars.length)return null;const H=swC[symbol+'|'+market];
+  if(!H){if(Date.now()-dpAt>15e3){dpAt=Date.now();const my=token;swingK(symbol,market).then(k=>{if(k&&my===token)taSoon()}).catch(()=>{})}return null}
+  const t0=bars[0].t;if(DP.src!==H||DP.t0!==t0){DP.src=H;DP.t0=t0;DP.B=H.map(toBar).filter(b=>b.t<t0)}return DP.B}
+function trixCalc(x,p,ctx){const A=dayPre();if(!A)return TA.calc(x,bars,p,ctx);
+  const k=A.length,r=TA.calc(x,A.concat(bars),p,ctx),w=p.n*3+p.g; // 스윙처럼 자료 앞부분(기간×3+시그널)의 교차는 믿을 수 없어 회색
+  return{...r,plots:r.plots.map(q=>({...q,d:q.d.slice(k)})),mk:r.mk&&r.mk.filter(m=>m.i>=k).map(m=>({...m,i:m.i-k,weak:m.i<w}))}}
 function taLoad(){let a=null;try{a=JSON.parse(lsGet('btcTa')||'null')}catch(e){}taSt=(Array.isArray(a)?a:[]).filter(s=>s&&TA.byId(s.id)).map(s=>({id:s.id,on:!!s.on,p:TA.fix(TA.byId(s.id),s.id==='trix'&&s.p&&s.p.g==null&&s.p.n===18?{}:s.p),...(TA_ML.has(s.id)?{ls:taLsFix(TA.byId(s.id),s)}:{})}))} // 시그널이 없던 때의 트릭스 기본값(18)은 새 기본값으로
 function taSave(){try{lsSet('btcTa',JSON.stringify(taSt))}catch(e){}}
 const taOf=id=>taSt.find(s=>s.id===id);
@@ -2985,7 +2994,7 @@ function fxMap(){if(!FX.raw||!bars.length)return null;const mk=FX.at+'|'+bars.le
 function fxNote(){if(FX.err)return' · '+FX.err;if(!FX.raw)return' · 선물 데이터 받는 중';const o=FX.raw.oi[0]||FX.raw.tk[0];if(!o)return'';const d=Math.max(1,Math.round((Date.now()/1000-o[0])/86400));return` · 최근 ${d}일 (바이낸스가 30일까지만 줘요)`}
 // 긴 기간 트릭스는 3중 EMA라 앞쪽 봉이 모자라면 값과 시그널 교차가 틀어짐 → 단기×6 + 시그널×2.5가 될 때까지 예전 봉을 더 받음 (실패하면 10초 뒤 다시)
 let taWarmAt=0;
-function taWarm(on){const s=on.find(s=>s.id==='trix');if(!s||!bars.length||bars.length>=s.p.n*6+s.p.g*2.5||oldDone||loadingOld||Date.now()-taWarmAt<10e3)return;
+function taWarm(on){const s=on.find(s=>s.id==='trix');if(!s||!bars.length||dayPre()||bars.length>=s.p.n*6+s.p.g*2.5||oldDone||loadingOld||Date.now()-taWarmAt<10e3)return;
   taWarmAt=Date.now();const my=token,n=bars.length;loadOlder().then(()=>{if(my===token&&bars.length>n){taWarmAt=0;taDraw()}})}
 function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||!window.TA)return;
   const on=taSt.filter(s=>s.on);if(on.some(s=>s.id==='cbp'))cbEnsure();if(on.some(s=>s.id==='cfut'))fxEnsure();taWarm(on);[...taObj.keys()].forEach(id=>{if(!on.some(s=>s.id===id))taDrop(id)});
@@ -2994,7 +3003,7 @@ function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||
     const r=bars.length?taCalc(x,st,{tz:KST,cb:x.id==='cbp'?cbMap():null,fx:x.id==='cfut'?fxMap():null}):{plots:[]};o.res=r;
     if(o.ser.length!==r.plots.length&&bars.length){if(o.pc)o.ser.forEach(s=>o.pc.removeSeries(s));else o.ser.forEach(s=>chart.removeSeries(s));o.ser=r.plots.map((pl,k)=>taSeries(o,x,pl,k));o.hl=null}
     r.plots.forEach((pl,k)=>{const s=o.ser[k];if(!s)return;if(st.ls)s.applyOptions({color:pl.c});s.setData(bars.map((b,i)=>{const v=pl.d[i];return v==null||(typeof v==='object'?!isFinite(v.v):!isFinite(v))?{time:b.t}:typeof v==='object'?{time:b.t,value:v.v,color:v.c}:{time:b.t,value:v}}))});
-    if(o.ser.length&&r.mk)o.ser[0].setMarkers(r.mk.map(m=>({time:bars[m.i].t,position:m.up?'belowBar':'aboveBar',color:m.up?'#0ecb81':'#f6465d',shape:m.up?'arrowUp':'arrowDown',text:m.up?'매수':'매도'})));
+    if(o.ser.length&&r.mk)o.ser[0].setMarkers(r.mk.map(m=>({time:bars[m.i].t,position:m.up?'belowBar':'aboveBar',color:m.weak?'#6b7480':m.up?'#0ecb81':'#f6465d',shape:m.up?'arrowUp':'arrowDown',text:(m.up?'매수':'매도')+(m.weak?' (자료 부족)':'')})));
     if(!bars.length)o.ser.forEach(s=>s.setData([]));
     if(o.ser.length&&!o.hl&&r.hl){o.hl=r.hl.map(h=>o.ser[0].createPriceLine({price:h,color:'rgba(132,142,156,.45)',lineWidth:1,lineStyle:2,axisLabelVisible:false}))}
     if(!o.pc&&!x.vol&&o.pd!==PD&&o.ser.length){o.pd=PD;o.ser.forEach(z=>z.applyOptions({priceFormat:{type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)}}))}
