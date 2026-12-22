@@ -457,6 +457,7 @@ header.pxhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px
 .tftools{display:flex;gap:0;flex:none;border-left:1px solid var(--hair);padding-left:2px}
 .tftools .ico{min-width:36px;min-height:36px;color:var(--mute)}
 .tftools .ico[aria-pressed=true]{color:var(--brand)}
+.tftools .ico[aria-busy=true]{color:var(--brand);opacity:.5}
 #chart{border-top:0}
 .ohlc{font-family:var(--num);font-size:11px}
 #chartWrap.fs .tfrow{margin:0 0 2px}
@@ -969,6 +970,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
       <div class="tfrow" id="tfRow">
         <div class="ivbar" id="ivBar" role="group" aria-label="차트 시간대 (노란 점 = 지금 모드의 신호를 계산하는 봉)"></div>
         <div class="tftools" id="tfTools">
+          <button class="ico" id="allBtn" type="button" aria-pressed="false" title="전 구간 보기: 상장 때부터 지금까지 한눈에" aria-label="전 구간 보기"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5v14M20.5 5v14M7 12h10M9.5 9.5 7 12l2.5 2.5M14.5 9.5 17 12l-2.5 2.5"/></svg></button>
           <button class="ico" data-a="split" id="splitBtn" aria-pressed="false" title="멀티차트: 여러 종목·시간대 차트를 같이 보기" aria-label="멀티차트"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M12 4v16M3.5 12h17"/></svg></button>
           <button class="ico" data-a="fs" id="fsBtn" aria-pressed="false" title="차트를 화면 가득 보기" aria-label="전체 화면"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
         </div>
@@ -1003,7 +1005,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=6"></script>
-<script src="app.js?v=169"></script>
+<script src="app.js?v=170"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
