@@ -552,13 +552,13 @@ const swWarm=()=>Math.max(SW_N*3+SW_G,SW_MA),bandOf=()=>+(SW_BAND*100).toFixed(2
 function analyse(B){
   const c=B.map(b=>b.c),n=B.length-1,tx=trixOf(c,SW_N),sg=n>0?[null,...ema(tx.slice(1),SW_G)]:[null],ma=smaFast(c,SW_MA),m200=ma200(B),vw=vwapDaily(B),ad=adx(B,ADX_N,ADX_S);
   const atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27);
-  const marks=[],log=[],trades=[],crosses=[],w0=swWarm(),LN=`${SW_MA}일선`;let cur=null;
+  const marks=[],log=[],trades=[],crosses=[],w0=swWarm(),LN=`${SW_MA}일선`;let cur=null;const TXR='트릭스 반대 신호';
   const close=(i,why)=>{cur.res=why;cur.exit=c[i];cur.xt=B[i].t;cur.xi=i;const up=cur.d==='up';
-    marks.push({time:B[i].t,position:up?'aboveBar':'belowBar',color:up?'#00e5ff':'#c13cff',shape:'square',size:0.6,text:'청산'});cur=null};
+    marks.push({time:B[i].t,position:up?'aboveBar':'belowBar',color:up?'#00e5ff':'#c13cff',shape:'square',size:0.6,text:`청산 · ${why===TXR?'트릭스 반대':LN}`});cur=null};
   let wait=null; // 트릭스 신호는 났고 450일선 근처를 기다리는 방향
   const near=i=>!SW_BAND||Math.abs(c[i]/ma[i]-1)<=SW_BAND;
   for(let i=Math.max(2,w0);i<=n;i++){const t=B[i].t,g0=tx[i-1]-sg[i-1],g=tx[i]-sg[i],x=g0<=0&&g>0?'up':g0>=0&&g<0?'down':null;
-    if(x){const up=x==='up';if(cur)close(i,'트릭스 반대 신호');wait=x;crosses.push({t,d:x});
+    if(x){const up=x==='up';if(cur)close(i,TXR);wait=x;crosses.push({t,d:x});
       marks.push({time:t,position:up?'belowBar':'aboveBar',color:'#ffd54a',shape:'circle',size:1,text:`트릭스 ${up?'롱':'숏'} 신호`});
       log.push({t,tx:true,d:x,why:`트릭스가 시그널 ${up?'위로':'아래로'} 교차${near(i)?'':` · ${LN}에서 ${distOf(c[i],ma[i])}라 ±${bandOf()} 안에 올 때까지 기다림`}`,p:c[i]})}
     if(wait&&!cur&&near(i)){const d=wait,up=d==='up',right=up?c[i]>ma[i]:c[i]<ma[i],st=right?ma[i]:null,side=sideOf(d,c[i],m200[i],vw[i]);wait=null;
@@ -2654,8 +2654,9 @@ async function loadSig(pages){if(!dayOn){const k=await swingK(symbol,market);ret
   return all}
 // 신호 봉 새로 받기: 따로 쓸 때 15초마다. 새 봉이 생기면(= 신호 봉 하나가 마감) 다시 계산
 let sigPollBusy=false;
-async function sigPoll(){if(sameIv()||!sbars.length||sigPollBusy)return;sigPollBusy=true;const my=token;
-  try{const d=await klines(`&startTime=${(sbars[sbars.length-1].t-KST)*1000}`,modeIv());if(my!==token||!d||!d.length)return;
+async function sigPoll(){if(sameIv()||!bars.length||sigPollBusy)return;sigPollBusy=true;const my=token;
+  try{if(!sbars.length){const s=await loadSig(ivSec(interval)>ivSec(modeIv())?3:1);if(my===token&&s&&s.length){sbars=s;render();head()}return} // 처음에 신호 봉을 못 받았으면 다시 받음
+    const d=await klines(`&startTime=${(sbars[sbars.length-1].t-KST)*1000}`,modeIv());if(my!==token||!d||!d.length)return;
     const nb=d.map(toBar),n0=sbars.length;sbars=sbars.filter(b=>b.t<nb[0].t).concat(nb);if(sbars.length!==n0)render()}finally{sigPollBusy=false}}
 function ivUi(){const box=$('ivBar');if(!box)return;
   if(!box.children.length)IVS.forEach(([v,n])=>{const b=document.createElement('button');b.dataset.iv=v;b.textContent=n;box.append(b)});
@@ -2727,7 +2728,10 @@ function setSymbol(v){scaleSync(true);
   $('symName').textContent=NAMES[base()]||base();
   document.title=(NAMES[base()]||base())+' · Chart Signal';
   btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];sbars=[];daily=[];vpMap=new Map();sigVp=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);anClear();anTabs();optDraw();$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석'; // 결과를 지웠으니 탭도 '설정'으로 (안 그러면 빈 성적 탭만 남음)
-  ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';calc();
+  ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';
+  // 앞 종목·모드의 신호가 새로 계산될 때까지(또는 신호 봉을 못 받았을 때) 남지 않게 모두 지움: 차트의 진입가·손절 가로선, 신호 봉 POC, 상태·점수 카드
+  lastA=lastAn=sigCtx=null;plines.forEach(p=>candle.removePriceLine(p));plines=[];['nowSum','psSum'].forEach(id=>{$(id).textContent='계산 중…';$(id).style.color='var(--mute)'});['nowRows','psRows'].forEach(id=>$(id).replaceChildren());
+  $('psL').textContent='롱 —';$('psS').textContent='숏 —';$('psBL').style.width=$('psBS').style.width='0%';calc();
   $('px').textContent='—';$('chg').textContent='';candle.setData([]);candle.setMarkers([]);$('ohlc').innerHTML='';stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);mpS&&mpS.setData([]);taDraw();['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   if(topList.length)topDraw();
   load();
