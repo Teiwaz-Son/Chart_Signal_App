@@ -226,8 +226,6 @@ const dayMiss=(ch,bo,noVol)=>[...(bo?[]:[`${+(DAY_BUF*100).toFixed(2)}% 돌파`]
 function dayWtxt(ks){const tot=ks.reduce((a,k)=>a+DAY_W[k],0),raw=ks.map(k=>DAY_W[k]/tot*100),fl=raw.map(Math.floor);let left=100-fl.reduce((a,b)=>a+b,0);
   raw.map((v,i)=>[v-fl[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0){fl[i]++;left--}});return ks.map((k,i)=>[k,fl[i]]).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${DAY_WN[k]} ${v}`).join(' · ')}
 const CFG=[
-  {k:'swN',t:'f',g:FS,l:'트릭스 단기이동평균',d:350,lo:2,hi:1000,st:1,u:'일',x:'일봉 종가로 계산한 트릭스 기간. 트릭스가 시그널을 위로 뚫으면 롱 신호, 아래로 뚫으면 숏 신호',set:v=>SW_N=v},
-  {k:'swG',t:'f',g:FS,l:'트릭스 Signal',d:60,lo:1,hi:500,st:1,u:'일',x:'트릭스의 지수 이동평균 기간',set:v=>SW_G=v},
   {k:'swBand',t:'f',g:FS,l:'이평선에서 이 거리 안이면 진입',d:8,lo:0,hi:100,st:0.5,u:'%',x:'트릭스 신호가 난 뒤 일봉 종가가 아래 이평선의 위아래 이 % 안에 있으면 신호 방향으로 진입. 신호 하나에 한 번만. 0 = 거리를 안 보고 신호 즉시 진입',set:v=>SW_BAND=v/100},
   {k:'swMa',t:'f',g:FS,l:'진입·청산 이평선 (단순 이동평균)',d:450,lo:2,hi:1000,st:1,u:'일',x:'진입 거리를 재는 선. 일봉 종가가 이 선을 포지션 반대쪽으로 뚫으면 청산. 진입할 때 이미 반대쪽이면 선을 한 번 넘어온 뒤부터 적용',set:v=>SW_MA=v},
   {k:'dayMaD',t:'f',g:F15,l:'이평 필터 · 일봉 이평 기간',d:30,lo:2,hi:400,st:1,u:'일',set:v=>DAY_MA_D=v},
@@ -333,7 +331,7 @@ function cfgGoto(k){const e=$('cfg_'+k);if(!e)return;const tb=e.closest('[data-t
 // 설정 화면: 스윙·단타 두 페이지. 페이지마다 규칙(켜고 끄기) 바로 아래에 그 규칙의 숫자 값을 붙여 둠
 // '@maDay' = 이평 필터 켜기 칸 (차트 아래 이평 필터 버튼과 같은 값). 저장 이름(k)은 그대로라 저장된 설정·종목 전용 설정이 그대로 쓰여요
 const LAY={ // 두 페이지 모두 거래 순서대로: 진입 신호 → 진입 필터 → 손절 → 청산·수익 보호 → 추가 진입·재진입 (빈 묶음은 뺌)
-  sw:[['방향 · 일봉 트릭스',[['swN'],['swG']]],['진입·청산 · 일봉 이평선',[['swBand'],['swMa'],['swBoth']]]],
+  sw:[['진입·청산 · 일봉 이평선',[['swBand'],['swMa'],['swBoth']]]],
   day:[['진입 신호 (하나 이상)',[['rE180','dayN','dayBuf'],['rEarly','dayScore'],['rEvb','vbK','vbSl','vbMax','vbWin'],['rEbo','boD','boX','boMa','boDev','boSl','boSz']]],
     ['진입 필터 (이럴 땐 안 들어감)',[['rFadx','dayAdxMin'],['@maDay','dayMaD'],['rFdev','dayDev','dayBelowL','dayAboveS'],['rFdi'],['rFtrix','trixN'],['rFvol','volK'],['rFs100','s100N'],['sVolP'],['vxS'],['vxL']]],
     ['손절',[['rXstop','hsK'],['rXhold','holdE']]],
@@ -373,6 +371,8 @@ function cfgBuild(){const boxes={sw:$('cfgSw'),day:$('cfgDay'),i:$('cfgI')};Obje
       if(MA_TOG[head]){const [id,nm,ex]=MA_TOG[head];grp.append(chk(id,nm,ex,G+'.'));pid=id}
       else{const c=by[head];used.add(head);if(c.b){grp.append(chk('cfg_'+c.k,c.l,c.x,G+'.'));pid='cfg_'+c.k}else grp.append(num(c,false,G+'.'))}
       subs.forEach((k,j)=>{if(Array.isArray(k)){used.add(k[0]);used.add(k[1]);grp.append(pair(by[k[0]],by[k[1]],k[2],`${G}-${j+1}`))}else{used.add(k);grp.append(num(by[k],true,`${G}-${j+1}`))}});if(pid)grp.dataset.p=pid;box.append(grp)}}
+  {const r=document.createElement('div');r.className='cfgrow';const n=document.createElement('span'),t=document.createElement('b'),v=document.createElement('b'),x=document.createElement('small');t.textContent='신호 · 보조지표 트릭스 ';v.id='swTrixV';v.textContent=`${SW_N} / ${SW_G}`;x.className='cfgx';x.textContent='일봉에서 보조지표 트릭스의 매수·매도 화살표가 스윙 신호예요. 값은 보조지표에서 바꿔요.';n.append(t,v,x);
+    const b=document.createElement('button');b.type='button';b.className='btn2';b.textContent='보조지표에서 바꾸기';b.addEventListener('click',()=>taCfg('trix'));r.append(n,b);boxes.sw.prepend(r)}
   let g='';CFG.forEach(c=>{if(c.t!=='i'&&used.has(c.k))return;const box=c.t==='i'?boxes.i:boxes.day; // 자리를 못 정한 값은 단타 페이지 끝에라도 보여 줌
     if(c.t!=='i'&&g!=='기타'){g='기타';const h=document.createElement('h3');h.textContent=g;box.append(h)}
     else if(c.t==='i'&&c.g!==g){g=c.g;const h=document.createElement('h3');h.textContent=g;box.append(h)}
@@ -515,7 +515,13 @@ const cfgDef=(c,s=symbol)=>{const o=SYM_CFG_DEF[s];return o&&o[c.k]!=null?o[c.k]
 const cfgEff=(c,s=symbol)=>{const v=cfgV[c.k];return v===c.d?cfgDef(c,s):v};
 // 다른 종목을 계산할 때(알림·신호 성공 확률 등) 그 종목에 저장한 설정 전체(btcP.<종목>.btcCfg·이평 필터 켜기)를 잠깐 씀. 지금 보는 종목이면 화면 설정으로 되돌림
 let profSym=null,profKeep=null;
-function symCfgUse(s){if(!Object.keys(cfgV).length)return;
+// 스윙의 트릭스 값은 보조지표 트릭스 설정(btcTa) 하나만 씀 (Son 결정): 보조지표의 매수·매도 화살표가 곧 스윙 신호. 지표를 꺼도 저장된 값은 그대로 씀. 저장한 적 없으면 지표 기본값
+function swSync(s=viewSym||symbol){const x=window.TA&&TA.byId('trix');if(!x)return;let a=null;try{a=JSON.parse(localStorage.getItem('btcP.'+s+'.btcTa')??localStorage.getItem('btcTa')??'null')}catch(e){}
+  const p=trixFix(x,(Array.isArray(a)?a:[]).find(q=>q&&q.id==='trix'));SW_N=p.n;SW_G=p.g;swTrixUi()}
+const trixFix=(x,q)=>TA.fix(x,q&&q.p&&!(q.p.g==null&&q.p.n===18)?q.p:{}); // 시그널이 없던 때의 트릭스 기본값(18)은 새 기본값으로
+const swTrixUi=()=>{const e=$('swTrixV');if(e)e.textContent=`${SW_N} / ${SW_G}`};
+function trixChanged(){swSync();if(bars.length){render();head();btStale()}}
+function symCfgUse(s){swSync(s);if(!Object.keys(cfgV).length)return;
   if(s===viewSym){if(profKeep){maOnD=profKeep.maOnD;profKeep=null}if(profSym!=null&&profSym!==viewSym)CFG.forEach(c=>c.set(cfgEff(c,s)));else SYM_CFG_KEYS.forEach(k=>{const c=CFG.find(x=>x.k===k);if(c)c.set(cfgEff(c,s))});profSym=s;return}
   if(!profKeep)profKeep={maOnD};
   const g=k=>{const v=localStorage.getItem('btcP.'+s+'.'+k);return v==null?localStorage.getItem(k):v};let o=null;
@@ -1512,8 +1518,9 @@ async function volaScan(){if(!alarmOn||!volaCfg.on||volaBusy)return;volaBusy=tru
         alarmLog.unshift({sym,day:true,mode:e.mode,t:e.t,kind:'vola',d:null,p:e.p,sc:e.sc});alarmLog=alarmLog.slice(0,30);alarmNotify(e.title,e.body,e.key,null,{sym,day:true})}}
   }finally{volaBusy=false;alarmSave();alarmDraw()}}
 // 알람 서버용 설정: 서버(server/alarm.json)는 폰 설정을 모르니, 감시 종목·알림 종류와 신호 계산에 쓰는 저장값(종목별 btcP.<종목>.btcCfg 등)을 묶어서 복사
-const SRV_LS=['btcCfg','btcAdxCfg','btcMa30','btcMa30d','btcSymStrat','btcSymChop','btcSymRisk','btcCalcAcct'],SRV_LSP=/^btcP\.[A-Z0-9]+\.(btcCfg|btcAdxCfg|btcMa30|btcMa30d)$/;
-function srvExport(){const ls={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(SRV_LS.includes(k)||SRV_LSP.test(k))ls[k]=localStorage.getItem(k)}
+const SRV_LS=['btcCfg','btcAdxCfg','btcMa30','btcMa30d','btcSymStrat','btcSymChop','btcSymRisk','btcCalcAcct','btcTa'],SRV_LSP=/^btcP\.[A-Z0-9]+\.(btcCfg|btcAdxCfg|btcMa30|btcMa30d|btcTa)$/;
+function srvExport(){const ls={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(SRV_LS.includes(k)||SRV_LSP.test(k))ls[k]=localStorage.getItem(k);
+    if(k==='btcTa'||/^btcP\.[A-Z0-9]+\.btcTa$/.test(k))try{const q=JSON.parse(localStorage.getItem(k)).find(z=>z.id==='trix');ls[k]=JSON.stringify(q?[{id:'trix',on:false,p:q.p}]:[])}catch(e){}} // 스윙 신호에 쓰는 트릭스 값만 (다른 지표는 서버에 필요 없음)
   let acct=null;try{acct=JSON.parse(localStorage.getItem('btcCalcAcct')||'null')}catch(e){}
   return {syms:alarmCfg.syms,exit:!!alarmCfg.exit,early:alarmCfg.early!==false,conf:alarmCfg.conf!==false,near:nearCfg.on?nearCfg.pct:0,vola:volaCfg.on?volaCfg.t:0,...(acct&&acct.seed?{acct:{seed:+acct.seed,lev:+acct.lev||1,pct:+acct.pct||1}}:{}),ls}}
 async function srvCopy(){const t=JSON.stringify(srvExport()),o=$('srvOut');o.value=t;o.hidden=false;let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){}
@@ -2917,16 +2924,16 @@ let dpAt=0;const DP={src:null,t0:0,B:[]};
 function dayPre(){if(interval!=='1d'||!bars.length)return null;const H=swC[symbol+'|'+market];
   if(!H){if(Date.now()-dpAt>15e3){dpAt=Date.now();const my=token;swingK(symbol,market).then(k=>{if(k&&my===token)taSoon()}).catch(()=>{})}return null}
   const t0=bars[0].t;if(DP.src!==H||DP.t0!==t0){DP.src=H;DP.t0=t0;DP.B=H.map(toBar).filter(b=>b.t<t0)}return DP.B}
-// 스윙 모드의 일봉 차트에서는 트릭스 칸이 지표 설정 대신 스윙 설정값(SW_N·SW_G)을 쓰고, 화살표는 스윙이 계산한 교차(lastA.sw.crosses)를 그대로 옮겨 그림. 노란 점과 화살표가 따로 계산돼 어긋날 수 없게
-const trixSw=()=>!dayOn&&interval==='1d',trixP=p=>trixSw()?{...p,n:SW_N,g:SW_G}:p;
-function trixCalc(x,p0,ctx){const p=trixP(p0);
+// 스윙 모드의 일봉 차트에서는 스윙이 보조지표 값으로 계산한 교차(lastA.sw.crosses)를 화살표로 그대로 그림. 노란 점과 화살표가 따로 계산돼 어긋날 수 없게
+const trixSw=()=>!dayOn&&interval==='1d';
+function trixCalc(x,p,ctx){
   if(trixSw()){const A=sbars.length?sbars.filter(b=>b.t<bars[0].t):null,B=A?A.concat(bars):bars,k=B.length-bars.length,r=TA.calc(x,B,p,ctx),X=lastA&&lastA.sw,w=X&&X.has?B.findIndex(b=>b.t===X.t0):-1,at=new Map(bars.map((b,i)=>[b.t,i]));
     const weak=A&&w>0&&r.mk?r.mk.filter(m=>m.i>=k&&m.i<w).map(m=>({...m,i:m.i-k,weak:true})):[];
     return{...r,plots:r.plots.map(q=>({...q,d:A?q.d.slice(k):bars.map(()=>null)})),mk:p.mk&&X?weak.concat(X.crosses.filter(q=>at.has(q.t)).map(q=>({i:at.get(q.t),up:q.d==='up'}))):[]}}
   const A=dayPre();if(!A)return TA.calc(x,bars,p,ctx);
   const k=A.length,r=TA.calc(x,A.concat(bars),p,ctx),w=p.n*3+p.g; // 스윙처럼 자료 앞부분(기간×3+시그널)의 교차는 믿을 수 없어 회색
   return{...r,plots:r.plots.map(q=>({...q,d:q.d.slice(k)})),mk:r.mk&&r.mk.filter(m=>m.i>=k).map(m=>({...m,i:m.i-k,weak:m.i<w}))}}
-function taLoad(){let a=null;try{a=JSON.parse(lsGet('btcTa')||'null')}catch(e){}taSt=(Array.isArray(a)?a:[]).filter(s=>s&&TA.byId(s.id)).map(s=>({id:s.id,on:!!s.on,p:TA.fix(TA.byId(s.id),s.id==='trix'&&s.p&&s.p.g==null&&s.p.n===18?{}:s.p),...(TA_ML.has(s.id)?{ls:taLsFix(TA.byId(s.id),s)}:{})}))} // 시그널이 없던 때의 트릭스 기본값(18)은 새 기본값으로
+function taLoad(){let a=null;try{a=JSON.parse(lsGet('btcTa')||'null')}catch(e){}taSt=(Array.isArray(a)?a:[]).filter(s=>s&&TA.byId(s.id)).map(s=>({id:s.id,on:!!s.on,p:s.id==='trix'?trixFix(TA.byId(s.id),s):TA.fix(TA.byId(s.id),s.p),...(TA_ML.has(s.id)?{ls:taLsFix(TA.byId(s.id),s)}:{})}))}
 function taSave(){try{lsSet('btcTa',JSON.stringify(taSt))}catch(e){}}
 const taOf=id=>taSt.find(s=>s.id===id);
 const taFmt=v=>{const a=Math.abs(v);return a>=1e5?(v<0?'-':'')+fmtV(a):a>=100?v.toFixed(1):a>=1?v.toFixed(2):a===0?'0':v.toPrecision(3)};
@@ -3011,7 +3018,7 @@ function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||
     if(!bars.length)o.ser.forEach(s=>s.setData([]));
     if(o.ser.length&&!o.hl&&r.hl){o.hl=r.hl.map(h=>o.ser[0].createPriceLine({price:h,color:'rgba(132,142,156,.45)',lineWidth:1,lineStyle:2,axisLabelVisible:false}))}
     if(!o.pc&&!x.vol&&o.pd!==PD&&o.ser.length){o.pd=PD;o.ser.forEach(z=>z.applyOptions({priceFormat:{type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)}}))}
-    if(o.pc){o.nm.textContent=TA.label(x,x.id==='trix'?trixP(st.p):st.p)+(x.id==='trix'&&trixSw()?' · 스윙 설정값':'')+(x.id==='cbp'?cbNote(r):x.id==='cfut'?fxNote():'');const rg=chart.timeScale().getVisibleLogicalRange();if(rg){taBusy=true;try{o.pc.timeScale().setVisibleLogicalRange(rg)}catch(e){}taBusy=false}}});
+    if(o.pc){o.nm.textContent=TA.label(x,st.p)+(x.id==='cbp'?cbNote(r):x.id==='cfut'?fxNote():'');const rg=chart.timeScale().getVisibleLogicalRange();if(rg){taBusy=true;try{o.pc.timeScale().setVisibleLogicalRange(rg)}catch(e){}taBusy=false}}});
   // 지표 칸 순서 = 켠 순서
   const box=$('taPanes');on.forEach(st=>{const o=taObj.get(st.id);if(o&&o.el)box.append(o.el)});box.hidden=!on.some(s=>!TA.byId(s.id).ov);
   taLegend()}
@@ -3041,7 +3048,7 @@ function taListDraw(){const el=$('taList');if(!el||!window.TA)return;const q=$('
     const nm=document.createElement('span');nm.className='nm';const b=document.createElement('b');b.textContent=x.n;const sm=document.createElement('small');sm.textContent=x.e+' · '+(x.ov?'가격 위':'아래 칸')+' · '+TA.GROUPS[x.g];nm.append(b,sm);lb.append(cb,nm);
     const g=document.createElement('button');g.type='button';g.className='btn2 tagear';g.dataset.gear=x.id;g.textContent='⚙';g.title='설정값';g.setAttribute('aria-expanded',taEdit===x.id);g.disabled=!x.p.length;if(!x.p.length)g.title='바꿀 설정값이 없어요';
     row.append(lb,g);el.append(row);
-    if(taEdit===x.id&&x.p.length){const p=st?st.p:TA.fix(x,{}),box=document.createElement('div');box.className='taedit';if(x.id==='trix'&&trixSw()){const n=document.createElement('p');n.className='live';n.textContent=`지금 화면(스윙 모드 일봉 차트)에서는 여기 값 대신 설정 > 스윙의 트릭스 값(${SW_N}/${SW_G})으로 그려요. 여기 값은 단타 모드와 다른 시간대 차트에 써요.`;box.append(n)}
+    if(taEdit===x.id&&x.p.length){const p=st?st.p:TA.fix(x,{}),box=document.createElement('div');box.className='taedit';if(x.id==='trix'){const n=document.createElement('p');n.className='live';n.textContent='이 값이 스윙 신호에도 쓰여요. 스윙은 일봉에서 이 지표의 매수·매도 화살표를 신호로 써요. 지표를 꺼도 신호는 이 값으로 계속 나와요.';box.append(n)}
       if(TA_ML.has(x.id))taLines(box,x,st||taNew(x,false));
       else x.p.forEach(q=>{const l=document.createElement('label');l.textContent=q.l+' ';const i=document.createElement('input');i.inputMode='decimal';i.value=p[q.k];i.dataset.pk=q.k;i.dataset.id=x.id;l.append(i);box.append(l)});
       const r=document.createElement('button');r.type='button';r.className='btn2';r.dataset.def=x.id;r.textContent='기본값';box.append(r);el.append(box)}})}
@@ -3067,14 +3074,14 @@ function taInit(){if(!window.TA)return;taLoad();
   const L=$('taList');
   L.addEventListener('change',e=>{const t=e.target;if(t.dataset.on){taSet(t.dataset.on,t.checked);return}
     if(t.dataset.ln){const x=TA.byId(t.dataset.id),s=taGet(x),d=s.ls[+t.dataset.ln];if(String(t.value).trim()&&isFinite(+t.value))d.n=TA.fix(x,{n:t.value}).n;t.value=d.n;s.p.n=s.ls[0].n;taSave();if(s.on)taDraw();return}
-    if(t.dataset.pk){const x=TA.byId(t.dataset.id),s=taGet(x);s.p=TA.fix(x,{...s.p,[t.dataset.pk]:t.value});t.value=s.p[t.dataset.pk];taSave();if(s.on)taDraw()}});
+    if(t.dataset.pk){const x=TA.byId(t.dataset.id),s=taGet(x);s.p=TA.fix(x,{...s.p,[t.dataset.pk]:t.value});t.value=s.p[t.dataset.pk];taSave();if(x.id==='trix')trixChanged();if(s.on)taDraw()}});
   // 색을 고르는 동안 차트 선 색도 바로 바뀜 (목록은 다시 그리지 않아야 색 고르기 창이 안 닫힘)
   L.addEventListener('input',e=>{const t=e.target;if(!t.dataset.lc)return;const s=taGet(TA.byId(t.dataset.id)),j=+t.dataset.lc;s.ls[j].c=t.value;t.parentNode.querySelector('i').style.background=t.value;taSave();
     const o=taObj.get(s.id);if(o&&o.res&&o.res.plots[j]){o.res.plots[j].c=t.value;if(o.ser[j])o.ser[j].applyOptions({color:t.value});taLegend()}});
   L.addEventListener('click',e=>{const la=e.target.closest('[data-ladd]'),ld=e.target.closest('[data-ldel]');if(la){taLineAdd(la.dataset.ladd);return}if(ld){taLineDel(ld.dataset.id,+ld.dataset.ldel);return}
     const g=e.target.closest('[data-gear]'),d=e.target.closest('[data-def]');
     if(g){taEdit=taEdit===g.dataset.gear?null:g.dataset.gear;taListDraw();return}
-    if(d){const x=TA.byId(d.dataset.def),s=taOf(x.id);if(s){s.p=TA.fix(x,{});if(s.ls)s.ls=taLsFix(x,{p:s.p});taSave();if(s.on)taDraw()}taListDraw()}});
+    if(d){const x=TA.byId(d.dataset.def),s=taOf(x.id);if(s){s.p=TA.fix(x,{});if(s.ls)s.ls=taLsFix(x,{p:s.p});taSave();if(x.id==='trix')trixChanged();if(s.on)taDraw()}taListDraw()}});
   const pick=e=>{const c=e.target.closest('[data-cfg]'),o=e.target.closest('[data-off]');if(c)taCfg(c.dataset.cfg);else if(o)taSet(o.dataset.off,false)};
   $('taLeg').addEventListener('click',pick);$('taPanes').addEventListener('click',pick);
   taListDraw();taDraw()}
