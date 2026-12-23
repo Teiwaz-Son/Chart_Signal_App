@@ -2194,32 +2194,41 @@ function riskStats(a){
 }
 const fR=x=>`<span style="color:${x>=0?'var(--up)':'var(--dn)'}">${x>=0?'+':''}${x.toFixed(1)}R</span>`;
 // 연도별 성적 (신호가 난 해·달 기준, 한국 시각). 연도 줄 → 월별, 월 줄 → 그달 거래 내역
-let anPer=null; // 분석 기간 {from,to: 고른 기간에 든 첫 봉·마지막 봉, warm: 첫 신호가 나올 수 있는 봉, open: 아직 안 끝난 거래들}
+let anPer=null; // 분석 기간 {from,to: 고른 기간에 든 첫 봉·마지막 봉, warm: 첫 신호가 나올 수 있는 봉, open: 아직 안 끝난 거래들(openT 복사본)}
+// 진행 중인 거래: 지금 가격에 정리한다고 보고 계산한 복사본. 거래 번호(n)는 끝난 거래 뒤에 이어 붙임. 승률·낙폭·곡선에는 안 넣음
+const openT=x=>{const px=lastData.now.p;return{...x,open:true,exit:px,adds:(x.adds||[]).map(a=>a.exit==null?{...a,exit:px}:a)}};
+const anOpenL=()=>lastData&&anPer?anPer.open:[],trAt=n=>anList[n]||anOpenL()[n-anList.length];
 let compSimple=false,anList=[],anHtml=[],monthText='',compG=new Map(),compA=new Map(),yrOpen=null,moOpen=new Set();
 const fmtDT=t=>{const d=new Date(t*1000),p=n=>String(n).padStart(2,'0');return `${d.getUTCFullYear()}.${p(d.getUTCMonth()+1)}.${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`};
 const fU=v=>`${v>=0?'+':'−'}${Math.abs(v).toLocaleString('en-US',{maximumFractionDigits:Math.abs(v)<10?2:0})}`;
 function yearTable(a){
-  anHtml=[];const nOf=new Map(anList.map((x,k)=>[x,k]));
+  anHtml=[];const OP=anOpenL(),nOf=new Map(anList.concat(OP).map((x,k)=>[x,k]));
   const iv=ivSec(modeIv()),sigT=x=>x.t+iv; // 신호는 봉이 마감될 때 확정 → 그 시각에 진입
   const Y={},add=(o,x,r,g,c)=>{o.n++;if(r>0)o.w++;o.s+=r;o.g=compSimple?o.g+g:o.g*(1+g);o.u+=c?c.pnl:0;o.t.push(x)},mk=()=>({n:0,w:0,s:0,g:1,u:0,t:[]});
   anList.forEach(x=>{const d=new Date(sigT(x)*1000),y=d.getUTCFullYear(),m=d.getUTCMonth()+1,r=rOf(x),c=compA.get(x);
     const g=compG.get(x)||0,o=Y[y]=Y[y]||Object.assign(mk(),{m:{}});add(o,x,r,g,c);add(o.m[m]=o.m[m]||mk(),x,r,g,c)});
   const y0=anPer?new Date(anPer.from*1000).getUTCFullYear():0,y1=anPer?new Date(anPer.to*1000).getUTCFullYear():-1,yAll=[...new Set([...Object.keys(Y),...Array.from({length:y1-y0+1},(_,k)=>String(y0+k))])].sort(); // 거래가 없던 해도 줄을 둬서 분석한 기간이 모두 보이게
-  const noTr=y=>{const n=anPer.open.filter(x=>new Date(sigT(x)*1000).getUTCFullYear()===+y).length;return n?`진행 중 ${n}회`:anPer.warm!=null&&anPer.warm>=Date.UTC(+y+1,0,1)/1000?'트릭스 계산 준비 기간':'새 거래 없음'};
+  const opOf=y=>OP.filter(x=>new Date(sigT(x)*1000).getUTCFullYear()===+y);
+  const noTr=y=>{return opOf(y).length?'끝난 거래 없음':anPer.warm!=null&&anPer.warm>=Date.UTC(+y+1,0,1)/1000?'트릭스 계산 준비 기간':'새 거래 없음'};
   const ys=Object.keys(Y).sort(),open=yrOpen||(yrOpen=new Set([ys[ys.length-1]])),money=compA.size&&compA.values().next().value.seed>0;
   const tab=$('btTab'),pct=o=>Math.round(o.w/o.n*100)+'%',gP=o=>{const v=(o.g-1)*100;return `${v>=0?'+':''}${Math.abs(v)>=100?Math.round(v).toLocaleString('en-US'):v.toFixed(1)}%`};
   const col=v=>v>=0?'var(--up)':'var(--dn)',fP=o=>(money?`<td><span style="color:${col(o.u)}">${fU(o.u)}</span></td>`:'')+`<td class="pc"><span style="color:${col(o.g-1)}">${gP(o)}</span></td>`,nC=money?6:5;
-  const tr1=x=>{const r=rOf(x),c=compA.get(x)||{},up=x.d==='up',st0=st0Of(x),why=c.liq?'청산':x.res+(x.why?' ('+x.why+')':''),E=eInfo(x,iv);
+  const tr1=x=>{const r=rOf(x),c=compA.get(x)||{},up=x.d==='up',st0=st0Of(x),why=x.open?(c.liq?'청산가를 넘음':'진행 중'):c.liq?'청산':x.res+(x.why?' ('+x.why+')':''),E=eInfo(x,iv),eL=x.open?'지금':'종료',eT=x.open?fmtDT(lastData.now.t):x.xt!=null?fmtDT(x.xt+iv):'';
     return {html:`<b style="color:${up?'var(--up)':'var(--dn)'}">${up?'롱':'숏'}</b> ${fmtDT(sigT(x))}${E?' '+E.tag:''} <span style="float:right">${fR(r)}${money&&c.pnl!=null?` · <span style="color:${col(c.pnl)}">${fU(c.pnl)} USDT</span>`:''}</span>`
-      +(E?E.lines.map(l=>'<br>'+l).join(''):'')+`<br><small>진입 ${fmt(x.en)} · 손절 ${fSt(st0)}${Math.abs(x.st-st0)>1e-12?` → 종료 때 ${fSt(x.st)}`:''}${c.liqP?` · 청산가 ${fmt(c.liqP)}`:''}</small>`
-      +`<br><small>종료 ${fmt(x.exit)} · ${x.xt!=null?fmtDT(x.xt+iv):''} · ${why}${money&&c.pos?` · 진입 금액 ${Math.round(c.pos).toLocaleString('en-US')} USDT`:''}</small>`,
-      text:`  ${up?'롱':'숏'} ${fmtDT(sigT(x))}${E?' ('+E.text+')':''} | 진입 ${fmt(x.en)} | 손절 ${fSt(st0)}${Math.abs(x.st-st0)>1e-12?'→'+fSt(x.st):''}${c.liqP?' | 청산가 '+fmt(c.liqP):''} | 종료 ${fmt(x.exit)} ${x.xt!=null?fmtDT(x.xt+iv):''} ${why} | ${r>=0?'+':''}${r.toFixed(2)}R${money&&c.pnl!=null?' | '+fU(c.pnl)+' USDT':''}${money&&c.pos?' | 진입 금액 '+Math.round(c.pos).toLocaleString('en-US')+' USDT':''}`}};
+      +(E?E.lines.map(l=>'<br>'+l).join(''):'')+`<br><small>진입 ${fmt(x.en)} · 손절 ${fSt(st0)}${Math.abs(x.st-st0)>1e-12?` → ${x.open?'지금':'종료 때'} ${fSt(x.st)}`:''}${c.liqP?` · 청산가 ${fmt(c.liqP)}`:''}</small>`
+      +`<br><small>${eL} ${fmt(x.exit)} · ${eT} · ${why}${money&&c.pos?` · 진입 금액 ${Math.round(c.pos).toLocaleString('en-US')} USDT`:''}</small>`,
+      text:`  ${up?'롱':'숏'} ${fmtDT(sigT(x))}${E?' ('+E.text+')':''} | 진입 ${fmt(x.en)} | 손절 ${fSt(st0)}${Math.abs(x.st-st0)>1e-12?'→'+fSt(x.st):''}${c.liqP?' | 청산가 '+fmt(c.liqP):''} | ${eL} ${fmt(x.exit)} ${eT} ${why} | ${r>=0?'+':''}${r.toFixed(2)}R${money&&c.pnl!=null?' | '+fU(c.pnl)+' USDT':''}${money&&c.pos?' | 진입 금액 '+Math.round(c.pos).toLocaleString('en-US')+' USDT':''}`}};
   let html=`<thead><tr><th>연도·월</th><th>거래</th><th>승률</th><th>누적</th>${money?'<th>수익<br><small>USDT</small></th>':''}<th class="pc">${compSimple?'단리<br><small>시드 대비</small>':'복리<br><small>수익률</small>'}</th></tr></thead><tbody>`;monthText='';
-  yAll.forEach(y=>{if(!Y[y]){const v=noTr(y);html+=`<tr class="yr0"><td>${y}</td><td colspan="${nC-1}"><small>${v}</small></td></tr>`;monthText+=`\n${y}년 | ${v}`;return}
+  OP.forEach(x=>{const z=tr1(x);anHtml[nOf.get(x)]=z.html;x.txt=z.text});
+  // 그해 신호 중 아직 안 끝난 거래: 연도 줄 바로 아래에 지금 값으로 (연도 합계에는 안 들어감)
+  const opRow=y=>opOf(y).forEach(x=>{const c=compA.get(x)||{},g=(compG.get(x)||0)*100,up=x.d==='up';
+    html+=`<tr class="op" data-n="${nOf.get(x)}" tabindex="0" role="button"><td><b style="color:${up?'var(--up)':'var(--dn)'}">${up?'롱':'숏'}</b> 진행 중<br><small>${fmtDT(sigT(x)).slice(0,10)}</small></td><td>1회</td><td>—</td><td>${fR(rOf(x))}</td>${money?`<td><span style="color:${col(c.pnl||0)}">${fU(c.pnl||0)}</span></td>`:''}<td class="pc"><span style="color:${col(g)}">${g>=0?'+':''}${g.toFixed(1)}%</span></td></tr>`;
+    monthText+='\n'+x.txt+' | 합계에는 안 들어감'});
+  yAll.forEach(y=>{if(!Y[y]){const v=noTr(y);html+=`<tr class="yr0"><td>${y}</td><td colspan="${nC-1}"><small>${v}</small></td></tr>`;monthText+=`\n${y}년 | ${v}`;opRow(y);return}
     const o=Y[y],ms=Object.keys(o.m).map(Number),rs=ms.map(m=>o.m[m].s),pos=rs.filter(r=>r>0).length;
     const best=rs.length?Math.max(...rs):0,worst=rs.length?Math.min(...rs):0;
     html+=`<tr class="yr" data-y="${y}" tabindex="0" role="button" aria-expanded="false"><td><span class="tw">▸</span> ${y}<br><small>플러스 달 ${pos}/${ms.length}</small></td><td>${o.n}회</td><td>${pct(o)}</td><td>${fR(o.s)}</td>${fP(o)}</tr>`;
-    monthText+=`\n${y}년${money?' | '+fU(o.u)+' USDT':''}`;
+    monthText+=`\n${y}년${money?' | '+fU(o.u)+' USDT':''}`;opRow(y);
     for(let m=1;m<=12;m++){const q=o.m[m],k=y+'-'+m;
       const cls=q&&ms.length>1&&(q.s===best&&best>0||q.s===worst&&worst<0)?' class="best"':'';
       if(!q){html+=`<tr class="mo" data-y="${y}" hidden><td>${m}월</td><td colspan="${nC-1}"><small>거래 없음</small></td></tr>`;monthText+=`\n${m}월 | 거래 없음`;continue}
@@ -2230,9 +2239,9 @@ function yearTable(a){
   const setM=(k,on,y)=>{on?moOpen.add(k):moOpen.delete(k);tab.querySelectorAll(`tr.td[data-k="${k}"]`).forEach(r=>r.hidden=!on);const h=tab.querySelector(`tr.mo[data-k="${k}"]`);if(h){h.setAttribute('aria-expanded',on);h.querySelector('.tw').textContent=on?'▾':'▸'}};
   const set=(y,on)=>{on?open.add(y):open.delete(y);tab.querySelectorAll(`tr.mo[data-y="${y}"]`).forEach(r=>{r.hidden=!on;if(r.dataset.k)setM(r.dataset.k,on&&moOpen.has(r.dataset.k))});const h=tab.querySelector(`tr.yr[data-y="${y}"]`);h.setAttribute('aria-expanded',on);h.querySelector('.tw').textContent=on?'▾':'▸'};
   ys.forEach(y=>set(y,open.has(y)));
-  tab.onclick=e=>{const tdr=e.target.closest('tr.td');if(tdr){trOpen(+tdr.dataset.n);return}const h=e.target.closest('tr.yr');if(h){set(h.dataset.y,h.getAttribute('aria-expanded')!=='true');return}
+  tab.onclick=e=>{const tdr=e.target.closest('tr.td,tr.op');if(tdr){trOpen(+tdr.dataset.n);return}const h=e.target.closest('tr.yr');if(h){set(h.dataset.y,h.getAttribute('aria-expanded')!=='true');return}
     const mo=e.target.closest('tr.mo[data-k]');if(mo)setM(mo.dataset.k,mo.getAttribute('aria-expanded')!=='true')};
-  tab.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr.yr,tr.mo[data-k]')){e.preventDefault();e.target.click()}};
+  tab.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr.yr,tr.op,tr.mo[data-k]')){e.preventDefault();e.target.click()}};
   $('btAll').hidden=false;$('btAll').textContent=open.size===ys.length?'월별 모두 접기':'월별 모두 펼치기';
   $('btAll').onclick=()=>{const on=$('btAll').textContent.includes('펼치기');ys.forEach(y=>set(y,on));$('btAll').textContent=on?'월별 모두 접기':'월별 모두 펼치기'};
 }
@@ -2277,28 +2286,34 @@ function compTable(){
   const f=x=>x.toLocaleString('en-US',{maximumFractionDigits:0}),all=lastData.a.trades.filter(x=>x.res),t=all.filter(inPer); // 분석 기간: 신호가 난 때 기준(한국 시각 날짜). 페이지 전체가 이 거래만 씀
   const D=lastData['4h'],i0=pFrom==null?0:leT(D,pFrom-1)+1,i1=pTo==null?D.length-1:leT(D,pTo-1); // 거래가 있던 날이 아니라 실제로 분석한 봉의 처음~끝
   const sw=lastData.a.sw;
-  anPer=i0<=i1&&D[i0]?{from:D[i0].t,to:D[i1].t,warm:sw?(D[SW_C3||SW_C4?SW_I0:SW_MA-1]||{t:Infinity}).t:null,open:lastData.a.trades.filter(x=>!x.res&&inPer(x))}:null;
+  anPer=i0<=i1&&D[i0]?{from:D[i0].t,to:D[i1].t,warm:sw?(D[SW_C3||SW_C4?SW_I0:SW_MA-1]||{t:Infinity}).t:null,open:lastData.a.trades.filter(x=>!x.res&&inPer(x)).map(openT)}:null;
   anList=t;compSimple=$('compKind').value==='simple';
   compG=new Map();compA=new Map();const liqD=1/L-0.005;let eq=1,peak=1,mdd=0,mddA=0,nLiq=0,nCut=0,marMax=0,lsMin=1e9,lsMax=0,lsSum=0;
-  t.forEach(x=>{const sp=(x.r0||Math.abs(x.en-x.st))/x.en;let rf=p/100; // 단리: 물량을 매번 시작 시드 기준으로 정함 (번 돈은 다시 넣지 않음)
+  const OP=anOpenL(),seq=OP.length?t.concat(OP).sort((a,b)=>a.t-b.t):t;let opG=0; // 진행 중 거래도 들어간 때의 계좌로 물량을 정함
+  seq.forEach(x=>{const sp=(x.r0||Math.abs(x.en-x.st))/x.en;let rf=p/100; // 단리: 물량을 매번 시작 시드 기준으로 정함 (번 돈은 다시 넣지 않음)
     const kz=x.k==='bo'?BO_SZ/100:1; // 신고가 돌파 롱은 단타 거래 증거금의 BO_SZ%
     if(compSimple&&eq<=0){compG.set(x,0);compA.set(x,{seed,after:0,pnl:0,pos:0,liq:false,liqP:null});return}if(mode==='size')rf=L*q/100*sp*kz; // 진입 비율: 물량 = 계좌×레버리지×q%, 손절 때 잃는 돈 = 물량×손절 폭
-    else{rf*=kz;if(rf/sp>L){rf=L*sp;nCut++}} // 손절 비율: 물량 = 위험 ÷ 손절 폭, 계좌×레버리지까지만
-    lsMin=Math.min(lsMin,rf);lsMax=Math.max(lsMax,rf);lsSum+=rf;
-    const pos=rf/sp,mv=(x.d==='up'?1:-1)*(x.exit-x.en)/x.en;marMax=Math.max(marMax,pos/L);
-    const g=L>1&&mv<=-liqD?(nLiq++,-pos/L):rf*rOf(x); // 청산가까지 밀렸으면 증거금 전부 잃음
+    else{rf*=kz;if(rf/sp>L){rf=L*sp;if(!x.open)nCut++}} // 손절 비율: 물량 = 위험 ÷ 손절 폭, 계좌×레버리지까지만
+    const pos=rf/sp,mv=(x.d==='up'?1:-1)*(x.exit-x.en)/x.en;if(!x.open){lsMin=Math.min(lsMin,rf);lsMax=Math.max(lsMax,rf);lsSum+=rf;marMax=Math.max(marMax,pos/L)}
+    const g=L>1&&mv<=-liqD?(x.open||nLiq++,-pos/L):rf*rOf(x); // 청산가까지 밀렸으면 증거금 전부 잃음
     const base=compSimple?1:eq,gg=compSimple?Math.max(-eq,g):Math.max(-1,g),aft=compSimple?eq+gg:eq*(1+gg);
-    compG.set(x,gg);compA.set(x,{seed,after:aft,pnl:seed*base*gg,pos:seed*base*pos,liq:L>1&&mv<=-liqD,liqP:L>1?x.en*(x.d==='up'?1-liqD:1+liqD):null});eq=aft;peak=Math.max(peak,eq);mdd=Math.max(mdd,1-eq/peak);mddA=Math.max(mddA,peak-eq)});
+    compG.set(x,gg);compA.set(x,{seed,after:aft,pnl:seed*base*gg,pos:seed*base*pos,liq:L>1&&mv<=-liqD,liqP:L>1?x.en*(x.d==='up'?1-liqD:1+liqD):null});if(x.open){opG+=base*gg;return}eq=aft;peak=Math.max(peak,eq);mdd=Math.max(mdd,1-eq/peak);mddA=Math.max(mddA,peak-eq)});
   const gain=(eq-1)*100,gP=`${gain>=0?'+':'−'}${Math.abs(gain).toFixed(1)}%`;
-  $('compTab').innerHTML=`<thead><tr><th>최종 금액</th><th>총 수익</th><th>최대 낙폭</th><th>청산</th></tr></thead><tbody><tr><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${seed?f(seed*eq)+' USDT<br><small>':''}${eq.toFixed(2)}배${seed?'</small>':''}</td><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${seed?fU(seed*(eq-1))+' USDT<br><small>'+gP+'</small>':gP}</td><td style="color:var(--dn)">−${(mdd*100).toFixed(1)}%${seed?`<br><small>−${f(seed*mddA)} USDT</small>`:''}</td><td style="color:${nLiq?'var(--dn)':''}">${nLiq}회</td></tr></tbody>`;
-  rkDraw();yearTable(lastData.a);anCharts();
+  $('compTab').innerHTML=`<thead><tr><th>최종 금액</th><th>총 수익</th><th>최대 낙폭</th><th>청산</th></tr></thead><tbody><tr><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${seed?f(seed*eq)+' USDT<br><small>':''}${eq.toFixed(2)}배${seed?'</small>':''}</td><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${seed?fU(seed*(eq-1))+' USDT<br><small>'+gP+'</small>':gP}</td><td style="color:var(--dn)">−${(mdd*100).toFixed(1)}%${seed?`<br><small>−${f(seed*mddA)} USDT</small>`:''}</td><td style="color:${nLiq?'var(--dn)':''}">${nLiq}회</td></tr>${OP.length?opSum(eq+opG,seed,f):''}</tbody>`;
+  rkDraw();yearTable(lastData.a);opDraw();anCharts();
   const pc=x=>(x*100).toFixed(x<0.1?2:1)+'%';
   const perLab=$('compPer').selectedOptions[0].textContent;
   const nOp=anPer?anPer.open.length:0;
-  $('perInfo').textContent=anPer?`${fmtD(anPer.from)} ~ ${fmtD(anPer.to)} · 끝난 거래 ${t.length}회${nOp?` · 진행 중 ${nOp}회`:''}`:'고른 기간에 데이터가 없어요';
-  document.querySelectorAll('#rk .cfgsec').forEach(w=>{const b=w.querySelector('.cfgsech b'),sm=w.querySelector('.cfgsech small');if(!b||!sm)return;const v=b.textContent==='수익금 결과'?(compSimple?'단리':'복리'):perLab;sm.hidden=false;sm.textContent=v});
+  $('perInfo').textContent=anPer?`${fmtD(anPer.from)} ~ ${fmtD(anPer.to)} · 끝난 거래 ${t.length}회${nOp?` · 진행 중 ${nOp}회 (${fS(anPer.open.reduce((s,x)=>s+rOf(x),0),1,'R')})`:''}`:'고른 기간에 데이터가 없어요';
+  document.querySelectorAll('#rk .cfgsec').forEach(w=>{const b=w.querySelector('.cfgsech b'),sm=w.querySelector('.cfgsech small');if(!b||!sm)return;const v=b.textContent==='진행 중인 거래'?'지금 가격 기준':b.textContent==='수익금 결과'?(compSimple?'단리':'복리'):perLab;sm.hidden=false;sm.textContent=v});
   $('compInfo').textContent=`${compSimple?'단리: 매번 시작 시드 '+(seed?f(seed)+' USDT':'')+' 기준으로 들어가요 · ':''}${L}배 기준 · 증거금은 계좌의 ${mode==='size'?pc(marMax):'최대 '+Math.round(marMax*100)+'%'}${mode==='size'&&t.length?` · 한 번 손절될 때 잃는 돈은 계좌의 ${pc(lsMin)}~${pc(lsMax)} (평균 ${pc(lsSum/t.length)})`:''}${nCut?` · 레버리지가 모자라 물량을 줄인 거래 ${nCut}회`:''}${nLiq?` · 청산 거래 ${nLiq}회 (레버리지를 낮추면 줄어요)`:''}`;
 }
+// 수익금 결과의 둘째 줄: 진행 중 거래를 지금 가격에 정리한다고 볼 때
+const opSum=(e,seed,f)=>{const c=e>=1?'var(--up)':'var(--dn)',g=(e-1)*100,gp=`${g>=0?'+':'−'}${Math.abs(g).toFixed(1)}%`;return `<tr><td style="color:${c}"><small>진행 중 포함</small><br>${seed?f(seed*e)+' USDT<br><small>':''}${e.toFixed(2)}배${seed?'</small>':''}</td><td style="color:${c}">${seed?fU(seed*(e-1))+' USDT<br><small>'+gp+'</small>':gp}</td><td>—</td><td>—</td></tr>`};
+const opRows=()=>{const iv=ivSec(modeIv()),$$=money();return anOpenL().map((x,k)=>{const c=compA.get(x)||{},up=x.d==='up',mv=(up?1:-1)*(x.exit-x.en)/x.en*100,h=(lastData.now.t-x.t-iv)/3600;
+  return `<button class="wlrow" type="button" data-n="${anList.length+k}"><b style="color:${up?'var(--up)':'var(--dn)'}">${up?'롱':'숏'}</b> ${fmtDT(x.t+iv)} <span class="etag">진행 중</span> <span class="r">${fR(rOf(x))}${$$&&c.pnl!=null?` · <span style="color:${c.pnl>=0?'var(--up)':'var(--dn)'}">${fU(c.pnl)}</span>`:''}</span><br><small>진입 ${fmt(x.en)} · 지금 ${fmt(x.exit)} (${fS(mv,2,'%')}) · 손절 ${fSt(x.st)}${c.liqP?` · 청산가 ${fmt(c.liqP)}`:''} · 보유 ${fH(Math.max(0,h))}</small></button>`}).join('')};
+function opDraw(){const el=$('opList');if(!el)return;const n=anOpenL().length;el.innerHTML=opRows();(el.closest('.cfgsec')||el).hidden=!n;
+  $('opNote').textContent=n?`${fmtDT(lastData.now.t)} 가격에 지금 정리한다고 본 값이에요 (수수료 포함). 승률·누적·낙폭·곡선은 끝난 거래만으로 계산해요.`:''}
 function riskTable(){
   if(!lastData||!lastData.a)return;
   $('rk').hidden=false;anTabs(true);compTable();optDraw();
@@ -2348,18 +2363,18 @@ function anCharts(){
 let trSeq=null,trLab='';
 function trStep(d){const s=trSeq||anList.map((_,k)=>k),p=s.indexOf(trCur);if(p>=0&&s[p+d]!=null)trOpen(s[p+d],true)}
 function trOpen(n,keep,seq,lab){const pg=$('trPage'),was=!pg.hidden;
-  if(n<0||!anList[n]){if(was){pg.hidden=true;ovPop('tr')}trCur=-1;return}
+  if(n<0||!trAt(n)){if(was){pg.hidden=true;ovPop('tr')}trCur=-1;return}
   if(!keep){trSeq=seq||null;trLab=lab||''}
-  trCur=n;const x=anList[n];pg.hidden=false;if(!was){ovPush('tr',()=>{pg.hidden=true;trCur=-1});pg.scrollTop=0}
+  trCur=n;const x=trAt(n);pg.hidden=false;if(!was){ovPush('tr',()=>{pg.hidden=true;trCur=-1});pg.scrollTop=0}
   const S=trSeq||anList.map((_,k)=>k),p=S.indexOf(n);
-  $('trTitle').textContent=trSeq?`${trLab} ${p+1} / ${S.length}`:`${n+1}번째 거래 / ${anList.length}`;$('trInfo').innerHTML=(anHtml[n]||'')+stopHtml(x,ivSec(modeIv()));$('trPrev').disabled=p<=0;$('trNext').disabled=p<0||p>=S.length-1;
+  $('trTitle').textContent=x.open?'진행 중인 거래':trSeq?`${trLab} ${p+1} / ${S.length}`:`${n+1}번째 거래 / ${anList.length}`;$('trInfo').innerHTML=(anHtml[n]||'')+stopHtml(x,ivSec(modeIv()));$('trPrev').disabled=p<=0;$('trNext').disabled=p<0||p>=S.length-1;
   $('trPrev').textContent=`‹ 이전${trLab?' '+trLab:' 거래'}`;$('trNext').textContent=`다음${trLab?' '+trLab:' 거래'} ›`;trAnalysis(n);
   requestAnimationFrame(()=>trDraw(x));
 }
 function trDraw(x){
   const B=lastData&&lastData['4h'];if(!B||!B.length)return;
   const find=t=>{let lo=0,hi=B.length-1;while(lo<hi){const m=(lo+hi)>>1;if(B[m].t<t)lo=m+1;else hi=m}return lo};
-  const i=find(x.t),xi=x.xt!=null?find(x.xt):Math.min(B.length-1,i+1),from=Math.max(0,i-60),to=Math.min(B.length-1,xi+30);
+  const i=find(x.t),xi=x.open?B.length-1:x.xt!=null?find(x.xt):Math.min(B.length-1,i+1),from=Math.max(0,i-60),to=Math.min(B.length-1,xi+30);
   if(trC){trC.remove();trC=null}
   trC=LightweightCharts.createChart($('trChart'),AN_OPT());
   const cs=trC.addCandlestickSeries({upColor:'#0ecb81',downColor:'#f6465d',borderVisible:false,wickUpColor:'#0ecb81',wickDownColor:'#f6465d',priceLineVisible:false,lastValueVisible:false,priceFormat:{type:'price',precision:PD,minMove:1/10**PD}});
@@ -2369,7 +2384,7 @@ function trDraw(x){
   const pts=x.stl?Object.keys(x.stl).map(Number).sort((a,b)=>a-b).filter(t=>t>=B[i].t&&t<=B[xi].t).map(t=>({time:t,value:x.stl[t]})):[];
   if(!pts.length&&x.st!=null)pts.push({time:B[i].t,value:x.st});if(pts.length&&pts[pts.length-1].time<B[xi].t)pts.push({time:B[xi].t,value:pts[pts.length-1].value});sl.setData(pts);
   cs.createPriceLine({price:x.en,color:'#fcd535',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'진입'});
-  cs.createPriceLine({price:x.exit,color:'#eaecef',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'종료'});
+  cs.createPriceLine({price:x.exit,color:'#eaecef',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:x.open?'지금':'종료'});
   if(c.liqP){const lo=Math.min(...B.slice(from,to+1).map(b=>b.l)),hi=Math.max(...B.slice(from,to+1).map(b=>b.h));
     if(c.liqP>lo-(hi-lo)*.5&&c.liqP<hi+(hi-lo)*.5)cs.createPriceLine({price:c.liqP,color:'#ff9f43',lineWidth:1,lineStyle:1,axisLabelVisible:true,title:'청산가'})}
   const mk=[{time:B[i].t,position:up?'belowBar':'aboveBar',color:'#fcd535',shape:up?'arrowUp':'arrowDown',text:(up?'롱 ':'숏 ')+(x.sc==null?'진입':x.full?'확정 진입':`선진입 ${x.sc}점`)}];
@@ -2378,31 +2393,33 @@ function trDraw(x){
   if(x.k==='180'&&dayOn){const r0=x.r0||Math.abs(x.en-x.st),sg=up?-1:1;if(R_XSTOP)cs.createPriceLine({price:x.en+sg*HS_K*r0,color:'#f6465d',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:`${HS_K}R 손절`});
     if(R_XHOLD)cs.createPriceLine({price:x.en+sg*HOLD_E*r0,color:'#ff9f43',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:`비상 ${HOLD_E}R`});
     tchGroups(x).slice(0,30).forEach((g,k)=>{const j=find(g[0].t);if(j>=from&&j<=to)mk.push({time:B[j].t,position:up?'belowBar':'aboveBar',color:'#ff9f43',shape:'circle',text:String(k+1)})})}
-  {const m=anM[trCur];if(m&&m.x===x){if(m.fi!==i&&m.mfe>0)mk.push({time:B[m.fi].t,position:up?'aboveBar':'belowBar',color:'#0ecb81',shape:'square',text:'최대 수익 '+fS(m.mfe,1,'R')});if(m.ai!==i&&m.mae>0)mk.push({time:B[m.ai].t,position:up?'belowBar':'aboveBar',color:'#f6465d',shape:'square',text:'최대 손실 '+fS(-m.mae,1,'R')})}}
+  {const m=trM(trCur);if(m&&m.x===x){if(m.fi!==i&&m.mfe>0)mk.push({time:B[m.fi].t,position:up?'aboveBar':'belowBar',color:'#0ecb81',shape:'square',text:'최대 수익 '+fS(m.mfe,1,'R')});if(m.ai!==i&&m.mae>0)mk.push({time:B[m.ai].t,position:up?'belowBar':'aboveBar',color:'#f6465d',shape:'square',text:'최대 손실 '+fS(-m.mae,1,'R')})}}
   cs.setMarkers(mk.sort((a,b)=>a.time-b.time));
   trC.timeScale().fitContent();
 }
 // 이익·손실 거래 나눠 보기 + 거래별 자세한 분석
 // 거래마다: 보유 시간, 진행 중 최대 수익(MFE)·최대 손실(MAE), 진입 때 시장 상태(ADX·변동성·거래량·추세), 결과와 돈 계산
-let anMkey=null,anM=[],wlF='all',wlN=40,wlNotes=[],wlSeq=[];
+let anMkey=null,anM=[],anMo=[],wlF='all',wlN=40,wlNotes=[],wlSeq=[];
 function anMetrics(){
   const B=lastData&&lastData['4h'];if(!B||!B.length)return[];if(anMkey===anList)return anM;
   const c=B.map(b=>b.c),v=B.map(b=>b.v),ad=adx(B,ADX_N,ADX_S),va=smaFast(v,20),e20=ema(c,20),m200=ma200(B),vw=vwapDaily(B);
   const atr=ema(B.map((b,i)=>i?Math.max(b.h-b.l,Math.abs(b.h-c[i-1]),Math.abs(b.l-c[i-1])):b.h-b.l),27);
   const find=t=>{let lo=0,hi=B.length-1;while(lo<hi){const m=(lo+hi)>>1;if(B[m].t<t)lo=m+1;else hi=m}return lo};
   const iv=ivSec(modeIv());
-  anM=anList.map(x=>{const i=find(x.t),xi=x.xt!=null?find(x.xt):i,up=x.d==='up',s=up?1:-1,r0=x.r0||Math.abs(x.en-x.st);
+  const all=anList.concat(anOpenL()).map(x=>{const i=find(x.t),xi=x.open?B.length-1:x.xt!=null?find(x.xt):i,up=x.d==='up',s=up?1:-1,r0=x.r0||Math.abs(x.en-x.st);
     let fav=x.en,adv=x.en,fi=i,ai=i;
     const stopIn=x.xt!=null&&x.exit===x.st; // 봉 안에서 손절가에 닿아 정리: 그 봉은 시가~손절가까지만 겪음
     for(let k=i+1;k<=xi;k++){const b0=B[k],b=stopIn&&k===xi?{h:up?b0.o:Math.max(b0.o,x.exit),l:up?Math.min(b0.o,x.exit):b0.o}:b0;if(up){if(b.h>fav){fav=b.h;fi=k}if(b.l<adv){adv=b.l;ai=k}}else{if(b.l<fav){fav=b.l;fi=k}if(b.h>adv){adv=b.h;ai=k}}}
+    if(x.open){if(s*(x.exit-fav)>0){fav=x.exit;fi=xi}if(s*(adv-x.exit)>0){adv=x.exit;ai=xi}} // 아직 안 닫힌 봉의 지금 가격까지
     const mfe=s*(fav-x.en)/r0,mae=s*(x.en-adv)/r0,r=rOf(x),st0=st0Of(x);
     const d=new Date((x.t+iv)*1000);
-    return{x,i,xi,r,win:r>0,up,bars:xi-i,hrs:(xi-i)*iv/3600,mfe:Math.max(0,mfe),mae:Math.max(0,mae),fav,adv,fi,ai,fBar:fi-i,aBar:ai-i,
+    return{x,i,xi,r,win:r>0,up,bars:xi-i,hrs:x.open?Math.max(0,lastData.now.t-x.t-iv)/3600:(xi-i)*iv/3600,mfe:Math.max(0,mfe),mae:Math.max(0,mae),fav,adv,fi,ai,fBar:fi-i,aBar:ai-i,
       mfeP:s*(fav-x.en)/x.en*100,maeP:s*(x.en-adv)/x.en*100,move:s*(x.exit-x.en)/x.en*100,spP:r0/x.en*100,st0,
       adx:ad[i],atrP:atr[i]/c[i]*100,vol:va[i]?v[i]/va[i]:null,ch20:i>=20?(c[i]/c[i-20]-1)*100*s:null,dE20:e20[i]?(c[i]-e20[i])/e20[i]*100*s:null,
       d200:m200[i]?(c[i]-m200[i])/m200[i]*100:null,dVw:vw[i]?(c[i]-vw[i])/vw[i]*100:null,hr:d.getUTCHours(),wd:d.getUTCDay(),side:x.side||'중립'}});
-  anMkey=anList;return anM;
+  anM=all.slice(0,anList.length);anMo=all.slice(anList.length);anMkey=anList;return anM;
 }
+const trM=n=>{const M=anMetrics();return M[n]||anMo[n-M.length]};
 const avg=a=>{a=a.filter(v=>v!=null&&isFinite(v));return a.length?a.reduce((s,v)=>s+v,0)/a.length:null};
 const med=a=>{a=a.filter(v=>v!=null&&isFinite(v)).sort((p,q)=>p-q);return a.length?a[a.length>>1]:null};
 // 단타 점수 진입 거래의 선진입·확정 정보 (점수 기록이 없는 거래는 null)
@@ -2411,14 +2428,14 @@ function tchGroups(x){const G=[];(x.tch||[]).forEach(z=>{const g=G[G.length-1];i
 // 거래 상세의 손절 칸: 처음 손절가, 손절 규칙, 손절선 움직임, 끝낸 이유, 손절선에 닿고도 정리 안 한 곳과 그 이유
 function stopHtml(x,iv){if(!x)return'';if(!dayOn){const up=x.d==='up',R=rOf(x),row=(k,v,c)=>`<div class="sdr"><b>${k}</b><span${c?` style="color:${c}"`:''}>${v}</span></div>`;
     return '<div class="sdbox"><h4>청산</h4>'+row('청산 규칙',`일봉 종가가 ${SW_MA}일선 ${up?'아래':'위'}${SW_BOTH?'이고 트릭스도 반대일 때 (둘 다)':'로 뚫거나 트릭스 반대 신호'}`)+(SW_BOTH?'':row(`진입 때 ${SW_MA}일선`,x.st0==null?`가격이 이미 ${up?'아래':'위'}라 선을 한 번 넘은 뒤부터 적용`:`${fmt(x.st0)} · 진입가에서 ${(Math.abs(x.en-x.st0)/x.en*100).toFixed(1)}%`))
-      +row('1R',`${fmt(x.r0)} (${(x.r0/x.en*100).toFixed(1)}%)`)+row('끝낸 이유',x.res?`${x.res} · ${fmt(x.exit)} · ${fR(R)}`:'아직 들고 있음',x.res?(R>=0?'var(--up)':'var(--dn)'):'')+'</div>'}const up=x.d==='up',ks=x.stl?Object.keys(x.stl).map(Number).sort((a,b)=>a-b):[],st=ks.length?ks.map(t=>x.stl[t]):[x.st],s0=st[0],sL=st[st.length-1],r0=x.r0||Math.abs(x.en-x.st)||1,R=rOf(x),sg=up?-1:1;
+      +row('1R',`${fmt(x.r0)} (${(x.r0/x.en*100).toFixed(1)}%)`)+row(x.open?'지금':'끝낸 이유',x.res||x.open?`${x.res||'아직 들고 있음'} · ${fmt(x.exit)} · ${fR(R)}`:'아직 들고 있음',x.res?(R>=0?'var(--up)':'var(--dn)'):'')+'</div>'}const up=x.d==='up',ks=x.stl?Object.keys(x.stl).map(Number).sort((a,b)=>a-b):[],st=ks.length?ks.map(t=>x.stl[t]):[x.st],s0=st[0],sL=st[st.length-1],r0=x.r0||Math.abs(x.en-x.st)||1,R=rOf(x),sg=up?-1:1;
   const row=(k,v,c)=>`<div class="sdr"><b>${k}</b><span${c?` style="color:${c}"`:''}>${v}</span></div>`,d180=x.k==='180'&&dayOn;
   let h='<div class="sdbox"><h4>손절</h4>'+row('처음 손절가',`${fmt(s0)} · 진입가에서 ${(Math.abs(x.en-s0)/x.en*100).toFixed(2)}% (${(Math.abs(x.en-s0)/r0).toFixed(1)}R, 1R = ${fmt(r0)})`);
   const hs=d180&&R_XSTOP?x.en+sg*HS_K*r0:null,em=d180&&R_XHOLD?x.en+sg*HOLD_E*r0:null;
   if(d180){const P=[`종가가 ${DAY_N}선 ${+(DAY_BUF*100).toFixed(2)}% ${up?'아래':'위'}로 마감하면 정리`];if(hs!=null)P.push(`${HS_K}R(${fmt(hs)})에 닿으면 정리`);if(em!=null)P.push(`${HOLD_E}R(${fmt(em)})은 닿는 즉시 비상 손절`);
     h+=row('손절 규칙',P.join(' · ')+(R_XHOLD&&x.dp0!=null?`. 반대 DI가 진입 때 DI(${x.dp0.toFixed(1)})보다 약하면 앞의 ${hs!=null?'둘은':'하나는'} 보류`:''))}
   h+=row('손절선 움직임',Math.abs(sL-s0)<1e-9?`${fmt(s0)} 그대로`:`${fmt(s0)} → ${fmt(sL)}${d180?` · ${DAY_N}선을 따라 ${sL>s0?'올라':'내려'}가요${hs!=null?`. ${HS_K}R 선(${fmt(hs)})보다 ${up?'아래':'위'}로는 안 가요`:''}`:''}`);
-  h+=row('끝낸 이유',`${x.res||'아직 들고 있음'}${x.res&&x.exit!=null?` · ${fmt(x.exit)} · ${fR(R)}`:''}`,x.res?(R>=0?'var(--up)':'var(--dn)'):'');
+  h+=row(x.open?'지금':'끝낸 이유',`${x.res||'아직 들고 있음'}${(x.res||x.open)&&x.exit!=null?` · ${fmt(x.exit)} · ${fR(R)}`:''}`,x.res?(R>=0?'var(--up)':'var(--dn)'):'');
   const G=tchGroups(x);if(G.length){const dp=x.dp0!=null?x.dp0.toFixed(1):'-',W={wick:()=>`꼬리만 닿고 종가는 손절선 ${up?'위':'아래'}에서 마감. ${DAY_N}선 손절은 종가로 봐요`,close:z=>`종가가 손절선 밖이지만 반대 DI ${z} < 진입 때 ${dp}라 손절 보류`,fix:z=>`${HS_K}R 선에 닿았지만 반대 DI ${z} < 진입 때 ${dp}라 손절 보류`};
     h+=`<p class="sdh">손절선에 닿고도 정리 안 한 곳 ${G.length}곳 (${x.tch.length}봉)</p>`;const MX=30;
     G.slice(0,MX).forEach((g,k)=>{const a=fmtDT(g[0].t+iv),b=fmtDT(g[g.length-1].t+iv),ws=[...new Set(g.map(z=>z.w))];
@@ -2479,11 +2496,11 @@ function wlList(){
   let a=M.filter(m=>(wlF==='all'||(wlF==='win'?m.win:!m.win))&&(wk==='all'||(wk==='full'?m.x.full&&m.x.sc!=null:m.x.sc!=null&&!m.x.full)));const so=$('wlSort').value;
   a=a.slice().sort((p,q)=>so==='old'?p.x.t-q.x.t:so==='best'?q.r-p.r:so==='worst'?p.r-q.r:so==='long'?q.hrs-p.hrs:q.x.t-p.x.t);
   wlSeq=a.map(m=>anList.indexOf(m.x));
-  el.innerHTML=a.slice(0,wlN).map(m=>{const c=compA.get(m.x)||{},n=anList.indexOf(m.x);
-    const E=eInfo(m.x,iv);return `<button class="wlrow" type="button" data-n="${n}"><b style="color:${m.up?'var(--up)':'var(--dn)'}">${m.up?'롱':'숏'}</b> ${fmtDT(m.x.t+iv)}${E?' '+E.tag:''} <span class="r">${fR(m.r)}${$$&&c.pnl!=null?` · <span style="color:${c.pnl>=0?'var(--up)':'var(--dn)'}">${fU(c.pnl)}</span>`:''}</span>${E?E.lines.map(l=>'<br>'+l).join(''):''}<br><small>보유 ${fH(m.hrs)} · 최대 수익 ${fS(m.mfe,1,'R')} · 최대 손실 ${fS(-m.mae,1,'R')} · ${c.liq?'청산':m.x.res} · ${m.side}</small></button>`}).join('')||'<p class="btd">거래 없음</p>';
+  el.innerHTML=(wlF==='all'&&wk==='all'?opRows():'')+a.slice(0,wlN).map(m=>{const c=compA.get(m.x)||{},n=anList.indexOf(m.x);
+    const E=eInfo(m.x,iv);return `<button class="wlrow" type="button" data-n="${n}"><b style="color:${m.up?'var(--up)':'var(--dn)'}">${m.up?'롱':'숏'}</b> ${fmtDT(m.x.t+iv)}${E?' '+E.tag:''} <span class="r">${fR(m.r)}${$$&&c.pnl!=null?` · <span style="color:${c.pnl>=0?'var(--up)':'var(--dn)'}">${fU(c.pnl)}</span>`:''}</span>${E?E.lines.map(l=>'<br>'+l).join(''):''}<br><small>보유 ${fH(m.hrs)} · 최대 수익 ${fS(m.mfe,1,'R')} · 최대 손실 ${fS(-m.mae,1,'R')} · ${c.liq?'청산':m.x.res} · ${m.side}</small></button>`}).join('')||'<p class="btd">끝난 거래 없음</p>';
   $('wlMore').hidden=a.length<=wlN;$('wlMore').textContent=`더 보기 (${a.length-wlN}개 남음)`;
 }
-function trNotes(m,M,c,L0){const x=m.x,W=M.filter(q=>q.win),L=M.filter(q=>!q.win),G=m.win?W:L;
+function trNotes(m,M,c,L0){if(m.x.open)return[];const x=m.x,W=M.filter(q=>q.win),L=M.filter(q=>!q.win),G=m.win?W:L;
   const N=[],aw=avg(W.map(q=>q.adx)),al=avg(L.map(q=>q.adx)),hg=med(G.map(q=>q.hrs));
   if(c.liq)N.push(`청산된 거래예요. ${L0}배에서는 진입가에서 약 ${fN(Math.abs(c.liqP-x.en)/x.en*100,1,'%')} 불리하게 가면 청산되는데, 이 거래는 ${fN(m.maeP,2,'%')}까지 밀렸어요. 레버리지를 낮추면 피할 수 있었어요.`);
   if(m.win){if(m.mfe>0&&m.r/m.mfe<0.5)N.push(`최대 ${fS(m.mfe,2,'R')}까지 갔는데 ${fS(m.r,2,'R')}로 끝나 수익의 절반 넘게 돌려줬어요. 추적 손절을 더 바짝 붙였다면 더 지킬 수 있었던 거래예요.`);
@@ -2501,29 +2518,29 @@ function trNotes(m,M,c,L0){const x=m.x,W=M.filter(q=>q.win),L=M.filter(q=>!q.win
   const rk=M.slice().sort((p,q)=>q.r-p.r).indexOf(m)+1;N.push(`전체 ${M.length}개 거래 중 수익 순위 ${rk}위예요.`);
   return N}
 function trAnalysis(n){
-  const el=$('trAn');if(!el)return;const M=anMetrics(),m=M[n];if(!m){el.innerHTML='';return}
+  const el=$('trAn');if(!el)return;const M=anMetrics(),m=trM(n),op=m&&m.x.open;if(!m){el.innerHTML='';return}
   const x=m.x,c=compA.get(x)||{},$$=c.seed>0,iv=ivSec(modeIv()),W=M.filter(q=>q.win),L=M.filter(q=>!q.win),G=m.win?W:L;
   const kv=r=>'<div class="kv">'+r.filter(Boolean).map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join('')+'</div>';
   const acc0=$$&&c.after!=null?c.seed*c.after-c.pnl:null,L0=parseFloat(String($('compLev').value).replace(/,/g,''))||1;
   const fee=c.pos?c.pos*FEE:null,riskU=c.pos?c.pos*m.spP/100:null;
-  let h='<h3>결과</h3>'+kv([['결과',`${m.win?'<b style="color:var(--up)">이익</b>':'<b style="color:var(--dn)">손실</b>'} · ${c.liq?'청산':x.res}${x.why?' ('+x.why+')':''}`],['R',fR(m.r)],['가격 변화 (진입 방향)',fS(m.move,2,'%')],
+  let h='<h3>결과</h3>'+kv([['결과',`${m.win?'<b style="color:var(--up)">이익</b>':'<b style="color:var(--dn)">손실</b>'} · ${op?(c.liq?'청산가를 넘음':'진행 중 (지금 정리하면)'):c.liq?'청산':x.res}${x.why?' ('+x.why+')':''}`],['R',fR(m.r)],['가격 변화 (진입 방향)',fS(m.move,2,'%')],
     $$&&['수익금',`<span style="color:${c.pnl>=0?'var(--up)':'var(--dn)'}">${fU(c.pnl)} USDT</span>`],$$&&acc0!=null&&['계좌',`${Math.round(acc0).toLocaleString('en-US')} → ${Math.round(c.seed*c.after).toLocaleString('en-US')} USDT (${fS((c.after/(c.after-c.pnl/c.seed)-1)*100,2,'%')})`],
-    ['보유 시간',`${fH(m.hrs)} (${m.bars}봉)`],['신호 시각',fmtDT(x.t+iv)],['종료 시각',x.xt!=null?fmtDT(x.xt+iv):'—']]);
-  h+='<h3>진입과 위험</h3>'+kv([['방향',`${m.up?'롱':'숏'} · ${m.side}`],['진입가',fmt(x.en)],['최초 손절가',`${fSt(m.st0)} (1R = ${fN(m.spP,2,'%')})`],Math.abs(x.st-m.st0)>1e-12&&['종료 때 손절가',fSt(x.st)],['종료가',fmt(x.exit)],
+    ['보유 시간',`${fH(m.hrs)} (${m.bars}봉)`],['신호 시각',fmtDT(x.t+iv)],[op?'지금 시각':'종료 시각',op?fmtDT(lastData.now.t):x.xt!=null?fmtDT(x.xt+iv):'—']]);
+  h+='<h3>진입과 위험</h3>'+kv([['방향',`${m.up?'롱':'숏'} · ${m.side}`],['진입가',fmt(x.en)],['최초 손절가',`${fSt(m.st0)} (1R = ${fN(m.spP,2,'%')})`],Math.abs(x.st-m.st0)>1e-12&&[op?'지금 손절가':'종료 때 손절가',fSt(x.st)],[op?'지금 가격':'종료가',fmt(x.exit)],
     $$&&c.pos&&['진입 금액',`${Math.round(c.pos).toLocaleString('en-US')} USDT`],$$&&c.pos&&['증거금',`${Math.round(c.pos/L0).toLocaleString('en-US')} USDT (${L0}배)`],
     $$&&riskU&&['손절 때 잃는 돈 (1R)',`${Math.round(riskU).toLocaleString('en-US')} USDT`],c.liqP&&['청산가',`${fmt(c.liqP)} (진입가에서 ${fN(Math.abs(c.liqP-x.en)/x.en*100,1,'%')})`],
     $$&&fee&&['수수료 (왕복 0.1%)',`${fee.toLocaleString('en-US',{maximumFractionDigits:fee<10?2:0})} USDT`],x.adds&&x.adds.length&&['추가 진입',`${x.adds.length}번 (${x.pyr?'성적에 포함':'성적 계산에는 안 넣음'})`]]);
   // 진행 중 움직임 막대: 최대 손실 ~ 최대 수익 사이 어디서 끝났는지
   const lo=-Math.max(m.mae,1)*1.15,hi=Math.max(m.mfe,0.5,m.r)*1.08,sp=hi-lo,pos=v=>((v-lo)/sp*100).toFixed(1)+'%';
   h+='<h3>진행 중 움직임</h3>'+kv([['최대 수익 (MFE)',`${fS(m.mfe,2,'R')} · ${fS(m.mfeP,2,'%')} · ${fmt(m.fav)} · ${m.fBar}봉째`],['최대 손실 (MAE)',`${fS(-m.mae,2,'R')} · ${fS(-m.maeP,2,'%')} · ${fmt(m.adv)} · ${m.aBar}봉째`],
-    ['먼저 온 쪽',m.fBar===m.aBar?'같은 봉':m.fBar<m.aBar?'최대 수익이 먼저':'최대 손실이 먼저'],['최대 수익 중 지킨 비율',m.mfe>0&&m.r>0?fN(m.r/m.mfe*100,0,'%'):m.mfe>0?'못 지킴 (손실로 끝남)':'—']])
-    +`<div class="bar"><i style="left:${pos(lo)};width:${pos(0)};background:rgba(246,70,93,.35)"></i><i style="left:${pos(0)};right:0;background:rgba(14,203,129,.25)"></i><i style="left:${pos(m.r)};width:3px;background:#fcd535"></i></div><small class="live">빨강 = 최대 손실 쪽 · 초록 = 최대 수익 쪽 · 노란 선 = 실제로 끝난 곳</small>`;
+    ['먼저 온 쪽',m.fBar===m.aBar?'같은 봉':m.fBar<m.aBar?'최대 수익이 먼저':'최대 손실이 먼저'],['최대 수익 중 지킨 비율',m.mfe>0&&m.r>0?fN(m.r/m.mfe*100,0,'%'):m.mfe>0?op?'지금 손실':'못 지킴 (손실로 끝남)':'—']])
+    +`<div class="bar"><i style="left:${pos(lo)};width:${pos(0)};background:rgba(246,70,93,.35)"></i><i style="left:${pos(0)};right:0;background:rgba(14,203,129,.25)"></i><i style="left:${pos(m.r)};width:3px;background:#fcd535"></i></div><small class="live">빨강 = 최대 손실 쪽 · 초록 = 최대 수익 쪽 · 노란 선 = ${op?'지금 있는 곳':'실제로 끝난 곳'}</small>`;
   const ga=f=>avg(G.map(f));
   h+='<h3>진입 때 시장 상태</h3>'+kv([['ADX',`${fN(m.adx,1)} <small>(${m.win?'이익':'손실'} 거래 평균 ${fN(ga(q=>q.adx),1)})</small>`],['변동성 ATR',`${fN(m.atrP,2,'%')} <small>(평균 ${fN(ga(q=>q.atrP),2,'%')})</small>`],
     ['거래량 ÷ 20봉 평균',`${fN(m.vol,2,'배')} <small>(평균 ${fN(ga(q=>q.vol),2,'배')})</small>`],['진입 전 20봉 흐름',`${fS(m.ch20,2,'%')} <small>(진입 방향 기준)</small>`],
     ['20 EMA와 거리',`${fS(m.dE20,2,'%')} <small>(진입 방향 기준)</small>`],['200일선과 거리',fS(m.d200,2,'%')],['VWAP와 거리',fS(m.dVw,2,'%')],['요일·시각',`${'일월화수목금토'[m.wd]}요일 ${String(m.hr).padStart(2,'0')}시`]]);
   const N=trNotes(m,M,c,L0);
-  h+='<h3>분석</h3><ul>'+N.map(s=>`<li>${s}</li>`).join('')+'</ul>';
+  if(N.length)h+='<h3>분석</h3><ul>'+N.map(s=>`<li>${s}</li>`).join('')+'</ul>';
   el.innerHTML=h;
 }
 // 분석 내용 저장: Claude에게 올려 신호 개선 자료로 쓰도록 구조가 분명한 JSON (+ 사람이 읽을 요약)
@@ -2536,7 +2553,7 @@ function anExport(){
     avgVolRatio:num(avg(a.map(m=>m.vol))),avgChange20pct:num(avg(a.map(m=>m.ch20))),avgDistEMA20pct:num(avg(a.map(m=>m.dE20)))});
   const out={
     format:'chart-signal-analysis',version:1,saved:new Date().toISOString(),
-    guide:'백테스트 거래별 분석. 각 trade의 R은 수수료(왕복 0.1%) 반영, 1R=최초 손절 폭. mfeR/maeR은 진입~종료 사이 고가·저가 기준 최대 유리/불리 움직임(R). entry.* 지표는 신호 봉 마감 기준. pct 값은 진입 방향 기준(+면 유리)이 표시된 항목만 방향 기준. 시각은 한국 시각(KST).',
+    guide:'백테스트 거래별 분석. 각 trade의 R은 수수료(왕복 0.1%) 반영, 1R=최초 손절 폭. mfeR/maeR은 진입~종료 사이 고가·저가 기준 최대 유리/불리 움직임(R). entry.* 지표는 신호 봉 마감 기준. pct 값은 진입 방향 기준(+면 유리)이 표시된 항목만 방향 기준. 시각은 한국 시각(KST). openTrades는 아직 안 끝난 거래를 priceNow에 정리한다고 본 값이고 summary·trades에는 안 들어감.',
     symbol,market,mode:dayOn?'day-15m':'swing-1d',barInterval:modeIv(),rule:ruleOf(),
     settings:{cfg:typeof cfgV==='object'?Object.fromEntries(CFG.map(c=>[c.k,cfgEff(c)])):null,dayTrixN:dayOn?dayTrixN():undefined,adx:{n:ADX_N,smooth:ADX_S,min:adxMinNow()},maDays:maDNow(),maFilter:maOnNow(),fee:FEE},
     period:{from:D&&D.length?fmtDT(D[0].t):null,to:D&&D.length?fmtDT(D[D.length-1].t):null,bars:D?D.length:0},
@@ -2545,6 +2562,7 @@ function anExport(){
     summary:{trades:M.length,wins:W.length,losses:Ls.length,winRate:num(M.length?W.length/M.length:null),text:$('wlSum').textContent},
     winVsLoss:{win:grp(W),loss:grp(Ls)},observations:wlNotes,
     monthly:monthText.trim().split('\n').filter(l=>!/^\s/.test(l)),
+    openTrades:anMo.map(m=>{const x=m.x,c=compA.get(x)||{};return{dir:m.up?'long':'short',signalTime:fmtDT(x.t+iv),priceTime:fmtDT(lastData.now.t),holdHours:num(m.hrs),entry:num(x.en),stopInitial:num(m.st0),stopNow:num(x.st),priceNow:num(x.exit),R:num(m.r),movePct:num(m.move),pnlUSDT:num(c.pnl),positionUSDT:num(c.pos),liqPrice:num(c.liqP),mfeR:num(m.mfe),maeR:num(m.mae)}}),
     trades:M.map((m,k)=>{const x=m.x,c=compA.get(x)||{};return{
       n:k+1,dir:m.up?'long':'short',side:m.side,result:m.win?'win':'loss',exitReason:c.liq?'청산':x.res+(x.why?' ('+x.why+')':''),
       signalTime:fmtDT(x.t+iv),exitTime:x.xt!=null?fmtDT(x.xt+iv):null,holdBars:m.bars,holdHours:num(m.hrs),
@@ -2655,7 +2673,7 @@ async function backtest(){
   {msg.textContent='일봉 불러오는 중…';const d=await loadDaily(10);if(gone())return;if(d.length>daily.length)daily=d}
   msg.textContent=`계산 중… (${data.length.toLocaleString('en-US')}봉)`;await new Promise(r=>setTimeout(r,30));if(gone())return;
   const ok=data.length>=300;
-  if(ok){lastData={'4h':data,a:dm?dayAnalyse(data):analyse(data)};try{ssSave(sym,dm,lastData.a.trades,data[0].t,data[data.length-1].t)}catch(e){}yrOpen=null;moOpen=new Set();compG=new Map();compA=new Map();riskTable();$('save').hidden=false}
+  if(ok){const lb=all[all.length-1],lt=lb.t+ivSec(btIv);lastData={'4h':data,now:{p:lb.c,t:Math.min(lt,Math.floor(Date.now()/1000)+KST)},a:dm?dayAnalyse(data):analyse(data)};try{ssSave(sym,dm,lastData.a.trades,data[0].t,data[data.length-1].t)}catch(e){}yrOpen=null;moOpen=new Set();compG=new Map();compA=new Map();riskTable();$('save').hidden=false}
   msg.textContent=ok?`완료 · ${fmtD(data[0].t)}부터 ${data.length.toLocaleString('en-US')}봉`:'바이낸스에 연결하지 못했어요';btn.disabled=false;btn.textContent='다시 실행';
 }
 
@@ -3321,6 +3339,7 @@ function init(){
   $('trPage').addEventListener('click',e=>{if(e.target===e.currentTarget)trOpen(-1)});
   $('wlTabs').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;wlF=b.dataset.f;wlN=40;document.querySelectorAll('#wlTabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));wlList()});
   $('tdN').addEventListener('change',trendDraw);$('wlSort').addEventListener('change',()=>{wlN=40;wlList()});$('wlKind').addEventListener('change',()=>{wlN=40;wlList()});$('wlMore').addEventListener('click',()=>{wlN+=40;wlList()});$('anSave').addEventListener('click',anExport);
+  $('opList').addEventListener('click',e=>{const b=e.target.closest('.wlrow');if(b)trOpen(+b.dataset.n)});
   $('wlList').addEventListener('click',e=>{const b=e.target.closest('.wlrow');if(b)trOpen(+b.dataset.n,false,wlF==='all'?null:wlSeq,wlF==='win'?'이익 거래':wlF==='loss'?'손실 거래':'')});
   document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('trPage').hidden)trOpen(-1);else if(!$('anPage').hidden&&$('setPage').hidden&&$('symPage').hidden)anOpen(false)});
   $('topRe').addEventListener('click',()=>topLoad(true));

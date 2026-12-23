@@ -320,7 +320,7 @@ body.setOn{overflow:hidden}
 .tab small,#btTab small{color:var(--mute);font-size:12px}
 .tab td.best,#btTab td.best{outline:2px solid var(--brand);outline-offset:-2px;border-radius:4px}
 .tab tr.cur td:first-child{font-weight:700}
-#btTab tr.yr{cursor:pointer}#btTab tr.yr td{font-weight:600}#btTab tr.yr .tw{display:inline-block;width:1.1em;color:var(--mute);font-size:15px}#btTab tr.mo td{background:rgba(255,255,255,.025);font-size:13px}#btTab tr.mo td:first-child{padding-left:1.6em;color:var(--mute)}#btTab tr.mo[data-k]{cursor:pointer}#btTab tr.td td{text-align:left;white-space:normal;font-size:13px;line-height:1.55;padding:7px 6px 7px 2.6em;background:rgba(255,255,255,.05)}#btTab tr.td small{font-size:12px}
+#btTab tr.yr,#btTab tr.op{cursor:pointer}#btTab tr.op td{background:rgba(255,255,255,.04)}#btTab tr.yr td{font-weight:600}#btTab tr.yr .tw{display:inline-block;width:1.1em;color:var(--mute);font-size:15px}#btTab tr.mo td{background:rgba(255,255,255,.025);font-size:13px}#btTab tr.mo td:first-child{padding-left:1.6em;color:var(--mute)}#btTab tr.mo[data-k]{cursor:pointer}#btTab tr.td td{text-align:left;white-space:normal;font-size:13px;line-height:1.55;padding:7px 6px 7px 2.6em;background:rgba(255,255,255,.05)}#btTab tr.td small{font-size:12px}
 @media(max-width:600px){#btTab{font-size:13px}#btTab th,#btTab td{padding:7px 4px}}
 #msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mute);z-index:5}
 
@@ -597,6 +597,9 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
       <span id="anSaveMsg" class="live"></span>
     </div>
     <div id="rk" hidden>
+      <h2 style="margin-top:18px">진행 중인 거래</h2>
+      <div id="opList" class="wllist"></div>
+      <p class="btd" id="opNote" style="margin-top:8px"></p>
       <h2 style="margin-top:18px">전체 성적</h2>
       <div class="scroll"><table id="rkTab" class="tab"></table></div>
       <h2 style="margin-top:18px">수익금 결과</h2>
@@ -660,7 +663,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
     <div id="trChart" class="anch" style="height:360px"></div>
     <div class="np" style="display:flex;gap:8px;margin-top:10px"><button class="btn2" id="trPrev" type="button">‹ 이전 거래</button><button class="btn2" id="trNext" type="button">다음 거래 ›</button></div>
     <div id="trAn" class="tran"></div>
-    <p class="btd" style="margin-top:10px">노란 점선은 진입가, 빨간 선은 손절선(움직였으면 그대로 따라가요), 흰 점선은 종료가, 주황 점선은 청산가(대략)예요. 화살표가 진입, 동그라미가 종료 봉이에요(손절로 끝나면 빨간색).</p>
+    <p class="btd" style="margin-top:10px">노란 점선은 진입가, 빨간 선은 손절선(움직였으면 그대로 따라가요), 흰 점선은 종료가(진행 중이면 지금 가격), 주황 점선은 청산가(대략)예요. 화살표가 진입, 동그라미가 종료 봉이에요(손절로 끝나면 빨간색).</p>
     <div class="cfgfoot"><button class="btn2 closebtn" id="trClose" type="button">닫기</button></div>
   </div>
 </div>
@@ -1014,7 +1017,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=9"></script>
-<script src="app.js?v=177"></script>
+<script src="app.js?v=178"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
