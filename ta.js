@@ -58,8 +58,8 @@ function comp(cs,nm,p,hl){const sc=cs[0].map((_,i)=>{let s=0,k=0;cs.forEach(a=>{
 const L1=(f,c)=>(B,p)=>({plots:[L('',f(S(B).c,p.n,B),c)]});
 const X=[
 // 이동평균 (가격 위)
-{id:'sma',n:'단순 이동평균',e:'Moving Average (SMA)',g:'ma',ov:1,p:[P('n','기간',9,1,2000)],f:L1(sma)},
-{id:'ema',n:'지수 이동평균',e:'Moving Average Exponential (EMA)',g:'ma',ov:1,p:[P('n','기간',9,1,2000)],f:L1(ema)},
+{id:'sma',n:'단순 이동평균',e:'Moving Average (SMA)',g:'ma',ov:1,p:[P('n','기간',9,1,100000)],f:L1(sma)},
+{id:'ema',n:'지수 이동평균',e:'Moving Average Exponential (EMA)',g:'ma',ov:1,p:[P('n','기간',9,1,100000)],f:L1(ema)},
 {id:'wma',n:'가중 이동평균',e:'Moving Average Weighted (WMA)',g:'ma',ov:1,p:[len(9)],f:L1(wma)},
 {id:'hma',n:'헐 이동평균',e:'Hull Moving Average',g:'ma',ov:1,p:[len(9)],f:L1((c,n)=>wma(z((a,b)=>2*a-b,wma(c,Math.max(1,Math.floor(n/2))),wma(c,n)),Math.max(1,Math.floor(Math.sqrt(n)))))},
 {id:'vwma',n:'거래량 가중 이동평균',e:'Volume Weighted Moving Average',g:'ma',ov:1,p:[len(20)],f:L1((c,n,B)=>z((a,b)=>b?a/b:null,sma(z((x,v)=>x*v,c,S(B).v),n),sma(S(B).v,n)))},
