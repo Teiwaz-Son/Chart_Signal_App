@@ -49,10 +49,11 @@ function ma200w(B){
 // 일·주 기준은 4시간봉이 속한 날·주의 직전까지 마감된 봉으로만 계산 (다시 그려지지 않음)
 const MY_DEF=[{tf:'1d',kind:'S',n:20,color:'#ff6b9d',w:1,on:true},{tf:'1w',kind:'S',n:200,color:'#2ecc71',w:2,on:true}],MY_MAX=10,TF_NM={'4h':'4시간','1d':'일','1w':'주'};
 let myMA=[],myS=[],show200=true,showVw=true,myOn=true;try{myOn=lsGet('btcMyOn')!=='0'}catch(e){}
+const MA_NMAX=100000; // 이평선 기간 최대값 (ta.js의 단순·지수 이동평균도 같은 값)
 const maFn=(k,a,n)=>k==='E'?ema(a,n):smaFast(a,n);
 function myCalc(d,B){
   const out=Array(B.length).fill(null);
-  if(d.tf==='4h'){const rt=14400/ivSec(interval);if(rt<1)return out;const N=Math.round(d.n*rt),m=maFn(d.kind,B.map(b=>b.c),N);return m.map((v,i)=>i+1<N?null:v)}
+  if(d.tf==='4h'){const rt=14400/ivSec(interval);if(rt<1)return out;const N=Math.round(d.n*rt);if(d.n>LH_N&&B===bars)return lhMa(d.kind,N);const m=maFn(d.kind,B.map(b=>b.c),N);return m.map((v,i)=>i+1<N?null:v)}
   const src=d.tf==='1d'?daily:weekly,key=d.tf==='1d'?dayOf:weekOf;if(src.length<d.n)return out;
   // 계단 없이 부드럽게: 창을 4시간씩 밀어서 계산. 진행 중인 날·주는 지난 비율(f)만큼 지금 종가를 넣고, 가장 오래된 날·주는 그만큼 빼냄
   // f=1(날·주 마감)이면 정확히 그 날·주의 이평값, 다음 봉으로 끊김 없이 이어짐. 그 봉 시점까지의 정보만 씀
@@ -66,18 +67,18 @@ function myCalc(d,B){
 const myName=d=>(d.tf==='4h'?`4시간 ${d.n}`:`${d.n}${TF_NM[d.tf]}`)+(d.kind==='E'?' 지수':'');
 let myEd=null; // 설정 화면에서 고치는 중인 이평선 (저장 누르기 전까지 차트에 안 씀)
 function mySave(){try{lsSet('btcMyMa',JSON.stringify(myMA));lsSet('btcShow',JSON.stringify({s200:show200,vw:showVw}))}catch(e){}}
-function myFix(d){const n=Math.round(+d.n);return{tf:['4h','1d','1w'].includes(d.tf)?d.tf:'1d',kind:d.kind==='E'?'E':'S',n:isFinite(n)&&n>=2?Math.min(n,2000):20,color:/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#ffd166',w:[1,2,3].includes(+d.w)?+d.w:1,on:d.on!==false}}
+function myFix(d){const n=Math.round(+d.n);return{tf:['4h','1d','1w'].includes(d.tf)?d.tf:'1d',kind:d.kind==='E'?'E':'S',n:isFinite(n)&&n>=2?Math.min(n,MA_NMAX):20,color:/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#ffd166',w:[1,2,3].includes(+d.w)?+d.w:1,on:d.on!==false}}
 function myBuildSeries(){
   if(!chart)return;myS.forEach(x=>chart.removeSeries(x));
   myS=myMA.map(d=>chart.addLineSeries({title:myName(d),color:d.color,lineWidth:d.w,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,visible:d.on&&myOn,autoscaleInfoProvider:()=>null}));
   maS&&maS.applyOptions({visible:show200&&myOn});vwS&&vwS.applyOptions({visible:showVw&&myOn});
 }
 function myDraw(){
-  const rows=$('rMy');if(rows)rows.replaceChildren();if(!bars.length)return;
+  const rows=$('rMy');if(rows)rows.replaceChildren();if(!bars.length)return;lhWarm();
   const n=bars.length-1,lp=bars[n].c,pct=x=>{const d=(lp-x)/x*100;return ` (${d>=0?'+':''}${d.toFixed(2)}%)`};
   myMA.forEach((d,j)=>{const v=myCalc(d,bars);myS[j]&&myS[j].setData(bars.map((b,i)=>v[i]==null?{time:b.t}:{time:b.t,value:v[i]}));
     if(rows&&d.on){const r=document.createElement('div');r.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=myName(d)+'선';a.style.color=d.color;
-      const x=v[n];b.textContent=x==null?`데이터 부족 (${TF_NM[d.tf]}봉 ${d.n}개 필요)`:fmt(x)+pct(x);r.append(a,b);rows.append(r)}});
+      const x=v[n];b.textContent=x==null?d.tf==='4h'&&d.n>LH_N&&lhWait(d.kind,Math.round(d.n*14400/ivSec(interval)))||`데이터 부족 (${TF_NM[d.tf]}봉 ${d.n}개 필요)`:fmt(x)+pct(x);r.append(a,b);rows.append(r)}});
 }
 function myPanel(){
   const box=$('myList');if(!box)return;box.replaceChildren();if(!myEd)myEd={l:myMA.map(d=>({...d})),s200:show200,vw:showVw};
@@ -2102,7 +2103,7 @@ const NET_DEF={kind:'E',start:10,step:10,count:20},NET_MAX=60;
 let netCfg={...NET_DEF},NET_P=[],netOn=false,netReq=null,netCache={key:'',es:null};
 const smaFast=(a,n)=>{const o=new Array(a.length).fill(null);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=n)s-=a[i-n];if(i>=n-1)o[i]=s/n}return o};
 function netFix(c){const n=(v,d,lo,hi)=>{v=Math.round(+v);return isFinite(v)&&v>=lo?Math.min(v,hi):d};
-  const k=c&&c.kind==='S'?'S':'E',st=n(c&&c.start,NET_DEF.start,2,2000),sp=n(c&&c.step,NET_DEF.step,1,2000),ct=n(c&&c.count,NET_DEF.count,1,NET_MAX);return{kind:k,start:st,step:sp,count:ct}}
+  const k=c&&c.kind==='S'?'S':'E',st=n(c&&c.start,NET_DEF.start,2,MA_NMAX),sp=n(c&&c.step,NET_DEF.step,1,MA_NMAX),ct=n(c&&c.count,NET_DEF.count,1,NET_MAX);return{kind:k,start:st,step:sp,count:ct}}
 function netApply(c,save){netCfg=netFix(c);NET_P=Array.from({length:netCfg.count},(_,k)=>netCfg.start+netCfg.step*k);netCache.key='';
   if(save)try{lsSet('btcNetCfg',JSON.stringify(netCfg))}catch(e){}
   const f=$('netCfg');if(f){$('netKind').value=netCfg.kind;$('netStart').value=netCfg.start;$('netStep').value=netCfg.step;$('netCount').value=netCfg.count;
@@ -2114,9 +2115,9 @@ const netPrim={
   paneViews(){return[{zOrder:()=>'bottom',renderer:()=>({draw:()=>{},drawBackground:target=>{
     if(!netOn||bars.length<2)return;
     const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();if(!r)return;
-    const key=netCfg.kind+NET_P.join(',')+':'+bars.length+':'+bars[0].t+':'+bars[bars.length-1].c;
-    if(netCache.key!==key){const c=bars.map(b=>b.c),es=new Map(),f=netCfg.kind==='S'?smaFast:ema;NET_P.forEach(p=>es.set(p,f(c,p)));netCache={key,es}}
-    const es=netCache.es,ma=(i,p)=>i+1<p?null:es.get(p)[i];
+    const key=netCfg.kind+NET_P.join(',')+':'+bars.length+':'+bars[0].t+':'+bars[bars.length-1].c+':'+LH.key+LH.c.length;
+    if(netCache.key!==key){const c=bars.map(b=>b.c),es=new Map(),f=netCfg.kind==='S'?smaFast:ema;lhWarm();NET_P.forEach(p=>es.set(p,p>LH_N?lhMa(netCfg.kind,p):f(c,p)));netCache={key,es}}
+    const es=netCache.es,ma=(i,p)=>p<=LH_N&&i+1<p?null:es.get(p)[i];
     const i0=Math.max(1,Math.floor(r.from)-1),i1=Math.min(bars.length-1,Math.ceil(r.to)+1);
     target.useBitmapCoordinateSpace(({context:ctx,horizontalPixelRatio:hr,verticalPixelRatio:vr})=>{
       ctx.lineWidth=Math.max(1,Math.round(hr));
@@ -3002,7 +3003,7 @@ const taLsFix=(x,s)=>{const a=Array.isArray(s.ls)?s.ls.filter(l=>l&&typeof l==='
 const taNew=(x,on)=>{const p=TA.fix(x,{});return{id:x.id,on,p,...(TA_ML.has(x.id)?{ls:taLsFix(x,{p})}:{})}};
 const taGet=x=>{let s=taOf(x.id);if(!s){s=taNew(x,false);taSt.push(s)}return s};
 const taLabel=(x,st)=>st.ls?x.n+' '+st.ls.map(l=>l.n).join(' '):TA.label(x,st.p);
-const taCalc=(x,st,ctx)=>st.ls?{plots:st.ls.map(l=>({...TA.calc(x,bars,{n:l.n},ctx).plots[0],c:l.c}))}:x.id==='trix'?trixCalc(x,st.p,ctx):TA.calc(x,bars,st.p,ctx);
+const taCalc=(x,st,ctx)=>st.ls?{plots:st.ls.map(l=>l.n>LH_N?{...TA.calc(x,[],{n:l.n},ctx).plots[0],d:lhMa(taKind(x.id),l.n),c:l.c}:{...TA.calc(x,bars,{n:l.n},ctx).plots[0],c:l.c})}:x.id==='trix'?trixCalc(x,st.p,ctx):TA.calc(x,bars,st.p,ctx);
 // 일봉 차트의 트릭스는 스윙 신호와 같은 일봉(swingK: 바이낸스 선물 시작일부터)을 앞에 붙여 계산. 차트에 불러온 봉만 쓰면 교차 날짜가 며칠~몇 달 달라져서, 화살표보다 스윙 진입이 먼저 나온 것처럼 보였음
 let dpAt=0;const DP={src:null,t0:0,B:[]};
 function dayPre(){if(interval!=='1d'||!bars.length)return null;const H=swC[symbol+'|'+market];
@@ -3086,14 +3087,71 @@ function fxMap(){if(!FX.raw||!bars.length)return null;const mk=FX.at+'|'+bars.le
   const iv=ivSec(interval),al=a=>{const o=Array(bars.length).fill(null);let j=-1;bars.forEach((b,i)=>{const e=b.t-KST+iv;while(j+1<a.length&&a[j+1][0]<e)j++;if(j>=0)o[i]=a[j][1]});return o};
   FX.mp={fr:al(FX.raw.fr),oi:al(FX.raw.oi),ls:al(FX.raw.ls),tk:al(FX.raw.tk)};FX.mk=mk;return FX.mp}
 function fxNote(){if(FX.err)return' · '+FX.err;if(!FX.raw)return' · 선물 데이터 받는 중';const o=FX.raw.oi[0]||FX.raw.tk[0];if(!o)return'';const d=Math.max(1,Math.round((Date.now()/1000-o[0])/86400));return` · 최근 ${d}일 (바이낸스가 30일까지만 줘요)`}
+// ── 아주 긴 이평선(기간 2000 초과, 최대 100000)용 예전 종가 ──
+// 차트에 10만 봉을 넣으면 휴대폰이 느려지므로, 차트 첫 봉보다 앞의 시각·종가만 따로 받아 계산에만 씀. 받은 값은 기기(IndexedDB)에 보관해 다음엔 새 봉만 받음
+// LH: key 종목|시장|봉, t·c 시각·종가(시간순, 빈틈 없음), to 여기까지 빈틈 없이 받음, done 상장 첫 봉까지 받음, err 마지막 실패 시각
+const LH_N=2000,LH_CAP=300000,lhNew=key=>({key,t:new Float64Array(0),c:new Float64Array(0),to:0,done:false,err:0});
+let LH=lhNew(''),lhBusy=0,LHC=null;
+const lhKey=()=>symbol+'|'+market+'|'+interval,taKind=id=>id==='ema'?'E':'S';
+// 필요한 봉 수: 단순은 기간만큼, 지수는 첫 값의 영향이 사라지도록 기간×3
+const lhReq=(kind,n)=>kind==='E'?Math.min(n*3,LH_CAP):n;
+// 이 봉 간격으로 있을 수 있는 최대 봉 수 (가장 이른 상장일 기준). 이보다 긴 기간은 받아 봐야 못 그림
+const lhMax=()=>Math.min(LH_CAP,Math.ceil((Date.now()/1000-Date.parse(market==='spot'?'2017-08-17':FUT0[symbol]||'2019-09-08')/1000)/ivSec(interval)));
+function lhWant(){const L=[];
+  taSt.forEach(s=>{if(s.on&&s.ls)s.ls.forEach(l=>{if(l.n>LH_N)L.push([taKind(s.id),l.n])})});
+  if(myOn)myMA.forEach(d=>{const rt=14400/ivSec(interval);if(d.on&&d.tf==='4h'&&d.n>LH_N&&rt>=1)L.push([d.kind,Math.round(d.n*rt)])});
+  if(netOn)NET_P.forEach(p=>{if(p>LH_N)L.push([netCfg.kind,p])});
+  const mx=lhMax();return Math.max(0,...L.filter(([,n])=>n<=mx).map(([k,n])=>lhReq(k,n)))}
+// 차트 첫 봉 바로 앞까지의 종가: k 개수, ps 누적합, em 기간별 지수 이평 끝값. 아직 이어지지 않으면 null
+function lhPre(){if(!bars.length||LH.key!==lhKey()||LH.to<bars[0].t)return null;const t0=bars[0].t;
+  if(!LHC||LHC.c!==LH.c||LHC.t0!==t0){let a=0,b=LH.t.length;while(a<b){const m=(a+b)>>1;if(LH.t[m]<t0)a=m+1;else b=m}
+    const ps=new Float64Array(a+1);for(let i=0;i<a;i++)ps[i+1]=ps[i]+LH.c[i];LHC={c:LH.c,t0,k:a,ps,em:new Map()}}
+  return LHC}
+const lhAll=A=>oldDone||!!(A&&LH.done); // 상장 첫 봉까지 다 있음
+function lhMa(kind,n){const N=bars.length,o=Array(N).fill(null),A=lhPre(),k=A?A.k:0;
+  if(kind==='E'){if(k+N<n||(k+N<lhReq(kind,n)&&!lhAll(A)))return o;const al=2/(n+1);let p=null;
+    if(k){p=A.em.get(n);if(p==null){p=A.c[0];for(let i=1;i<k;i++)p+=al*(A.c[i]-p);A.em.set(n,p)}}
+    for(let i=0;i<N;i++){p=p==null?bars[i].c:p+al*(bars[i].c-p);if(k+i+1>=n)o[i]=p}return o}
+  const q=[0];for(let i=0;i<N;i++){q.push(q[i]+bars[i].c);const j=k+i+1-n;if(j<0)continue;o[i]=(j<k?A.ps[k]-A.ps[j]+q[i+1]:q[i+1]-q[j-k])/n}
+  return o}
+// 값이 아직 없을 때 보여줄 말 (받는 중 % · 봉 부족)
+function lhWait(kind,n){const A=lhPre(),have=(A?A.k:0)+bars.length,mx=lhMax(),nf=v=>v.toLocaleString('en-US');
+  if(lhAll(A))return have<n?`봉 부족 (${ivNm(interval)}봉이 ${nf(have)}개뿐)`:'';
+  if(n>mx)return `봉 부족 (${ivNm(interval)}봉은 많아야 약 ${nf(mx)}개)`;
+  if(LH.err&&!lhBusy)return '예전 봉을 못 받았어요 · 잠시 뒤 다시 시도';
+  return `예전 봉 받는 중 ${Math.min(99,Math.floor(have/Math.min(mx,lhReq(kind,n))*100))}%`}
+const lhDb=(mode,f)=>new Promise(ok=>{try{const q=indexedDB.open('btcLong',1);q.onupgradeneeded=()=>q.result.createObjectStore('h');q.onerror=()=>ok(null);
+  q.onsuccess=()=>{const D=q.result;try{const tx=D.transaction('h',mode),g=f(tx.objectStore('h')),end=v=>{D.close();ok(v)};tx.oncomplete=()=>end(g?g.result:null);tx.onerror=tx.onabort=()=>end(null)}catch(e){D.close();ok(null)}}}catch(e){ok(null)}});
+// 알람 서버(헤드리스)에선 안 받음: 신호와 무관하고 알람만 늦어짐
+// 최대 8개(종목·봉 조합)까지 보관, 넘으면 비우고 새로 시작
+const lhSave=H=>lhDb('readwrite',S=>{const c=S.count();c.onsuccess=()=>{if(c.result>=8)S.clear();S.put({t:H.t,c:H.c,to:H.to,done:H.done},H.key)}});
+function lhWarm(){if(navigator.webdriver||!bars.length||oldDone||lhBusy===token||Date.now()-LH.err<10e3)return;const w=lhWant();if(!w)return;
+  const A=lhPre();if(A&&(LH.done||A.k>=w))return;lhLoad()}
+async function lhLoad(){const my=token,key=lhKey(),iv=interval,live=()=>my===token,join=(a,b)=>{const o=new Float64Array(a.length+b.length);o.set(a);o.set(b,a.length);return o};
+  lhBusy=my;let H=null,ch=false;
+  try{
+    if(LH.key===key)H=LH;
+    else{const s=await lhDb('readonly',S=>S.get(key));if(!live())return;H=lhNew(key);if(s&&s.t&&s.t.length&&s.t.length===s.c.length)Object.assign(H,{t:s.t,c:s.c,to:s.to,done:s.done});LH=H}
+    H.err=0;const T=L=>Float64Array.from(L,b=>b.t),C=L=>Float64Array.from(L,b=>b.c);
+    // 보관해 둔 마지막 봉부터 차트 첫 봉까지 잇기
+    while(H.t.length&&H.to<bars[0].t){const e=H.t[H.t.length-1],d=await klinesR(`&startTime=${(e-KST)*1000+1}`,iv,3);if(!live())return;if(!d){H.err=Date.now();return}
+      const t0=bars[0].t,o=d.map(toBar).filter(b=>b.t>e&&b.t<t0);ch=true;if(o.length){H.t=join(H.t,T(o));H.c=join(H.c,C(o))}
+      if(d.length<1000||o.length<d.length)H.to=t0}
+    if(!H.t.length)H.to=bars[0].t;
+    while(!H.done&&!oldDone){const A=lhPre();if(A&&A.k>=lhWant())break;
+      const e=H.t.length?H.t[0]:H.to,d=await klinesR(`&endTime=${(e-KST)*1000-1}`,iv,3);if(!live())return;if(!d){H.err=Date.now();return}
+      const o=d.map(toBar).filter(b=>b.t<e);if(o.length){H.t=join(T(o),H.t);H.c=join(C(o),H.c)}ch=true;
+      if(d.length<1000||!o.length)H.done=true;taSoon();await new Promise(z=>setTimeout(z,60));if(!live())return}
+  }finally{if(lhBusy===my)lhBusy=0;if(ch&&H.t.length)lhSave(H);if(live()){taDraw();myDraw();netReq&&netReq()}}}
 // 긴 기간 트릭스는 3중 EMA라 앞쪽 봉이 모자라면 값과 시그널 교차가 틀어짐 → 단기×6 + 시그널×2.5가 될 때까지 예전 봉을 더 받음 (실패하면 10초 뒤 다시)
 // 단순·지수 이동평균도 긴 기간(예: 1400)이면 처음 받은 1000봉으로는 모자람 → 단순은 기간+500봉, 지수는 기간×3봉까지
+// 2000봉이 넘는 기간은 차트에 봉을 더 넣지 않고 아래 lhLoad가 종가만 따로 받음
 let taWarmAt=0;
-const taNeed=s=>s.ls?Math.max(...s.ls.map(l=>s.id==='ema'?l.n*3:l.n+500)):s.id==='trix'&&!dayPre()?s.p.n*6+s.p.g*2.5:0;
+const taNeed=s=>s.ls?Math.max(0,...s.ls.filter(l=>l.n<=LH_N).map(l=>s.id==='ema'?l.n*3:l.n+500)):s.id==='trix'&&!dayPre()?s.p.n*6+s.p.g*2.5:0;
 function taWarm(on){if(!bars.length||bars.length>=Math.max(0,...on.map(taNeed))||oldDone||loadingOld||Date.now()-taWarmAt<10e3)return;
   taWarmAt=Date.now();const my=token,n=bars.length;loadOlder().then(()=>{if(my===token&&bars.length>n){taWarmAt=0;taDraw()}else if(my===token&&oldDone)taLegend()})}
 function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||!window.TA)return;
-  const on=taSt.filter(s=>s.on);if(on.some(s=>s.id==='cbp'))cbEnsure();if(on.some(s=>s.id==='cfut'))fxEnsure();taWarm(on);[...taObj.keys()].forEach(id=>{if(!on.some(s=>s.id===id))taDrop(id)});
+  const on=taSt.filter(s=>s.on);if(on.some(s=>s.id==='cbp'))cbEnsure();if(on.some(s=>s.id==='cfut'))fxEnsure();taWarm(on);lhWarm();[...taObj.keys()].forEach(id=>{if(!on.some(s=>s.id===id))taDrop(id)});
   on.forEach(st=>{const x=TA.byId(st.id);let o=taObj.get(st.id);
     if(!o){o={ser:[],hl:null,res:null};if(!x.ov)Object.assign(o,taPane(x));taObj.set(st.id,o)}
     const r=bars.length?taCalc(x,st,{tz:KST,cb:x.id==='cbp'?cbMap():null,fx:x.id==='cfut'?fxMap():null}):{plots:[]};o.res=r;
@@ -3117,7 +3175,8 @@ function taLegend(){const leg=$('taLeg');if(!leg)return;const i0=taCross==null?b
   taSt.filter(s=>s.on).forEach(st=>{const x=TA.byId(st.id),o=taObj.get(st.id);if(!o||!o.res)return;
     const vals=o.res.plots.map(pl=>{const v=pl.d[i];const n=v&&typeof v==='object'?v.v:v;return{c:pl.c||(v&&v.c)||'#848e9c',n:N0(n)?null:n,lb:pl.n}}).filter(v=>v.n!=null).slice(0,st.ls?TA_LMAX:7);
     const spans=vals.map(v=>{const s=document.createElement('span');s.style.color=v.c;s.textContent=fv(v.n,x.ov&&!x.vol);return s});
-    if(st.id==='sma'&&oldDone)st.ls.filter(l=>l.n>bars.length).forEach(l=>{const s=document.createElement('span');s.style.color='#848e9c';s.textContent=`${l.n}은 봉 부족`;spans.push(s)}); // 상장한 지 얼마 안 된 코인
+    if(st.ls&&bars.length)st.ls.forEach((l,j)=>{const q=o.res.plots[j];if(l.n<=LH_N||!q||!N0(q.d[bars.length-1]))return;const t=lhWait(taKind(st.id),l.n);if(!t)return;const s=document.createElement('span');s.style.color='#848e9c';s.textContent=`${l.n} ${t}`;spans.push(s)}); // 아주 긴 기간: 받는 중이거나 봉이 모자람
+    if(st.id==='sma'&&oldDone)st.ls.filter(l=>l.n<=LH_N&&l.n>bars.length).forEach(l=>{const s=document.createElement('span');s.style.color='#848e9c';s.textContent=`${l.n}은 봉 부족`;spans.push(s)}); // 상장한 지 얼마 안 된 코인
     if(o.pc){o.val.replaceChildren(...spans)}
     else{const row=document.createElement('div');const b=document.createElement('button');b.type='button';b.dataset.cfg=x.id;b.textContent=taLabel(x,st);b.title='설정값 바꾸기';const off=document.createElement('button');off.type='button';off.dataset.off=x.id;off.textContent='✕';off.title='차트에서 빼기';if(st.ls&&st.ls.length>1)row.className='ml';row.append(b,off,...spans);leg.append(row)}});
   const oh=$('ohlc');leg.style.top=(oh?oh.offsetTop+oh.offsetHeight+2:22)+'px';leg.hidden=!leg.childElementCount}
