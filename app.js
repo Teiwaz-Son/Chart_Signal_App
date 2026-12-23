@@ -3374,17 +3374,20 @@ init();
 // 알림을 누르면 sw.js가 열린 창에 알려 줌
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const m=e.data;if(m&&m.type==='alarmGo')alarmGo(m.sym,m.day)});
 }
-// 차트 밖에서 화면 확대·축소 막기 (아이폰 사파리는 viewport 설정을 무시해서 직접 막음)
+// 페이지 화면 전체가 확대·축소되는 것 막기. viewport·touch-action 설정은 아이폰 사파리나
+// 안드로이드 크롬·삼성 인터넷의 '강제 확대' 설정에서 무시되므로 터치에서도 직접 막음.
+// 차트 안 봉 확대는 차트가 터치를 직접 읽어서 하므로 여기서 막아도 그대로 됨
 {
   const inChart=e=>e.target&&e.target.closest&&e.target.closest('#chart');
-  // 사파리 전용 핀치 이벤트: 차트는 터치 이벤트로 확대하므로 어디서든 막아도 됨
-  ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
-  // 두 손가락 터치는 차트 밖이면 막음 (한 손가락 세로 스크롤은 그대로)
-  document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!inChart(e))e.preventDefault()},{passive:false});
+  const stop=e=>{if(e.cancelable)e.preventDefault()},opt={passive:false,capture:true};
+  // 사파리 전용 핀치 이벤트
+  ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,stop,opt));
+  // 두 손가락 터치. 한 손가락으로 스크롤하던 중이면 touchmove는 못 막으므로 두 번째 손가락이 닿는 순간(touchstart)에 막음
+  ['touchstart','touchmove'].forEach(t=>document.addEventListener(t,e=>{if(e.touches.length>1)stop(e)},opt));
   // 차트 밖 빠른 두 번 탭 확대 막기
   let lastTap=0;document.addEventListener('touchend',e=>{if(inChart(e)||e.touches.length)return;const now=Date.now();if(now-lastTap<300&&!e.target.closest('input,select,textarea,button,a,label'))e.preventDefault();lastTap=now},{passive:false});
-  // 데스크톱 Ctrl+휠 확대도 차트 밖에선 막음
-  document.addEventListener('wheel',e=>{if(e.ctrlKey&&!inChart(e))e.preventDefault()},{passive:false});
+  // 노트북 Ctrl+휠·트랙패드 확대
+  document.addEventListener('wheel',e=>{if(e.ctrlKey)stop(e)},opt);
 }
 // 줄 전체를 감싼 label 때문에 글자나 빈 곳만 눌러도 입력칸이 선택되고 키보드가 뜨던 것 막기.
 // 체크박스는 글자를 눌러도 켜지고 꺼지게 그대로 두고, 숫자·글자 입력칸과 고르기 칸은 그 칸을 직접 눌렀을 때만 선택됨
