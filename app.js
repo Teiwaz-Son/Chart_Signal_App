@@ -3011,12 +3011,21 @@ function dayPre(){if(interval!=='1d'||!bars.length)return null;const H=swC[symbo
   const t0=bars[0].t;if(DP.src!==H||DP.t0!==t0){DP.src=H;DP.t0=t0;DP.B=H.map(toBar).filter(b=>b.t<t0)}return DP.B}
 // 스윙 모드의 일봉 차트에서는 스윙이 보조지표 값으로 계산한 교차(lastA.sw.crosses)를 화살표로 그대로 그림. 노란 점과 화살표가 따로 계산돼 어긋날 수 없게
 const trixSw=()=>!dayOn&&interval==='1d';
+// 단기가 TRIX_LN을 넘으면(최대 3600) 3중 EMA에 봉이 2만 개 넘게 필요해 차트에 봉을 늘리지 않고, 긴 이평선처럼 예전 종가만 따로 받아(lhLoad) 앞에 붙임. 일봉은 전체 자료를 이미 쓰므로 제외
+const TRIX_LN=500,trixReq=p=>Math.ceil(p.n*6+p.g*2.5),trixLong=p=>p.n>TRIX_LN&&interval!=='1d';
+const TRIX_SHORT='봉 부족 · 값 부정확';
+const trixDayNote=(p,have)=>p.n>TRIX_LN&&have<trixReq(p)?TRIX_SHORT:'';
+const trixWait=(have,w)=>LH.err&&!lhBusy?'예전 봉을 못 받았어요 · 잠시 뒤 다시 시도':`예전 봉 받는 중 ${Math.min(99,Math.floor(have/Math.min(lhMax(),w)*100))}%`;
 function trixCalc(x,p,ctx){
   if(trixSw()){const A=sbars.length?sbars.filter(b=>b.t<bars[0].t):null,B=A?A.concat(bars):bars,k=B.length-bars.length,r=TA.calc(x,B,p,ctx),X=lastA&&lastA.sw,at=new Map(bars.map((b,i)=>[b.t,i]));
-    return{...r,plots:r.plots.map(q=>({...q,d:A?q.d.slice(k):bars.map(()=>null)})),mk:p.mk&&X?X.crosses.filter(q=>at.has(q.t)).map(q=>({i:at.get(q.t),up:q.d==='up'})):[]}}
+    return{...r,plots:r.plots.map(q=>({...q,d:A?q.d.slice(k):bars.map(()=>null)})),mk:p.mk&&X?X.crosses.filter(q=>at.has(q.t)).map(q=>({i:at.get(q.t),up:q.d==='up'})):[],note:A?trixDayNote(p,B.length):''}}
+  if(trixLong(p)){const w=trixReq(p),A=lhPre(),all=lhAll(A),have=(A?A.k:0)+bars.length;
+    if(!all&&(!A||A.k<w))return{...TA.calc(x,[],p,ctx),mk:[],note:trixWait(have,w)};
+    const P=lhTail(A,w),k=P.length,r=TA.calc(x,P.concat(bars),p,ctx);
+    return{...r,plots:r.plots.map(q=>({...q,d:q.d.slice(k)})),mk:r.mk.filter(m=>m.i>=Math.max(k,SW_I0)).map(m=>({...m,i:m.i-k})),note:all&&have<w?TRIX_SHORT:''}}
   const A=dayPre();if(!A)return TA.calc(x,bars,p,ctx);
   const k=A.length,r=TA.calc(x,A.concat(bars),p,ctx); // 화살표 자리는 스윙 신호와 같음 (SW_I0부터)
-  return{...r,plots:r.plots.map(q=>({...q,d:q.d.slice(k)})),mk:r.mk&&r.mk.filter(m=>m.i>=Math.max(k,SW_I0)).map(m=>({...m,i:m.i-k}))}}
+  return{...r,plots:r.plots.map(q=>({...q,d:q.d.slice(k)})),mk:r.mk&&r.mk.filter(m=>m.i>=Math.max(k,SW_I0)).map(m=>({...m,i:m.i-k})),note:trixDayNote(p,k+bars.length)}}
 function taLoad(){let a=null;try{a=JSON.parse(lsGet('btcTa')||'null')}catch(e){}taSt=(Array.isArray(a)?a:[]).filter(s=>s&&TA.byId(s.id)).map(s=>({id:s.id,on:!!s.on,p:s.id==='trix'?trixFix(TA.byId(s.id),s):TA.fix(TA.byId(s.id),s.p),...(TA_ML.has(s.id)?{ls:taLsFix(TA.byId(s.id),s)}:{})}))}
 function taSave(){try{lsSet('btcTa',JSON.stringify(taSt))}catch(e){}}
 const taOf=id=>taSt.find(s=>s.id===id);
@@ -3101,12 +3110,14 @@ function lhWant(){const L=[];
   taSt.forEach(s=>{if(s.on&&s.ls)s.ls.forEach(l=>{if(l.n>LH_N)L.push([taKind(s.id),l.n])})});
   if(myOn)myMA.forEach(d=>{const rt=14400/ivSec(interval);if(d.on&&d.tf==='4h'&&d.n>LH_N&&rt>=1)L.push([d.kind,Math.round(d.n*rt)])});
   if(netOn)NET_P.forEach(p=>{if(p>LH_N)L.push([netCfg.kind,p])});
-  const mx=lhMax();return Math.max(0,...L.filter(([,n])=>n<=mx).map(([k,n])=>lhReq(k,n)))}
+  const tr=taOf('trix'),mx=lhMax();return Math.max(tr&&tr.on&&trixLong(tr.p)?trixReq(tr.p):0,...L.filter(([,n])=>n<=mx).map(([k,n])=>lhReq(k,n)))}
 // 차트 첫 봉 바로 앞까지의 종가: k 개수, ps 누적합, em 기간별 지수 이평 끝값. 아직 이어지지 않으면 null
 function lhPre(){if(!bars.length||LH.key!==lhKey()||LH.to<bars[0].t)return null;const t0=bars[0].t;
   if(!LHC||LHC.c!==LH.c||LHC.t0!==t0){let a=0,b=LH.t.length;while(a<b){const m=(a+b)>>1;if(LH.t[m]<t0)a=m+1;else b=m}
     const ps=new Float64Array(a+1);for(let i=0;i<a;i++)ps[i+1]=ps[i]+LH.c[i];LHC={c:LH.c,t0,k:a,ps,em:new Map()}}
   return LHC}
+// 차트 첫 봉 바로 앞의 종가 n개를 봉 모양으로 (트릭스 계산용)
+function lhTail(A,n){if(!A)return[];if(!A.tail||A.tn!==n){A.tn=n;A.tail=Array.from(LH.c.subarray(Math.max(0,A.k-n),A.k),c=>({c}))}return A.tail}
 const lhAll=A=>oldDone||!!(A&&LH.done); // 상장 첫 봉까지 다 있음
 function lhMa(kind,n){const N=bars.length,o=Array(N).fill(null),A=lhPre(),k=A?A.k:0;
   if(kind==='E'){if(k+N<n||(k+N<lhReq(kind,n)&&!lhAll(A)))return o;const al=2/(n+1);let p=null;
@@ -3147,7 +3158,7 @@ async function lhLoad(){const my=token,key=lhKey(),iv=interval,live=()=>my===tok
 // 단순·지수 이동평균도 긴 기간(예: 1400)이면 처음 받은 1000봉으로는 모자람 → 단순은 기간+500봉, 지수는 기간×3봉까지
 // 2000봉이 넘는 기간은 차트에 봉을 더 넣지 않고 아래 lhLoad가 종가만 따로 받음
 let taWarmAt=0;
-const taNeed=s=>s.ls?Math.max(0,...s.ls.filter(l=>l.n<=LH_N).map(l=>s.id==='ema'?l.n*3:l.n+500)):s.id==='trix'&&!dayPre()?s.p.n*6+s.p.g*2.5:0;
+const taNeed=s=>s.ls?Math.max(0,...s.ls.filter(l=>l.n<=LH_N).map(l=>s.id==='ema'?l.n*3:l.n+500)):s.id==='trix'&&!trixLong(s.p)&&!dayPre()?s.p.n*6+s.p.g*2.5:0;
 function taWarm(on){if(!bars.length||bars.length>=Math.max(0,...on.map(taNeed))||oldDone||loadingOld||Date.now()-taWarmAt<10e3)return;
   taWarmAt=Date.now();const my=token,n=bars.length;loadOlder().then(()=>{if(my===token&&bars.length>n){taWarmAt=0;taDraw()}else if(my===token&&oldDone)taLegend()})}
 function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||!window.TA)return;
@@ -3177,6 +3188,7 @@ function taLegend(){const leg=$('taLeg');if(!leg)return;const i0=taCross==null?b
     const spans=vals.map(v=>{const s=document.createElement('span');s.style.color=v.c;s.textContent=fv(v.n,x.ov&&!x.vol);return s});
     if(st.ls&&bars.length)st.ls.forEach((l,j)=>{const q=o.res.plots[j];if(l.n<=LH_N||!q||!N0(q.d[bars.length-1]))return;const t=lhWait(taKind(st.id),l.n);if(!t)return;const s=document.createElement('span');s.style.color='#848e9c';s.textContent=`${l.n} ${t}`;spans.push(s)}); // 아주 긴 기간: 받는 중이거나 봉이 모자람
     if(st.id==='sma'&&oldDone)st.ls.filter(l=>l.n<=LH_N&&l.n>bars.length).forEach(l=>{const s=document.createElement('span');s.style.color='#848e9c';s.textContent=`${l.n}은 봉 부족`;spans.push(s)}); // 상장한 지 얼마 안 된 코인
+    if(o.res.note){const s=document.createElement('span');s.style.color='#848e9c';s.textContent=o.res.note;spans.push(s)} // 긴 트릭스: 받는 중이거나 봉이 모자람
     if(o.pc){o.val.replaceChildren(...spans)}
     else{const row=document.createElement('div');const b=document.createElement('button');b.type='button';b.dataset.cfg=x.id;b.textContent=taLabel(x,st);b.title='설정값 바꾸기';const off=document.createElement('button');off.type='button';off.dataset.off=x.id;off.textContent='✕';off.title='차트에서 빼기';if(st.ls&&st.ls.length>1)row.className='ml';row.append(b,off,...spans);leg.append(row)}});
   const oh=$('ohlc');leg.style.top=(oh?oh.offsetTop+oh.offsetHeight+2:22)+'px';leg.hidden=!leg.childElementCount}
@@ -3193,7 +3205,7 @@ function taListDraw(){const el=$('taList');if(!el||!window.TA)return;const q=$('
     const nm=document.createElement('span');nm.className='nm';const b=document.createElement('b');b.textContent=x.n;const sm=document.createElement('small');sm.textContent=x.e+' · '+(x.ov?'가격 위':'아래 칸')+' · '+TA.GROUPS[x.g];nm.append(b,sm);lb.append(cb,nm);
     const g=document.createElement('button');g.type='button';g.className='btn2 tagear';g.dataset.gear=x.id;g.textContent='⚙';g.title='설정값';g.setAttribute('aria-expanded',taEdit===x.id);g.disabled=!x.p.length;if(!x.p.length)g.title='바꿀 설정값이 없어요';
     row.append(lb,g);el.append(row);
-    if(taEdit===x.id&&x.p.length){const p=st?st.p:TA.fix(x,{}),box=document.createElement('div');box.className='taedit';if(x.id==='trix'){const n=document.createElement('p');n.className='live';n.textContent=interval==='1d'?'이 값이 스윙 신호에도 쓰여요. 스윙은 일봉에서 이 지표의 매수·매도 화살표를 신호로 써요. 지표를 꺼도 신호는 이 값으로 계속 나와요.':`이 값은 ${ivNm(interval)}봉 차트에만 쓰여요. 스윙 신호는 일봉에서 정한 값(지금 ${SW_N} / ${SW_G})을 써요.`;box.append(n)}
+    if(taEdit===x.id&&x.p.length){const p=st?st.p:TA.fix(x,{}),box=document.createElement('div');box.className='taedit';if(x.id==='trix'){const n=document.createElement('p');n.className='live';n.textContent=interval==='1d'?'이 값이 스윙 신호에도 쓰여요. 스윙은 일봉에서 이 지표의 매수·매도 화살표를 신호로 써요. 지표를 꺼도 신호는 이 값으로 계속 나와요. 단기이동평균을 500보다 크게 하면 일봉 수가 모자라 스윙 신호가 거의 안 나오거나 부정확해요.':`이 값은 ${ivNm(interval)}봉 차트에만 쓰여요. 스윙 신호는 일봉에서 정한 값(지금 ${SW_N} / ${SW_G})을 써요.`;box.append(n)}
       if(TA_ML.has(x.id))taLines(box,x,st||taNew(x,false));
       else x.p.forEach(q=>{const l=document.createElement('label');l.textContent=q.l+' ';const i=document.createElement('input');i.inputMode='decimal';i.value=p[q.k];i.dataset.pk=q.k;i.dataset.id=x.id;l.append(i);box.append(l)});
       const r=document.createElement('button');r.type='button';r.className='btn2';r.dataset.def=x.id;r.textContent='기본값';box.append(r);el.append(box)}})}
