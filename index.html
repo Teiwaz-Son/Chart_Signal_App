@@ -530,6 +530,21 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 @media (orientation:landscape) and (max-height:520px){.pgfoot{bottom:0;padding-bottom:max(8px,env(safe-area-inset-bottom))}.anpage .anbox{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}}
 @media(max-width:600px){.sheet .setbox{display:flex;flex-direction:column}.sheet .setbox>.cfgfoot{margin-top:auto}}
 .ptoff{display:none!important}
+/* 홈: 모드 카드 + 내 포지션 + 경제 일정 (차트 위, 메뉴 페이지 아래) */
+#homePage{position:fixed;inset:0;z-index:35;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;padding:max(10px,calc(env(safe-area-inset-top,0px) + 6px)) max(12px,env(safe-area-inset-right,0px)) calc(var(--botnav) + 16px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+body.homeOn{overflow:hidden}
+.homeIn{max-width:720px;margin:0 auto;display:grid;gap:10px}
+.homeTop{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;min-height:48px}.homeTop .symbtn{margin-right:auto}
+.homeTop b{font-family:var(--num);font-size:20px;font-variant-numeric:tabular-nums}.homeTop span.hchg{font-family:var(--num);font-size:14px}
+.homeC{display:block;width:100%;font:inherit;text-align:left;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer}
+.homeC:active{background:var(--in)}.homeC.hot{border-color:var(--dn)}
+.homeH{display:flex;align-items:center;gap:8px;margin-bottom:8px}.homeH b{font-size:18px}.homeH small{font-size:12px;color:var(--mute)}.homeC.mini .homeH b{font-size:15px}.homeC.mini .homeH{margin-bottom:4px}
+.homeTag{margin-left:auto;font-size:13px;font-weight:700;border-radius:6px;padding:2px 8px;background:var(--in);white-space:nowrap}.homeTag.up{background:#00e5ff;color:#0b0e11}.homeTag.down{background:#c13cff;color:#0b0e11}
+.homeLn{display:flex;justify-content:space-between;gap:12px;font-size:15px;font-variant-numeric:tabular-nums}.homeLn b{white-space:nowrap}.homeLn.sub{font-size:13px;color:var(--mute)}
+.homeF{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}.homeGo{color:var(--brand);font-size:14px;font-weight:700;white-space:nowrap}
+#homeBtn{min-width:36px;margin-left:-6px}
+@media(min-width:901px){#homePage{padding-top:64px;padding-bottom:24px}}
+@media (orientation:landscape) and (max-height:520px){#homePage{padding-bottom:16px}}
 .evwarn{border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px;background:rgba(246,70,93,.14);border:1px solid var(--dn);color:var(--ink)}
 .evwarn>div+div{margin-top:6px;padding-top:6px;border-top:1px solid rgba(246,70,93,.3)}.evwarn b{display:block;color:var(--dn);font-size:14px}.evwarn small{display:block;color:var(--ink);font-size:12px;margin-top:2px}
 .evwarn.calm{background:var(--panel);border-color:var(--line);color:var(--mute);font-size:12px}
@@ -961,6 +976,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 <div class="wrap">
   <div class="stick" id="stick">
     <div class="topbar">
+      <button type="button" id="homeBtn" class="ico" title="홈으로" aria-label="홈으로"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button>
       <button id="symBtn" class="symbtn" aria-haspopup="dialog" title="종목 검색·즐겨찾기"><span id="symBtnT">비트코인 BTC</span></button>
       <span class="ptag mk" id="mkt"></span>
       <span class="sp"></span>
@@ -1010,6 +1026,15 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
   </div>
 </div>
 
+<main id="homePage" aria-label="홈">
+  <div class="homeIn">
+    <div class="homeTop"><button id="homeSym" class="symbtn" type="button" aria-haspopup="dialog" title="종목 바꾸기"><span id="homeSymT">비트코인 BTC</span></button><b id="homePx">—</b><span class="hchg" id="homeChg"></span></div>
+    <button type="button" class="homeC" id="homeSw"><span class="homeH"><b>스윙</b><small>일봉 · 몇 달~몇 년</small><span class="homeTag">계산 중…</span></span><span class="homeBody"></span><span class="homeF"><span class="homeAl"></span><span class="homeGo">차트 ›</span></span></button>
+    <button type="button" class="homeC" id="homeDay"><span class="homeH"><b>단타</b><small>15분봉 · 반나절 안팎</small><span class="homeTag">계산 중…</span></span><span class="homeBody"></span><span class="homeF"><span class="homeAl"></span><span class="homeGo">차트 ›</span></span></button>
+    <button type="button" class="homeC mini" id="homePosBox"><span class="homeH"><b>내 포지션</b></span><span id="homePos"></span></button>
+    <button type="button" class="homeC mini" id="homeEvBox"><span class="homeH"><b>경제 일정</b></span><span id="homeEv"></span></button>
+  </div>
+</main>
 <nav class="botnav" id="menuBar" aria-label="메뉴">
   <button type="button" data-go="an" title="과거 데이터로 지금 규칙의 성적 계산"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>데이터 분석</span></button>
   <button type="button" data-go="calc" title="진입 물량·손절 계산기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6.5h8v3H8zM8.5 13.5h.01M12 13.5h.01M15.5 13.5h.01M8.5 17h.01M12 17h.01M15.5 17h.01"/></svg><span>계산기</span></button>
@@ -1023,7 +1048,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=9"></script>
-<script src="app.js?v=181"></script>
+<script src="app.js?v=182"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
