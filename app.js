@@ -2809,48 +2809,37 @@ async function homeLoad(){if(homeBusy||!bars.length)return;const day=!dayOn,key=
     if(B.length>=80){const g=daily;try{daily=D;a=day?dayAnalyse(B):analyse(B)}finally{daily=g}}
     homeAn={key,sym,day,a,B}}
   catch(e){homeEr={key,at:Date.now()}}finally{homeBusy=false;homeDraw()}}
-const homeEl=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 // 카드 안 작은 가격 선: 스윙은 최근 1년(일봉), 단타는 최근 2일(15분봉). 점선은 지금 신호의 진입가
 function homeSpark(box,day,B,en){const P=(B||[]).slice(day?-192:-365).map(b=>b.c);box.hidden=P.length<2;if(box.hidden)return;
   const k=P.length+'|'+P[0]+'|'+P[P.length-1]+'|'+en;if(box.dataset.k===k)return;box.dataset.k=k;
-  const V=en==null?P:P.concat(en),lo=Math.min(...V),hi=Math.max(...V),y=v=>(49-(v-lo)/(hi-lo||1)*34).toFixed(1),L=P.map((v,i)=>`${(i/(P.length-1)*300).toFixed(1)},${y(v)}`).join(' ');
-  box.innerHTML=`<svg viewBox="0 0 300 52" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,52 ${L} 300,52" fill="#fff" fill-opacity=".16"/><polyline points="${L}" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${en==null?'':`<line x1="0" x2="300" y1="${y(en)}" y2="${y(en)}" stroke="#fff" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>`}</svg><small>${day?'최근 2일':P.length<365?'상장 뒤':'최근 1년'}${en==null?'':' · 점선 진입가'}</small>`}
+  const V=en==null?P:P.concat(en),lo=Math.min(...V),hi=Math.max(...V),y=v=>(42-(v-lo)/(hi-lo||1)*40).toFixed(1),L=P.map((v,i)=>`${(i/(P.length-1)*300).toFixed(1)},${y(v)}`).join(' ');
+  box.title=`${day?'최근 2일':P.length<365?'상장 뒤':'최근 1년'} 가격${en==null?'':' · 점선은 진입가'}`;
+  box.innerHTML=`<svg viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true">${en==null?'':`<line x1="0" x2="300" y1="${y(en)}" y2="${y(en)}" stroke="#a9b0c0" stroke-width="1" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>`}<polyline points="${L}" fill="none" stroke="#fcd535" stroke-width="1.75" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`}
+const homeBell=on=>`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${on?'이 모드 알람 켜짐':'이 모드 알람 꺼짐'}"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>${on?'':'<path d="M3 3l18 18"/>'}</svg>`;
+// 카드 한 장: 오른쪽 큰 글씨(신호 중이면 손익 %, 아니면 대기), 아래 한 줄(방향·진입가 또는 무엇을 기다리는지)
 function homeCard(day){const box=$(day?'homeDay':'homeSw'),mine=day===dayOn,o=!mine&&homeAn&&homeAn.sym===symbol&&homeAn.day===day?homeAn:null,a=mine?lastAn:o&&o.a;
-  const lp=bars.length?bars[bars.length-1].c:null,tag=box.querySelector('.homeTag'),bd=box.querySelector('.homeBody'),L=[];
-  const when=t=>{const d=new Date(t*1000);return day?`${p2(d.getUTCMonth()+1)}/${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())} 봉`:`${d.getUTCFullYear()}/${p2(d.getUTCMonth()+1)}/${p2(d.getUTCDate())}`},nmD=d=>d==='up'?'롱':'숏';
-  let tx='계산 중…',cl='';
+  const lp=bars.length?bars[bars.length-1].c:null,nmD=d=>d==='up'?'롱':'숏',when=t=>{const d=new Date(t*1000),md=`${d.getUTCMonth()+1}/${d.getUTCDate()}`;return day?`${md} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`:`${d.getUTCFullYear()}/${md}`};
+  let v='계산 중',c='',s='',r='',T=null;
   if(!a){const fail=!bars.length?liveKind==='off':!mine&&!o&&homeEr&&homeEr.key===homeKey(day),few=mine?bars.length>0&&SB().length>0:!!o;
-    if(fail){tx='못 불러옴';L.push(['시세를 받지 못했어요. 인터넷 연결을 확인해 주세요'])}else if(few){tx='자료 부족';L.push(['상장한 지 얼마 안 돼서 신호를 계산할 봉이 모자라요'])}}
-  else{const T=a.trades.filter(x=>!x.res),done=a.trades.filter(x=>x.res).sort((x,y)=>y.xt-x.xt)[0];
-    if(T.length){const ds=new Set(T.map(x=>x.d));tx=ds.size>1?'롱·숏 신호 중':nmD(T[0].d)+' 신호 중';cl=ds.size>1?'':T[0].d;
-      T.slice().reverse().forEach(x=>{const m=lp==null?null:(x.d==='up'?1:-1)*(lp-x.en)/x.en*100;
-        L.push([`${x.k==='bo'?BO_D+'일 돌파 롱':x.k==='vb'?'변동성 돌파 롱':nmD(x.d)} 진입 ${pfmt(x.en)}`,m==null?'':jnSign(m,2)+'%']);
-        L.push([`${when(x.t)}${x.st!=null?` · ${day?'손절·이탈선':SW_MA+'일선'} ${pfmt(x.st)}`:''}`])})}
-    else{tx='신호 대기';
-      if(!day)L.push([a.sw.wait?`트릭스 ${nmD(a.sw.wait)} 신호가 났고, 진입 조건이 맞길 기다려요`:a.sw.has?'다음 트릭스 신호를 기다려요':'일봉이 모자라 아직 신호가 없어요']);
-      else{const N=a.next.filter(x=>x.p!=null);if(!N.length)L.push(['지금은 진입 조건에 맞는 방향이 없어요']);N.forEach(x=>L.push([`${x.lab||nmD(x.d)} · 15분봉이 ${pfmt(x.p)} ${x.d==='up'?'위':'아래'}에서 닫히면`]));if(N.length)L.push(['추세·거래량 같은 다른 조건도 맞아야 신호가 나요'])}
-      if(done)L.push([`지난 신호 ${nmD(done.d)} · ${when(done.xt)} 정리`,jnSign(rOf(done))+'R'])}}
-  tag.textContent=tx;tag.className='homeTag '+cl;
-  bd.replaceChildren(...L.map(([l,v],i)=>{const e=homeEl('span','homeLn'+(i?' sub':''));e.append(homeEl('span','',l));if(v){e.append(homeEl('b','',v))}return e}));
-  {const T=a&&a.trades.filter(x=>!x.res).pop();homeSpark(box.querySelector('.homeSp'),day,a?(mine?SB():o.B):null,T?T.en:null)}
-  box.querySelector('.homeAl').textContent=!alarmOn?'🔕 알람 꺼짐':mine?`🔔 ${day?'단타':'스윙'} 신호 알람 켜짐`:`🔕 알람은 지금 ${dayOn?'단타':'스윙'}만`;
-  let iv=modeIv();if(mine)iv=interval;else{const v=lsGet(day?'btcIvD':'btcIvS');iv=IVS.some(x=>x[0]===v)?v:day?'15m':'1d'}
-  box.querySelector('.homeGo').textContent=`${ivNm(iv)}봉 차트 ›`}
+    if(fail){v='못 불러옴';s='인터넷 연결을 확인해 주세요'}else if(few){v='자료 부족';s='상장한 지 얼마 안 됐어요'}}
+  else{const O=a.trades.filter(x=>!x.res);T=O[O.length-1]||null;
+    if(T){const m=lp==null?null:(T.d==='up'?1:-1)*(lp-T.en)/T.en*100;v=m==null?'—':jnSign(m,2)+'%';c=m==null?'':m>=0?'var(--up)':'var(--dn)';s=`${nmD(T.d)} · 진입 ${pfmt(T.en)}${O.length>1?` · 그 밖에 ${O.length-1}개`:''}`;r=when(T.t)}
+    else{v='대기';
+      if(!day)s=a.sw.wait?`트릭스 ${nmD(a.sw.wait)} · 진입 조건 기다리는 중`:a.sw.has?'다음 트릭스 신호 기다리는 중':'일봉이 아직 모자라요';
+      else{const N=['up','down'].map(d=>{const P=a.next.filter(x=>x.p!=null&&x.d===d).map(x=>x.p);return P.length?`${nmD(d)} ${pfmt(d==='up'?Math.min(...P):Math.max(...P))} ${d==='up'?'위':'아래'}`:''}).filter(Boolean);s=N.length?N.join(' · '):'지금은 맞는 방향이 없어요'}}}
+  const e=box.querySelector('.homeV'),[s1,s2]=box.querySelectorAll('.homeS'),bell=box.querySelector('i'),on=alarmOn&&mine;
+  e.textContent=v;e.style.color=c;e.classList.toggle('wait',!c);s1.textContent=s;s1.style.gridColumn=r?'':'1/-1';s2.textContent=r;s2.hidden=!r;
+  if(bell.dataset.on!==String(on)){bell.dataset.on=on;bell.innerHTML=homeBell(on)}
+  homeSpark(box.querySelector('.homeSp'),day,a?(mine?SB():o.B):null,T?T.en:null)}
 function homeDraw(){if(!homeOn)return;
-  $('homeSymT').textContent=$('symBtnT').textContent;const px=$('px').textContent;$('homePx').textContent=px;$('homeChg').textContent=$('chg').textContent;{const d=new Date();$('homeDate').textContent=`${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일`}
+  $('homeSymT').textContent=$('symBtnT').textContent;$('homePx').textContent=$('px').textContent;$('homeChg').textContent=$('chg').textContent.replace(/\s*\(.*\)/,'');
   homeCard(false);homeCard(true);
-  const pb=$('homePos');pb.replaceChildren();
-  if(!pos.length)pb.append(homeEl('span','homeLn sub','들고 있는 포지션이 없어요'));
-  else{const C=pos.map(p=>({p,c:posCalc(p)})),ok=C.filter(q=>q.c.pnl!=null),sum=ok.reduce((q,x)=>q+x.c.pnl,0);
-    const ln=(l,v,sub)=>{const e=homeEl('span','homeLn'+(sub?' sub':''));e.append(homeEl('span','',l));const b=homeEl('b','',v==null?'—':jnSign(v,2)+' USDT');if(v!=null)b.style.color=v>=0?'var(--up)':'var(--dn)';e.append(b);return e};
-    pb.append(ln(`${pos.length}개 · 지금 손익`,ok.length?sum:null));
-    C.slice(0,3).forEach(({p,c})=>pb.append(ln(`${nm(p.sym)} ${p.d==='up'?'롱':'숏'}${c.stHit?' · 손절가 지남':''}`,c.pnl,true)));
-    if(pos.length>3)pb.append(homeEl('span','homeLn sub',`그 밖에 ${pos.length-3}개 더`))}
-  // 경제 일정은 econ.js가 맡음 (app.js보다 늦게 불림)
-  const eb=$('homeEv');if(typeof evHot!=='function')return;const now=Date.now()/1000,hot=evHot(now),nx=hot.length?hot:evList().filter(e=>EV_INFO[e.k].lv>=3&&e.t>now).slice(0,1);
-  $('homeEvBox').classList.toggle('hot',hot.length>0);
-  eb.replaceChildren(...(nx.length?nx.flatMap(e=>[homeEl('span','homeLn',evName(e)),homeEl('span','homeLn sub',`${evKst(e.t0||e.t)} · ${e.t0&&e.t0<=now&&e.t>now?'진행 중':evLeft((e.t0||e.t)-now)}`)]):[homeEl('span','homeLn sub','넣어 둔 일정이 없어요')]));
-  if(!hot.length&&nx.length)eb.prepend(homeEl('span','homeLn sub','24시간 안에 큰 일정은 없어요. 다음 일정'))}
+  const pb=$('homePos'),P=pos.map(posCalc).filter(c=>c.pnl!=null),sum=P.reduce((q,c)=>q+c.pnl,0);
+  pb.textContent=!pos.length?'없음':`${pos.length}개 · ${P.length?jnSign(sum,2)+' USDT':'—'}`;pb.style.color=!P.length?'':sum>=0?'var(--up)':'var(--dn)';
+  // 경제 일정은 econ.js가 맡음 (app.js보다 늦게 불림). 24시간 안에 주의할 일정이 있으면 노란 글씨
+  if(typeof evHot!=='function')return;const now=Date.now()/1000,hot=evHot(now),n=hot[0]||evList().find(e=>EV_INFO[e.k].lv>=3&&e.t>now),eb=$('homeEv');
+  $('homeEvT').textContent=hot.length?'곧 주의할 일정':'다음 일정';eb.style.color=hot.length?'var(--brand)':'';
+  eb.textContent=n?`${EV_INFO[n.k].n.replace(/\s*\(.*\)/,'')} · ${n.t0&&n.t0<=now&&n.t>now?'진행 중':evLeft((n.t0||n.t)-now)}${hot.length>1?` 외 ${hot.length-1}개`:''}`:'없음'}
 function homeInit(skip){
   [['homeSw',false],['homeDay',true]].forEach(([id,day])=>$(id).addEventListener('click',()=>{homeOpen(false);setMode(day);scrollTo(0,0)}));
   $('homeSym').addEventListener('click',()=>symOpen(true));$('homeBtn').addEventListener('click',()=>homeOpen(true));
