@@ -87,7 +87,7 @@ function myPanel(){
     const q=f=>r.querySelector(`[data-f="${f}"]`);q('on').checked=d.on;q('tf').value=d.tf;q('kind').value=d.kind;q('n').value=d.n;q('color').value=d.color;q('w').value=d.w;box.append(r)});
   $('myAdd').disabled=myEd.l.length>=MY_MAX;$('my200').checked=myEd.s200;$('myVw').checked=myEd.vw;
 }
-function myApply(rebuild){myMA=myMA.map(myFix);mySave();if(rebuild)myBuildSeries();else{myMA.forEach((d,j)=>myS[j]&&myS[j].applyOptions({title:myName(d),color:d.color,lineWidth:d.w,visible:d.on&&myOn}));maS.applyOptions({visible:show200&&myOn});vwS.applyOptions({visible:showVw&&myOn})}myDraw();myEd=null;myPanel();
+function myApply(rebuild){myMA=myMA.map(myFix);mySave();if(rebuild)myBuildSeries();else{myMA.forEach((d,j)=>myS[j]&&myS[j].applyOptions({title:myName(d),color:d.color,lineWidth:d.w,visible:d.on&&myOn}));maS.applyOptions({visible:show200&&myOn});vwS.applyOptions({visible:showVw&&myOn})}myDraw();if(rebuild||!cfgDirty)myEd=null;myPanel(); // 저장 안 한 이평선 값은 켜고 끌 때 지우지 않음
   if(bars.length&&dyPages()>1&&daily.length<dyNeed()){const my=token;loadDaily(dyPages()).then(d=>{if(my===token&&d.length>daily.length){daily=d;render()}})}}
 async function loadWeekly(){
   for(const mk of ['spot','futures']){const d=await klines('','1w',mk);if(d&&d.length)return d.filter(x=>x[6]<Date.now()).map(toBar)}
@@ -340,6 +340,7 @@ function cfgDiffDraw(diff){const box=$('cfgDiff');if(!box)return;box.replaceChil
   document.querySelectorAll('#setPage .cfgsec').forEach(w=>{const h=w.querySelector(':scope>.cfgsech');if(!h)return;let m=h.querySelector('.secchg');const n=secs.get(w)||0;
     if(!n){m&&m.remove();return}if(!m){m=document.createElement('em');m.className='secchg';h.querySelector('b').after(m)}m.textContent=`바뀜 ${n}`})}
 function cfgGoto(k){const e=$('cfg_'+k);if(!e)return;const tb=e.closest('[data-tab]');if(tb)cfgTab(tb.dataset.tab);const w=e.closest('.cfgsec');if(w&&w._f&&w.classList.contains('fold'))w._f(false);
+  const o=TA_OWN.find(x=>$(x.pane).contains(e));if(o){taEdit=o.id;taG='all';$('taQ').value='';taListDraw()} // 보조지표 목록 안에 접혀 있는 값이면 펼침
   const r=e.closest('.cfgrow')||e;requestAnimationFrame(()=>{r.scrollIntoView({block:'center'});r.classList.remove('flash');void r.offsetWidth;r.classList.add('flash')})}
 // 설정 화면: 스윙·단타 두 페이지. 페이지마다 규칙(켜고 끄기) 바로 아래에 그 규칙의 숫자 값을 붙여 둠
 // '@maDay' = 이평 필터 켜기 칸 (차트 아래 이평 필터 버튼과 같은 값). 저장 이름(k)은 그대로라 저장된 설정·종목 전용 설정이 그대로 쓰여요
@@ -388,7 +389,6 @@ function cfgBuild(){const boxes={sw:$('cfgSw'),day:$('cfgDay'),i:$('cfgI')};Obje
     const b=document.createElement('button');b.type='button';b.className='btn2';b.textContent='보조지표에서 바꾸기';b.addEventListener('click',()=>{if(ivPick('1d'))taCfg('trix')});r.append(n,b);boxes.sw.prepend(r)}
   let g='';CFG.forEach(c=>{if(c.t!=='i'&&used.has(c.k))return;const box=c.t==='i'?boxes.i:boxes.day; // 자리를 못 정한 값은 단타 페이지 끝에라도 보여 줌
     if(c.t!=='i'&&g!=='기타'){g='기타';const h=document.createElement('h3');h.textContent=g;box.append(h)}
-    else if(c.t==='i'&&c.g!==g){g=c.g;const h=document.createElement('h3');h.textContent=g;box.append(h)}
     box.append(c.b?chk('cfg_'+c.k,c.l,c.x):num(c,false))});
   Object.values(boxes).forEach(box=>box.addEventListener('change',()=>{cfgMark();cfgSubUi()}));
   document.querySelectorAll('#setTabs button').forEach(b=>b.addEventListener('click',()=>cfgTab(b.dataset.t)));cfgTab(dayOn?'day':'sw')}
@@ -3221,22 +3221,32 @@ function taLegend(){const leg=$('taLeg');if(!leg)return;const i0=taCross==null?b
     else{const row=document.createElement('div');const b=document.createElement('button');b.type='button';b.dataset.cfg=x.id;b.textContent=taLabel(x,st);b.title='설정값 바꾸기';const off=document.createElement('button');off.type='button';off.dataset.off=x.id;off.textContent='✕';off.title='차트에서 빼기';if(st.ls&&st.ls.length>1)row.className='ml';row.append(b,off,...spans);leg.append(row)}});
   const oh=$('ohlc');leg.style.top=(oh?oh.offsetTop+oh.offsetHeight+2:22)+'px';leg.hidden=!leg.childElementCount}
 const N0=v=>v==null||!isFinite(v);
-function taSet(id,on){let s=taOf(id);if(!s){s=taNew(TA.byId(id),on);taSt.push(s)}else{s.on=on;if(on){taSt=taSt.filter(z=>z!==s);taSt.push(s)}}taSave();taDraw();taListDraw()}
+function taSet(id,on,stay){let s=taOf(id);if(!s){s=taNew(TA.byId(id),on);taSt.push(s)}else{s.on=on;if(on){taSt=taSt.filter(z=>z!==s);taSt.push(s)}}taSave();taDraw();if(stay)taSync();else taListDraw()}
+// 앱에 원래 있던 지표(ADX·이평선·그물망)도 같은 목록에 넣음. 켜고 끄기는 위 '차트에 표시' 버튼과 같은 값(nav), 설정 칸(pane)은 ⚙ 를 누르면 그 줄 아래로 옮겨 오고 접으면 taHold에 보관
+const TA_OWN=[
+  {id:'@adx',n:'ADX (+DI·−DI)',e:'추세 힘',g:'trend',ov:0,q:'dmi di 방향성 지수',a:'adx',pane:'cfgI',on:()=>adxOn,note:'신호에도 쓰는 값이라 모든 봉에 같이 적용돼요. 바꾼 뒤 저장을 눌러야 반영돼요.'},
+  {id:'@ma',n:'이평선',e:'4시간·일·주 기준 선 여러 개',g:'ma',ov:1,q:'이동평균 ma sma ema 200일선 vwap',a:'ma',pane:'maCfg',on:()=>myOn,note:'바꾼 뒤 저장을 눌러야 반영돼요.'},
+  {id:'@net',n:'그물망',e:'이동평균 여러 개를 겹친 선',g:'ma',ov:1,q:'이평선 ma sma ema',a:'net',pane:'netCfg',on:()=>netOn,note:'바꾼 뒤 저장을 눌러야 반영돼요.'}];
+const taIsOn=x=>x.pane?x.on():!!(taOf(x.id)||{}).on;
+// 목록을 다시 그리지 않고 체크 표시와 켠 개수만 맞춤 (보던 자리에 그대로 머물게)
+function taSync(){const el=$('taList');if(!el||!window.TA)return;const cnt=[...TA_OWN,...TAL].filter(taIsOn).length;$('taCnt').textContent=cnt?`켠 지표 ${cnt}개`:'켠 지표 없음';
+  el.querySelectorAll('input[data-on]').forEach(i=>{const x=TA_OWN.find(o=>o.id===i.dataset.on)||TA.byId(i.dataset.on);if(x)i.checked=taIsOn(x)})}
 // 설정 > 보조지표: 검색 · 묶음 · 목록 (체크 = 차트에 적용, ⚙ = 설정값)
-function taListDraw(){const el=$('taList');if(!el||!window.TA)return;const q=$('taQ').value.trim().toLowerCase();el.replaceChildren();
-  const cnt=taSt.filter(s=>s.on).length;$('taCnt').textContent=cnt?`켠 지표 ${cnt}개`:'켠 지표 없음';
+function taListDraw(){const el=$('taList');if(!el||!window.TA)return;const q=$('taQ').value.trim().toLowerCase(),sp=$('setPage'),y=el.scrollTop,py=sp.scrollTop;TA_OWN.forEach(o=>$('taHold').append($(o.pane)));el.replaceChildren();
   document.querySelectorAll('#taTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===taG));
-  const L=TAL.filter(x=>(taG==='all'||(taG==='on'?(taOf(x.id)||{}).on:x.g===taG))&&(!q||(x.n+' '+x.e+' '+x.id).toLowerCase().includes(q)));
-  if(!L.length){const p=document.createElement('p');p.className='live';p.textContent=taG==='on'&&!q?'아직 켠 지표가 없어요. 전체에서 체크해 보세요':'찾는 지표가 없어요';el.append(p);return}
-  L.forEach(x=>{const st=taOf(x.id),on=!!(st&&st.on),row=document.createElement('div');row.className='tarow';
+  const L=[...TA_OWN,...TAL].filter(x=>(taG==='all'||(taG==='on'?taIsOn(x):x.g===taG))&&(!q||(x.n+' '+x.e+' '+(x.q||x.id)).toLowerCase().includes(q)));
+  if(!L.length){const p=document.createElement('p');p.className='live';p.textContent=taG==='on'&&!q?'아직 켠 지표가 없어요. 전체에서 체크해 보세요':'찾는 지표가 없어요';el.append(p);taSync();return}
+  L.forEach(x=>{const st=taOf(x.id),on=taIsOn(x),row=document.createElement('div');row.className='tarow';
     const lb=document.createElement('label');const cb=document.createElement('input');cb.type='checkbox';cb.checked=on;cb.dataset.on=x.id;
     const nm=document.createElement('span');nm.className='nm';const b=document.createElement('b');b.textContent=x.n;const sm=document.createElement('small');sm.textContent=x.e+' · '+(x.ov?'가격 위':'아래 칸')+' · '+TA.GROUPS[x.g];nm.append(b,sm);lb.append(cb,nm);
-    const g=document.createElement('button');g.type='button';g.className='btn2 tagear';g.dataset.gear=x.id;g.textContent='⚙';g.title='설정값';g.setAttribute('aria-expanded',taEdit===x.id);g.disabled=!x.p.length;if(!x.p.length)g.title='바꿀 설정값이 없어요';
+    const g=document.createElement('button');g.type='button';g.className='btn2 tagear';g.dataset.gear=x.id;g.textContent='⚙';g.title='설정값';g.setAttribute('aria-expanded',taEdit===x.id);g.disabled=!x.pane&&!x.p.length;if(g.disabled)g.title='바꿀 설정값이 없어요';
     row.append(lb,g);el.append(row);
+    if(x.pane){if(taEdit===x.id){const box=document.createElement('div'),n=document.createElement('p');box.className='taown';n.className='live';n.textContent=x.note;box.append(n,$(x.pane));el.append(box)}return}
     if(taEdit===x.id&&x.p.length){const p=st?st.p:TA.fix(x,{}),box=document.createElement('div');box.className='taedit';if(x.id==='trix'){const n=document.createElement('p');n.className='live';n.textContent=interval==='1d'?'이 값이 스윙 신호에도 쓰여요. 스윙은 일봉에서 이 지표의 매수·매도 화살표를 신호로 써요. 지표를 꺼도 신호는 이 값으로 계속 나와요. 단기이동평균을 500보다 크게 하면 일봉 수가 모자라 스윙 신호가 거의 안 나오거나 부정확해요.':`이 값은 ${ivNm(interval)}봉 차트에만 쓰여요. 스윙 신호는 일봉에서 정한 값(지금 ${SW_N} / ${SW_G})을 써요.`;box.append(n)}
       if(TA_ML.has(x.id))taLines(box,x,st||taNew(x,false));
       else x.p.forEach(q=>{const l=document.createElement('label');l.textContent=q.l+' ';const i=document.createElement('input');i.inputMode='decimal';i.value=p[q.k];i.dataset.pk=q.k;i.dataset.id=x.id;l.append(i);box.append(l)});
-      const r=document.createElement('button');r.type='button';r.className='btn2';r.dataset.def=x.id;r.textContent='기본값';box.append(r);el.append(box)}})}
+      const r=document.createElement('button');r.type='button';r.className='btn2';r.dataset.def=x.id;r.textContent='기본값';box.append(r);el.append(box)}});
+  taSync();el.scrollTop=y;sp.scrollTop=py}
 // 단순·지수 이동평균 설정: 선마다 기간 · 색상 변경 · 삭제, 아래에 선 추가
 function taLines(box,x,st){
   st.ls.forEach((d,j)=>{const r=document.createElement('div');r.className='taline';
@@ -3253,11 +3263,11 @@ function taInit(){if(!window.TA)return;taLoad();
   chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(taBusy||!r)return;taBusy=true;taObj.forEach(o=>{if(o.pc)try{o.pc.timeScale().setVisibleLogicalRange(r)}catch(e){}});taBusy=false});
   chart.subscribeCrosshairMove(p=>taXs(chart,p));
   const tabs=$('taTabs');tabs.replaceChildren();[['all','전체'],['on','켠 것'],...Object.entries(TA.GROUPS)].forEach(([g,t])=>{const b=document.createElement('button');b.type='button';b.dataset.g=g;b.textContent=t;tabs.append(b)});
-  $('taHd').textContent=`트레이딩뷰 보조지표 ${TAL.length}개`;
+  $('taHd').textContent=`보조지표 ${TA_OWN.length+TAL.length}개`;
   tabs.addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;taG=b.dataset.g;taListDraw();$('taList').scrollTop=0});
   $('taQ').addEventListener('input',()=>{$('taList').scrollTop=0;taListDraw()});
   const L=$('taList');
-  L.addEventListener('change',e=>{const t=e.target;if(t.dataset.on){taSet(t.dataset.on,t.checked);return}
+  L.addEventListener('change',e=>{const t=e.target;if(t.dataset.on){const o=TA_OWN.find(x=>x.id===t.dataset.on);if(o){if(o.on()!==t.checked)nav(o.a)}else taSet(t.dataset.on,t.checked,true);taSync();return}
     if(t.dataset.ln){const x=TA.byId(t.dataset.id),s=taGet(x),d=s.ls[+t.dataset.ln];if(String(t.value).trim()&&isFinite(+t.value))d.n=TA.fix(x,{n:t.value}).n;t.value=d.n;s.p.n=s.ls[0].n;taSave();if(s.on)taDraw();return}
     if(t.dataset.pk){const x=TA.byId(t.dataset.id),s=taGet(x);s.p=TA.fix(x,{...s.p,[t.dataset.pk]:t.value});t.value=s.p[t.dataset.pk];taSave();if(x.id==='trix'&&interval==='1d')trixChanged();if(s.on)taDraw()}});
   // 색을 고르는 동안 차트 선 색도 바로 바뀜 (목록은 다시 그리지 않아야 색 고르기 창이 안 닫힘)
@@ -3361,11 +3371,11 @@ function init(){
   calcInit();{const t=$('toast');if(t)t.addEventListener('click',()=>{if(t.classList.contains('tlong'))t.hidden=true})}
   $('btSave').addEventListener('click',saveData);
   $('btCopy').addEventListener('click',copySummary);
-  $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});$('tfTools').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)});['indTog','alarmTog'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)}));
+  $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});$('tfTools').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)});['indTog','alarmTog'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b){nav(b.dataset.a);taSync()}}));
   $('modeTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m==='day')});
   candle=chart.addCandlestickSeries({upColor:'#9aa3ad',downColor:'#535b67',borderVisible:false,wickUpColor:'#9aa3ad',wickDownColor:'#535b67'});
   taInit();candle.attachPrimitive(netPrim);candle.attachPrimitive(hmPrim);candle.attachPrimitive(vpPrim);candle.attachPrimitive(sigPrim);
-  try{hmOn=lsGet('btcHm')==='1';netOn=lsGet('btcNet')==='1'}catch(e){}$('netBtn').setAttribute('aria-pressed',netOn);
+  try{hmOn=lsGet('btcHm')==='1';netOn=lsGet('btcNet')==='1'}catch(e){}$('netBtn').setAttribute('aria-pressed',netOn);taSync();
   {let c=null;try{c=JSON.parse(lsGet('btcNetCfg')||'null')}catch(e){}netApply(c||NET_DEF,false)}
   $('netCfg').addEventListener('change',cfgMark);
   $('netCfg').addEventListener('click',e=>{const b=e.target.closest('[data-np]');if(!b)return;const m=b.dataset.np.match(/^([ES])(\d+)\/(\d+)\/(\d+)$/);$('netKind').value=m[1];$('netStart').value=m[2];$('netStep').value=m[3];$('netCount').value=m[4];cfgMark()});

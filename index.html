@@ -88,6 +88,7 @@ h1{font-size:13px;line-height:1.3;margin:0 0 6px 2px;font-weight:400;color:var(-
 .tarow .tagear[aria-expanded=true]{color:var(--brand)}
 .tarow .tagear:disabled{opacity:.3}
 .taedit{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 4px 10px 30px;border-bottom:1px solid var(--hair);background:var(--panel)}
+.taown{padding:4px 0 10px;border-bottom:1px solid var(--hair)}.taown>.live{margin:2px 0 6px}.taown>.netcfg{margin:0;padding:0}
 .taedit label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
 .taline{width:100%;display:flex;align-items:center;gap:8px}
 .taedit .tacol{position:relative;cursor:pointer;color:var(--ink);white-space:nowrap}
@@ -880,15 +881,16 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
       <button data-a="net" id="netBtn" aria-pressed="false" title="고른 이동평균들을 겹쳐 그린 그물망">그물망</button>
       <button data-a="hm" id="hmBtn" aria-pressed="false" title="캔들 안에서 가격대별 거래량을 색으로">히트맵</button>
     </div>
-    <h3 id="taHd">트레이딩뷰 보조지표</h3>
+    <h3 id="taHd">보조지표</h3>
     <div class="netcfg tabox">
-      <div class="np"><span class="live">체크하면 바로 차트에 올라가요 · ⚙ 로 설정값 바꾸기 (바로 반영)</span> <b id="taCnt" class="live"></b></div>
+      <div class="np"><span class="live">체크하면 바로 차트에 올라가요 · ⚙ 로 설정값 바꾸기</span> <b id="taCnt" class="live"></b></div>
       <input id="taQ" type="search" placeholder="지표 검색 (예: RSI, 볼린저, 일목)" autocomplete="off" spellcheck="false">
       <div class="tabs tatabs" id="taTabs" role="group" aria-label="지표 묶음"></div>
       <div id="taList"></div>
     </div>
+    <!-- 보조지표 목록의 ADX·이평선·그물망 줄에서 ⚙ 를 누르면 그 줄 아래로 옮겨 가는 설정 칸들 -->
+    <div id="taHold" hidden>
     <div id="cfgI"></div>
-    <h3>이평선</h3>
     <div id="maCfg" class="netcfg">
       <div class="np"><b>이평선 설정</b> <span class="live">켜기 · 기준 · 종류 · 기간 · 색 · 굵기</span></div>
       <div id="myList"></div>
@@ -896,7 +898,6 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
       <div class="np live" style="border-top:1px solid var(--line);padding-top:6px;margin-top:4px">신호 기준선</div>
       <div class="np"><label><input type="checkbox" id="my200"> 200일선</label><label><input type="checkbox" id="myVw"> VWAP</label></div>
     </div>
-    <h3>그물망</h3>
     <div id="netCfg" class="netcfg">
       <div class="np"><b>그물망 이평선</b> <span id="netSum" class="live"></span></div>
       <div class="np">
@@ -905,6 +906,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <label>간격 <input id="netStep" inputmode="numeric"></label>
         <label>개수 <input id="netCount" inputmode="numeric"></label>
       </div>
+    </div>
     </div>
     </div>
     <div data-tab="a" hidden>
@@ -1017,7 +1019,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=9"></script>
-<script src="app.js?v=179"></script>
+<script src="app.js?v=180"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
