@@ -466,7 +466,7 @@ function cfgSave(){const o={};CFG.forEach(c=>{o[c.k]=cfgGet(c,$('cfg_'+c.k));con
   maOnD=$('maTog_day').checked;try{lsSet('btcMa30d',maOnD?'1':'0')}catch(e){}maUi();
   cfgApply(o,true);
   const fx=[...cfgFixed].map(([l,v])=>`${l} ${v}`).join(', '),fxs=fx?` · 범위에 맞춰 바꾼 값: ${fx}`:'';
-  cfgFill();const m=$('cfgSaveMsg');m.textContent='저장했어요 · 차트에 반영했어요';m.style.color='';const t=$('toast');if(t){t.textContent='설정을 저장했어요 · 차트에 반영했어요'+fxs;t.classList.remove('tlong');t.style.background='';t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,fx?6000:3000)}}
+  cfgFill();const m=$('cfgSaveMsg');m.textContent='저장했어요 · 차트에 반영했어요';m.style.color='';const t=$('toast');if(t){t.textContent='설정을 저장했어요 · 차트에 반영했어요'+fxs;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,fx?6000:3000)}}
 // 닫을 때 저장 안 한 값이 있으면 바로 버리지 않고 한 번 알려 줌 (닫기 한 번 더 = 버리고 닫기). 휴대폰 뒤로 가기도 같은 방식
 let cfgLeave=false;
 function cfgOpen(on,fromPop){const was=!$('setPage').hidden;
@@ -1459,8 +1459,33 @@ async function alarmTestRun(){
     return alarmStat(alarmIOS()?'알림이 꺼져 있어요. 아이폰 설정 > 알림 > 이 앱에서 알림 허용을 켜 주세요':'알림이 차단돼 있어요. 휴대폰 설정 > 애플리케이션 > 이 앱(또는 Chrome) > 알림 허용, 또는 주소창 옆 자물쇠(사이트 설정) > 알림 > 허용으로 바꿔 주세요',true)}
   const err=await wait(alarmNotify('알람 시험','이렇게 알려 드려요','test'),8000);
   alarmStat(err==='timeout'?'휴대폰이 알림 요청에 답하지 않아요. 휴대폰 설정 > 애플리케이션 > 이 앱(또는 Chrome) > 알림이 켜져 있는지 확인해 주세요':err?'알림을 보내지 못했어요: '+err:'알림을 보냈어요. 안 오면 휴대폰 방해금지 모드와 앱 알림 설정을 확인해 주세요',!!err)}
-async function alarmNotify(title,body,tag,d,go){
-  const t=$('toast');if(t){t._go=go||null;t.classList.toggle('tgo',!!go);const ml=body.includes('\n');t.textContent=title+(ml?'\n':' · ')+body;t.classList.toggle('tlong',ml);t.style.background=d==='up'?'#00e5ff':d==='down'?'#c13cff':'';t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,ml?20000:8000)}
+// 앱 안 알람 팝업: 최신 알람을 보여 주고, 떠 있는 동안 더 오면 화살표로 넘겨 봄. 닫기·Esc로 닫고, 손대지 않으면 저절로 닫힘
+let alQ=[],alI=0,alTm=null;
+const alClose=()=>{clearTimeout(alTm);$('alPop').hidden=true;alQ=[]},alHold=()=>clearTimeout(alTm);
+function alPopAdd(x){const el=$('alPop');if(!el)return;x.at=Date.now();alQ.push(x);alQ=alQ.slice(-20);alI=alQ.length-1;alPopDraw();el.hidden=false;
+  clearTimeout(alTm);alTm=setTimeout(alClose,alQ.some(q=>q.e&&(q.e.kind==='in'||q.e.kind==='vola'))?20000:8000)}
+// 신호가 확정된 때(봉 마감)부터 지난 시간
+function alAgo(e){const m=e.kind==='near'?0:Math.floor((Date.now()/1000-(e.t-KST+(e.day?900:86400)))/60);return m<1?'방금':m<60?`${m}분 전`:m<1440?`${Math.floor(m/60)}시간 전`:`${Math.floor(m/1440)}일 전`}
+// 알람 종류마다 보여 줄 것: 제목, 숫자 칸, 설명 한 줄, 자세히
+function alView(x){const e=x.e;if(!e)return{h:x.title,c:[],n:x.body,m:[]};const s=e.d==='up'?'롱':'숏',rest=()=>x.body.split(' · ').slice(3).join(' · ');
+  if(e.kind==='in')return{h:`${e.k==='bo'?BO_D+'일 돌파 ':''}${s} ${e.early?'선진입':e.full?'확정 진입':'진입'} 신호`,
+    c:[['진입가',pfmt(e.p)],['손절가',e.stop!=null?pfmt(e.stop):'없음'],...(e.loss!=null?[['손절되면',`−${cU(e.loss)}`,'USDT']]:[])],n:'',m:x.body.split('\n').filter(l=>!/^(진입가|손절되면) /.test(l))};
+  if(e.kind==='near')return{h:`${s} 신호 임박`,c:[['진입가',pfmt(e.p)],['지금',pfmt(e.px)],['남은 거리',`${(Math.max(0,e.dist)*100).toFixed(2)}%`]],n:`15분봉이 진입가 ${e.d==='up'?'위':'아래'}에서 닫히면 신호예요. 거래량은 봉이 닫힐 때 확인해요.`,m:[]};
+  if(e.kind==='vola')return{h:'변동성 커짐',c:[['변동성 점수',String(e.sc)],['가격',pfmt(e.p)]],n:x.body.split('\n').slice(1).join('\n'),m:[]};
+  return{h:`${s} ${e.kind==='exit'?'청산':'확정'} 신호`,c:[[e.kind==='exit'?'청산가':'확정가',pfmt(e.p)]],n:rest(),m:[]}}
+function alPopDraw(){const x=alQ[alI];if(!x)return;const e=x.e,v=alView(x),el=$('alPop'),b=e?e.sym.replace(/USDT$/,''):'',n=alQ.length;
+  el.dataset.d=e&&e.kind!=='vola'?e.d:'';
+  $('alPopHd').innerHTML=e?`<span class="ic">${HOME_IC.has(b)?`<img src="icons/coins/${b.toLowerCase()}.svg" alt="">`:jnEsc(b[0])}</span><span class="w"><b>${jnEsc(NAMES[b]||b)}</b><small>${jnEsc(e.mode)}, ${alAgo(e)}</small></span>`:'<span class="w"><b>알람</b></span>';
+  $('alPopBd').innerHTML=`<h2>${jnEsc(v.h)}</h2>${v.c.length?`<dl>${v.c.map(([k,q,u])=>`<div><dt>${k}</dt><dd>${jnEsc(q)}${u?`<i>${u}</i>`:''}</dd></div>`).join('')}</dl>`:''}${v.n?`<p>${jnEsc(v.n)}</p>`:''}${v.m.length?`<ul id="alPopMore" hidden>${v.m.map(l=>`<li>${jnEsc(l)}</li>`).join('')}</ul>`:''}`;
+  $('alPopBd').scrollTop=0;$('alPopNav').hidden=n<2;$('alPopN').textContent=`${alI+1} / ${n}`;$('alPopPrev').disabled=!alI;$('alPopNext').disabled=alI===n-1;
+  $('alPopDet').hidden=!v.m.length;$('alPopDet').textContent='자세히';$('alPopDet').setAttribute('aria-expanded','false');$('alPopGo').hidden=!x.go;$('alPopFt').hidden=!x.go&&!v.m.length}
+function alPopInit(){const el=$('alPop');if(!el)return;const mv=k=>{alHold();alI=Math.max(0,Math.min(alQ.length-1,alI+k));alPopDraw()};
+  $('alPopX').addEventListener('click',alClose);$('alPopPrev').addEventListener('click',()=>mv(-1));$('alPopNext').addEventListener('click',()=>mv(1));
+  $('alPopDet').addEventListener('click',()=>{alHold();const m=$('alPopMore'),b=$('alPopDet');m.hidden=!m.hidden;b.textContent=m.hidden?'자세히':'간단히';b.setAttribute('aria-expanded',String(!m.hidden))});
+  $('alPopGo').addEventListener('click',()=>{const g=alQ[alI]&&alQ[alI].go;alClose();if(g)alarmGo(g.sym,g.day)});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el.hidden)alClose()})}
+async function alarmNotify(title,body,tag,d,go,ev){
+  alPopAdd({title,body,go:go||null,e:ev||null});
   alarmBeep();
   try{if('Notification' in window&&Notification.permission==='granted'){const reg=navigator.serviceWorker&&(await navigator.serviceWorker.getRegistration()||await Promise.race([navigator.serviceWorker.ready,new Promise(z=>setTimeout(z,3000))]));
     const o={body,tag,icon:'icons/icon-192.png',badge:'icons/icon-192.png',renotify:true,data:go?{sym:go.sym,day:!!go.day}:{}};if(reg)await reg.showNotification(title,o);else new Notification(title,o)}}catch(e){return (e&&e.message)||String(e)}}
@@ -1533,7 +1558,7 @@ async function prepOne(sym){
 async function nearOne(sym,pct,st){st={up:false,down:false,...(st||{})};const pr=await prepOne(sym),ev=[];if(!pr)return{ev,st};
   for(const x of pr.sides){const r=nearStep(!!st[x.d],x,!!pr.pos,pct);st[x.d]=r.fired;
     if(r.fire){const up=x.d==='up',dp=(Math.max(0,x.dist)*100).toFixed(2);
-      ev.push({kind:'near',sym,day:true,mode:'단타',t:pr.t,d:x.d,p:x.tp,key:`near|${sym}|${x.d}|${pr.t}`,
+      ev.push({kind:'near',sym,day:true,mode:'단타',t:pr.t,d:x.d,p:x.tp,px:pr.px,dist:x.dist,key:`near|${sym}|${x.d}|${pr.t}`,
         title:`${up?'🔵 ':'🟣 '}${nm(sym)} ${up?'롱':'숏'} 신호 임박`,body:`단타 · 15분봉이 ${pfmt(x.tp)} ${up?'위':'아래'}에서 닫히면 신호 · 지금 ${pfmt(pr.px)} (${dp}% 남음) · 거래량은 봉이 닫힐 때 확인`})}}
   return{ev,st}}
 window.chartNear=nearOne;
@@ -1543,7 +1568,7 @@ const nearSave=()=>{try{lsSet('btcNear',JSON.stringify(nearCfg));lsSet('btcNearS
 async function nearScan(){if(!alarmOn||!dayOn||!nearCfg.on||nearBusy)return;nearBusy=true;
   try{for(const sym of alarmCfg.syms){if(!alarmOn||!dayOn||!nearCfg.on)break;
       const r=await nearOne(sym,nearCfg.pct,nearSt[sym]);nearSt[sym]=r.st;
-      for(const e of r.ev){alarmLog.unshift({sym,day:true,mode:e.mode,t:e.t,kind:'near',d:e.d,p:e.p});alarmLog=alarmLog.slice(0,30);alarmNotify(e.title,e.body,e.key,e.d,{sym,day:true})}}
+      for(const e of r.ev){alarmLog.unshift({sym,day:true,mode:e.mode,t:e.t,kind:'near',d:e.d,p:e.p});alarmLog=alarmLog.slice(0,30);alarmNotify(e.title,e.body,e.key,e.d,{sym,day:true},e)}}
   }finally{nearBusy=false;nearSave();alarmSave();alarmDraw()}}
 // 변동성 알람: 15분 변동성 (BTC 맞춤) 점수가 기준(기본 90)을 위로 넘은 봉에서 알림. 방향은 알려 주지 않음.
 // 다시 알리려면 점수가 기준−10 아래로 내려갔다 와야 함. 백테스트(BTC 2019~2026): 90 넘을 때 하루 1번꼴, 다음 1시간 큰 움직임(상위 10%) 확률 36% (평소 10%), 움직임 1.55배. 봉 밀기·2017~19·코인 7개도 같음
@@ -1562,7 +1587,7 @@ const volaSave=()=>{try{lsSet('btcVola',JSON.stringify(volaCfg))}catch(e){}};
 async function volaScan(){if(!alarmOn||!volaCfg.on||volaBusy)return;volaBusy=true;
   try{for(const sym of alarmCfg.syms){if(!alarmOn||!volaCfg.on)break;
       for(const e of await volaOne(sym,volaCfg.t,1800)){if(alarmSeen.has(e.key))continue;alarmSeen.add(e.key);
-        alarmLog.unshift({sym,day:true,mode:e.mode,t:e.t,kind:'vola',d:null,p:e.p,sc:e.sc});alarmLog=alarmLog.slice(0,30);alarmNotify(e.title,e.body,e.key,null,{sym,day:true})}}
+        alarmLog.unshift({sym,day:true,mode:e.mode,t:e.t,kind:'vola',d:null,p:e.p,sc:e.sc});alarmLog=alarmLog.slice(0,30);alarmNotify(e.title,e.body,e.key,null,{sym,day:true},e)}}
   }finally{volaBusy=false;alarmSave();alarmDraw()}}
 // 알람 서버용 설정: 서버(server/alarm.json)는 폰 설정을 모르니, 감시 종목·알림 종류와 신호 계산에 쓰는 저장값(종목별 btcP.<종목>.btcCfg 등)을 묶어서 복사
 const SRV_LS=['btcCfg','btcAdxCfg','btcMa30','btcMa30d','btcSymStrat','btcSymChop','btcSymRisk','btcCalcAcct','btcTa'],SRV_LSP=/^btcP\.[A-Z0-9]+\.(btcCfg|btcAdxCfg|btcMa30|btcMa30d|btcTa)$/;
@@ -1637,7 +1662,7 @@ async function alarmScan(){
         if(e.kind==='exit'&&!alarmCfg.exit)continue;
         if((e.early&&alarmCfg.early===false)||(e.kind==='conf'&&alarmCfg.conf===false))continue; // 선진입·확정 알림을 꺼 두면 건너뜀
         alarmLog.unshift({sym,day,mode:e.mode,t:e.t,kind:e.kind,d:e.d,p:e.p,early:!!e.early,full:!!e.full,k:e.k,...(e.kind==='in'?{st:e.stop,sc:e.score,lev:e.acct.lev,seed:e.acct.seed,pos:e.pos,loss:e.loss,body:e.body}:{})});alarmLog=alarmLog.slice(0,30);
-        alarmNotify(e.title,e.body,e.key,e.d,{sym,day})}
+        alarmNotify(e.title,e.body,e.key,e.d,{sym,day},e)}
     }}finally{alarmBusy=false;alarmSave();jnSave();alarmDraw()}}
 function alarmTick(){if(!alarmOn)return;const P=ivSec(modeIv()),now=Date.now()/1000,lc=Math.floor(now/P)*P;
   if(alarmLast!==lc&&now-lc>=8){alarmLast=lc;alarmScan()}
@@ -2845,7 +2870,7 @@ function homeInit(skip){
   document.addEventListener('visibilitychange',homeTick);
   {const m=document.querySelector('meta[name=theme-color]'),c=document.body.classList,f=()=>{const v=c.contains('homeOn')&&!c.contains('setOn')?'#15181e':'#0b0e11';if(m&&m.content!==v)m.content=v};new MutationObserver(f).observe(document.body,{attributes:true,attributeFilter:['class']})} // 폰 맨 위 상태 줄 색도 홈 바탕과 같게
   if(skip){homeOn=true;homeOpen(false)}else homeOpen(true,true)}
-function toast(m){const t=$('toast');if(!t)return;t.textContent=m;t.classList.remove('tlong');t.style.background='';t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3000)}
+function toast(m){const t=$('toast');if(!t)return;t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3000)}
 // 맨 위 메뉴 바: 스크롤해도 종목과 함께 늘 보임. 화면 안 카드로 이동하거나 페이지·설정을 엶
 function menuGo(el){if(!el)return;if($('chartWrap').classList.contains('fs'))setFs(false);
   const y=el.getBoundingClientRect().top+scrollY-$('stick').offsetHeight-8;scrollTo({top:Math.max(0,y),behavior:'smooth'});
@@ -3442,7 +3467,7 @@ function init(){
   foldPages();slimInit();try{const per=lsGet('btcCompPer');if(per)$('compPer').value=per;const f=lsGet('btcCompFrom');if(f)$('compFrom').value=f;const ck=lsGet('btcCompKind');if(ck==='simple'||ck==='comp')$('compKind').value=ck;const t=lsGet('btcCompTo');if(t)$('compTo').value=t}catch(e){}
   ['compPer','compFrom','compTo','compKind'].forEach(id=>$(id).addEventListener('change',compTable));
   $('compPct').addEventListener('input',()=>{riskSet('a',$('compPct').value);compTable()});$('compSeed').addEventListener('input',compTable);$('compLev').addEventListener('input',compTable);$('compSize').addEventListener('input',compTable);$('compMode').addEventListener('change',compTable);compUi();
-  calcInit();{const t=$('toast');if(t)t.addEventListener('click',()=>{if(t.classList.contains('tlong'))t.hidden=true})}
+  calcInit();
   $('btSave').addEventListener('click',saveData);
   $('btCopy').addEventListener('click',copySummary);
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});$('tfTools').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)});['indTog','alarmTog'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)}));
@@ -3582,7 +3607,8 @@ function optUndo(){if(!optPrev||optPrev.sym!==symbol){$('optUndo').hidden=true;r
 (function optInit(){const r=$('optRun');if(!r)return;r.addEventListener('click',optRun);$('optApply').addEventListener('click',optApply);$('optUndo').addEventListener('click',optUndo);
   $('optTab').addEventListener('change',e=>{const i=e.target.closest('input[data-k]');if(i)optToggle(i.dataset.k,i.checked)})})();
 init();
-{const t=$('toast');if(t)t.addEventListener('click',()=>{const g=t._go;t.hidden=true;if(g)alarmGo(g.sym,g.day)})}
+{const t=$('toast');if(t)t.addEventListener('click',()=>{t.hidden=true})}
+alPopInit();
 // 알림을 누르면 sw.js가 열린 창에 알려 줌
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const m=e.data;if(m&&m.type==='alarmGo')alarmGo(m.sym,m.day)});
 }
