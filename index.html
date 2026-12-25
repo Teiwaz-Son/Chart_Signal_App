@@ -531,19 +531,27 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 @media(max-width:600px){.sheet .setbox{display:flex;flex-direction:column}.sheet .setbox>.cfgfoot{margin-top:auto}}
 .ptoff{display:none!important}
 /* 홈: 모드 카드 + 내 포지션 + 경제 일정 (차트 위, 메뉴 페이지 아래) */
-#homePage{position:fixed;inset:0;z-index:35;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;padding:max(10px,calc(env(safe-area-inset-top,0px) + 6px)) max(12px,env(safe-area-inset-right,0px)) calc(var(--botnav) + 16px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+/* 차트 화면(검정)과 한눈에 구분되게: 위는 노란 바탕에 큰 가격, 모드 카드는 꽉 찬 색 (스윙 남색 · 단타 주황). 롱·숏 신호 색(하늘·보라)과 겹치지 않는 색만 씀 */
+#homePage{--pl:max(16px,env(safe-area-inset-left,0px));--pr:max(16px,env(safe-area-inset-right,0px));position:fixed;inset:0;z-index:35;background:#14161f;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(var(--botnav) + 16px + env(safe-area-inset-bottom,0px))}
 body.homeOn{overflow:hidden}
-.homeIn{max-width:720px;margin:0 auto;display:grid;gap:10px}
-.homeTop{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;min-height:48px}.homeTop .symbtn{margin-right:auto}
-.homeTop b{font-family:var(--num);font-size:20px;font-variant-numeric:tabular-nums}.homeTop span.hchg{font-family:var(--num);font-size:14px}
-.homeC{display:block;width:100%;font:inherit;text-align:left;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer}
-.homeC:active{background:var(--in)}.homeC.hot{border-color:var(--dn)}
-.homeH{display:flex;align-items:center;gap:8px;margin-bottom:8px}.homeH b{font-size:18px}.homeH small{font-size:12px;color:var(--mute)}.homeC.mini .homeH b{font-size:15px}.homeC.mini .homeH{margin-bottom:4px}
-.homeTag{margin-left:auto;font-size:13px;font-weight:700;border-radius:6px;padding:2px 8px;background:var(--in);white-space:nowrap}.homeTag.up{background:#00e5ff;color:#0b0e11}.homeTag.down{background:#c13cff;color:#0b0e11}
-.homeLn{display:flex;justify-content:space-between;gap:12px;font-size:15px;font-variant-numeric:tabular-nums}.homeLn b{white-space:nowrap}.homeLn.sub{font-size:13px;color:var(--mute)}
-.homeF{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}.homeGo{color:var(--brand);font-size:14px;font-weight:700;white-space:nowrap}
+.homeHero{background:var(--brand);color:#14161f;padding:calc(env(safe-area-inset-top,0px) + 14px) var(--pr) 44px var(--pl)}
+.homeHero>div{max-width:720px;margin:0 auto}.homeIn{box-sizing:border-box;max-width:calc(720px + var(--pl) + var(--pr));margin:0 auto}
+.homeWord{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;font-weight:500}.homeWord b{font-size:15px;font-weight:800;letter-spacing:-.01em}
+#homeSym{padding-left:0;color:#14161f;font-size:17px;margin-top:8px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2314161f' stroke-width='2' fill='none'/%3E%3C/svg%3E")}#homeSym:active{background-color:rgba(0,0,0,.08)}
+.homePr{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px;font-family:var(--num);font-variant-numeric:tabular-nums}.homePr b{font-size:44px;line-height:1.05;font-weight:800;letter-spacing:-.03em}.homePr span{font-size:15px;font-weight:600}
+.homeIn{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:0 var(--pr) 0 var(--pl);margin-top:-28px}
+.homeC{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;word-break:keep-all;width:100%;font:inherit;text-align:left;color:#fff;background:#232736;border:0;border-radius:18px;padding:16px;cursor:pointer;align-self:stretch}
+.homeC:active{filter:brightness(1.12)}.homeC:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#homeSw,#homeDay{grid-column:1/-1}#homeSw{background:#3344b8}#homeDay{background:#b5421a}
+.homeC.mini{padding:14px}.homeC.hot{box-shadow:inset 0 0 0 2px var(--dn)}
+.homeH{display:flex;align-items:center;gap:10px;margin-bottom:8px}.homeH b{font-size:24px;line-height:1.2;font-weight:800;letter-spacing:-.02em}.homeH small{font-size:12px;color:rgba(255,255,255,.85)}.homeC.mini .homeH b{font-size:15px}.homeC.mini .homeH{margin-bottom:4px}
+.homeTag{margin-left:auto;font-size:13px;font-weight:700;border-radius:99px;padding:3px 10px;background:rgba(0,0,0,.28);white-space:nowrap}.homeTag.up,.homeTag.down{background:#fff;color:#14161f}.homeTag.up::before{content:"▲ "}.homeTag.down::before{content:"▼ "}
+.homeLn{display:flex;justify-content:space-between;gap:4px 12px;font-size:15px;font-variant-numeric:tabular-nums}.homeLn b{white-space:nowrap}.homeLn.sub{font-size:13px;color:rgba(255,255,255,.85)}.homeC.mini .homeLn{flex-wrap:wrap}.homeC.mini .homeLn.sub{color:#a9b0c0}
+.homeBody>.homeLn:first-child b{font-size:20px;line-height:1.15}
+.homeSp{display:block;position:relative;margin-top:10px}.homeSp svg{display:block;width:100%;height:52px}.homeSp small{position:absolute;left:0;top:-2px;font-size:11px;color:rgba(255,255,255,.85)}
+.homeF{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;font-size:12px;color:rgba(255,255,255,.85)}.homeGo{background:#fff;color:#14161f;border-radius:99px;padding:6px 14px;font-size:14px;font-weight:700;white-space:nowrap}
 #homeBtn{min-width:36px;margin-left:-6px}
-@media(min-width:901px){#homePage{padding-top:64px;padding-bottom:24px}}
+@media(min-width:901px){#homePage{padding-top:64px;padding-bottom:24px}.homeHero{padding-top:20px}}
 @media (orientation:landscape) and (max-height:520px){#homePage{padding-bottom:16px}}
 .evwarn{border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px;background:rgba(246,70,93,.14);border:1px solid var(--dn);color:var(--ink)}
 .evwarn>div+div{margin-top:6px;padding-top:6px;border-top:1px solid rgba(246,70,93,.3)}.evwarn b{display:block;color:var(--dn);font-size:14px}.evwarn small{display:block;color:var(--ink);font-size:12px;margin-top:2px}
@@ -1027,10 +1035,14 @@ body.homeOn{overflow:hidden}
 </div>
 
 <main id="homePage" aria-label="홈">
+  <div class="homeHero"><div>
+    <div class="homeWord"><b>Chart Signal</b><span id="homeDate"></span></div>
+    <button id="homeSym" class="symbtn" type="button" aria-haspopup="dialog" title="종목 바꾸기"><span id="homeSymT">비트코인 BTC</span></button>
+    <div class="homePr"><b id="homePx">—</b><span id="homeChg"></span></div>
+  </div></div>
   <div class="homeIn">
-    <div class="homeTop"><button id="homeSym" class="symbtn" type="button" aria-haspopup="dialog" title="종목 바꾸기"><span id="homeSymT">비트코인 BTC</span></button><b id="homePx">—</b><span class="hchg" id="homeChg"></span></div>
-    <button type="button" class="homeC" id="homeSw"><span class="homeH"><b>스윙</b><small>일봉 · 몇 달~몇 년</small><span class="homeTag">계산 중…</span></span><span class="homeBody"></span><span class="homeF"><span class="homeAl"></span><span class="homeGo">차트 ›</span></span></button>
-    <button type="button" class="homeC" id="homeDay"><span class="homeH"><b>단타</b><small>15분봉 · 반나절 안팎</small><span class="homeTag">계산 중…</span></span><span class="homeBody"></span><span class="homeF"><span class="homeAl"></span><span class="homeGo">차트 ›</span></span></button>
+    <button type="button" class="homeC" id="homeSw"><span class="homeH"><b>스윙</b><small>일봉 · 몇 달~몇 년</small><span class="homeTag">계산 중…</span></span><span class="homeBody"></span><span class="homeSp" hidden></span><span class="homeF"><span class="homeAl"></span><span class="homeGo">차트 ›</span></span></button>
+    <button type="button" class="homeC" id="homeDay"><span class="homeH"><b>단타</b><small>15분봉 · 반나절 안팎</small><span class="homeTag">계산 중…</span></span><span class="homeBody"></span><span class="homeSp" hidden></span><span class="homeF"><span class="homeAl"></span><span class="homeGo">차트 ›</span></span></button>
     <button type="button" class="homeC mini" id="homePosBox"><span class="homeH"><b>내 포지션</b></span><span id="homePos"></span></button>
     <button type="button" class="homeC mini" id="homeEvBox"><span class="homeH"><b>경제 일정</b></span><span id="homeEv"></span></button>
   </div>
@@ -1048,7 +1060,7 @@ body.homeOn{overflow:hidden}
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=9"></script>
-<script src="app.js?v=182"></script>
+<script src="app.js?v=183"></script>
 <script src="econ.js?v=1"></script>
 
 </html>

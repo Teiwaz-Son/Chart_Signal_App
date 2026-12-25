@@ -2807,9 +2807,14 @@ async function homeLoad(){if(homeBusy||!bars.length)return;const day=!dayOn,key=
     if(!k||!dd){homeEr={key,at:Date.now()};return}
     const now=Date.now(),B=k.filter(x=>x[6]<now).map(toBar),D=dd.filter(x=>x[6]<now).map(toBar);let a=null;
     if(B.length>=80){const g=daily;try{daily=D;a=day?dayAnalyse(B):analyse(B)}finally{daily=g}}
-    homeAn={key,sym,day,a}}
+    homeAn={key,sym,day,a,B}}
   catch(e){homeEr={key,at:Date.now()}}finally{homeBusy=false;homeDraw()}}
 const homeEl=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+// 카드 안 작은 가격 선: 스윙은 최근 1년(일봉), 단타는 최근 2일(15분봉). 점선은 지금 신호의 진입가
+function homeSpark(box,day,B,en){const P=(B||[]).slice(day?-192:-365).map(b=>b.c);box.hidden=P.length<2;if(box.hidden)return;
+  const k=P.length+'|'+P[0]+'|'+P[P.length-1]+'|'+en;if(box.dataset.k===k)return;box.dataset.k=k;
+  const V=en==null?P:P.concat(en),lo=Math.min(...V),hi=Math.max(...V),y=v=>(49-(v-lo)/(hi-lo||1)*34).toFixed(1),L=P.map((v,i)=>`${(i/(P.length-1)*300).toFixed(1)},${y(v)}`).join(' ');
+  box.innerHTML=`<svg viewBox="0 0 300 52" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,52 ${L} 300,52" fill="#fff" fill-opacity=".16"/><polyline points="${L}" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${en==null?'':`<line x1="0" x2="300" y1="${y(en)}" y2="${y(en)}" stroke="#fff" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>`}</svg><small>${day?'최근 2일':P.length<365?'상장 뒤':'최근 1년'}${en==null?'':' · 점선 진입가'}</small>`}
 function homeCard(day){const box=$(day?'homeDay':'homeSw'),mine=day===dayOn,o=!mine&&homeAn&&homeAn.sym===symbol&&homeAn.day===day?homeAn:null,a=mine?lastAn:o&&o.a;
   const lp=bars.length?bars[bars.length-1].c:null,tag=box.querySelector('.homeTag'),bd=box.querySelector('.homeBody'),L=[];
   const when=t=>{const d=new Date(t*1000);return day?`${p2(d.getUTCMonth()+1)}/${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())} 봉`:`${d.getUTCFullYear()}/${p2(d.getUTCMonth()+1)}/${p2(d.getUTCDate())}`},nmD=d=>d==='up'?'롱':'숏';
@@ -2819,19 +2824,20 @@ function homeCard(day){const box=$(day?'homeDay':'homeSw'),mine=day===dayOn,o=!m
   else{const T=a.trades.filter(x=>!x.res),done=a.trades.filter(x=>x.res).sort((x,y)=>y.xt-x.xt)[0];
     if(T.length){const ds=new Set(T.map(x=>x.d));tx=ds.size>1?'롱·숏 신호 중':nmD(T[0].d)+' 신호 중';cl=ds.size>1?'':T[0].d;
       T.slice().reverse().forEach(x=>{const m=lp==null?null:(x.d==='up'?1:-1)*(lp-x.en)/x.en*100;
-        L.push([`${x.k==='bo'?BO_D+'일 돌파 롱':x.k==='vb'?'변동성 돌파 롱':nmD(x.d)} 진입 ${pfmt(x.en)}`,m==null?'':jnSign(m,2)+'%',m==null?'':m>=0?'var(--up)':'var(--dn)']);
+        L.push([`${x.k==='bo'?BO_D+'일 돌파 롱':x.k==='vb'?'변동성 돌파 롱':nmD(x.d)} 진입 ${pfmt(x.en)}`,m==null?'':jnSign(m,2)+'%']);
         L.push([`${when(x.t)}${x.st!=null?` · ${day?'손절·이탈선':SW_MA+'일선'} ${pfmt(x.st)}`:''}`])})}
     else{tx='신호 대기';
       if(!day)L.push([a.sw.wait?`트릭스 ${nmD(a.sw.wait)} 신호가 났고, 진입 조건이 맞길 기다려요`:a.sw.has?'다음 트릭스 신호를 기다려요':'일봉이 모자라 아직 신호가 없어요']);
       else{const N=a.next.filter(x=>x.p!=null);if(!N.length)L.push(['지금은 진입 조건에 맞는 방향이 없어요']);N.forEach(x=>L.push([`${x.lab||nmD(x.d)} · 15분봉이 ${pfmt(x.p)} ${x.d==='up'?'위':'아래'}에서 닫히면`]));if(N.length)L.push(['추세·거래량 같은 다른 조건도 맞아야 신호가 나요'])}
-      if(done)L.push([`지난 신호 ${nmD(done.d)} · ${when(done.xt)} 정리`,jnSign(rOf(done))+'R',rOf(done)>=0?'var(--up)':'var(--dn)'])}}
+      if(done)L.push([`지난 신호 ${nmD(done.d)} · ${when(done.xt)} 정리`,jnSign(rOf(done))+'R'])}}
   tag.textContent=tx;tag.className='homeTag '+cl;
-  bd.replaceChildren(...L.map(([l,v,c],i)=>{const e=homeEl('span','homeLn'+(i?' sub':''));e.append(homeEl('span','',l));if(v){const b=homeEl('b','',v);b.style.color=c;e.append(b)}return e}));
-  box.querySelector('.homeAl').textContent=!alarmOn?'🔕 알람 꺼짐':mine?`🔔 ${day?'단타':'스윙'} 신호 알람 켜짐`:`🔕 알람은 지금 ${dayOn?'단타':'스윙'}만 검사 · 들어가면 바뀜`;
+  bd.replaceChildren(...L.map(([l,v],i)=>{const e=homeEl('span','homeLn'+(i?' sub':''));e.append(homeEl('span','',l));if(v){e.append(homeEl('b','',v))}return e}));
+  {const T=a&&a.trades.filter(x=>!x.res).pop();homeSpark(box.querySelector('.homeSp'),day,a?(mine?SB():o.B):null,T?T.en:null)}
+  box.querySelector('.homeAl').textContent=!alarmOn?'🔕 알람 꺼짐':mine?`🔔 ${day?'단타':'스윙'} 신호 알람 켜짐`:`🔕 알람은 지금 ${dayOn?'단타':'스윙'}만`;
   let iv=modeIv();if(mine)iv=interval;else{const v=lsGet(day?'btcIvD':'btcIvS');iv=IVS.some(x=>x[0]===v)?v:day?'15m':'1d'}
   box.querySelector('.homeGo').textContent=`${ivNm(iv)}봉 차트 ›`}
 function homeDraw(){if(!homeOn)return;
-  $('homeSymT').textContent=$('symBtnT').textContent;const px=$('px').textContent;$('homePx').textContent=px;$('homeChg').textContent=$('chg').textContent;$('homeChg').style.color=$('chg').style.color;
+  $('homeSymT').textContent=$('symBtnT').textContent;const px=$('px').textContent;$('homePx').textContent=px;$('homeChg').textContent=$('chg').textContent;{const d=new Date();$('homeDate').textContent=`${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일`}
   homeCard(false);homeCard(true);
   const pb=$('homePos');pb.replaceChildren();
   if(!pos.length)pb.append(homeEl('span','homeLn sub','들고 있는 포지션이 없어요'));
@@ -2850,6 +2856,7 @@ function homeInit(skip){
   $('homeSym').addEventListener('click',()=>symOpen(true));$('homeBtn').addEventListener('click',()=>homeOpen(true));
   $('homePosBox').addEventListener('click',()=>{ptSet('pgJournal','pos',true);pgOpen('pgJournal')});$('homeEvBox').addEventListener('click',()=>pgOpen('pgMkt'));
   document.addEventListener('visibilitychange',homeTick);
+  {const m=document.querySelector('meta[name=theme-color]'),c=document.body.classList,f=()=>{const v=c.contains('homeOn')&&!c.contains('setOn')?'#fcd535':'#0b0e11';if(m&&m.content!==v)m.content=v};new MutationObserver(f).observe(document.body,{attributes:true,attributeFilter:['class']})} // 폰 맨 위 상태 줄 색: 홈이 보일 때만 노랑
   if(skip){homeOn=true;homeOpen(false)}else homeOpen(true,true)}
 function toast(m){const t=$('toast');if(!t)return;t.textContent=m;t.classList.remove('tlong');t.style.background='';t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3000)}
 // 맨 위 메뉴 바: 스크롤해도 종목과 함께 늘 보임. 화면 안 카드로 이동하거나 페이지·설정을 엶
