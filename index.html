@@ -77,9 +77,13 @@ h1{font-size:13px;line-height:1.3;margin:0 0 6px 2px;font-weight:400;color:var(-
 .taleg{position:absolute;left:6px;z-index:4;font-size:11px;line-height:1.3;font-variant-numeric:tabular-nums;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg);pointer-events:none;max-width:calc(100% - 100px)}
 .taleg[hidden]{display:none}
 .tabox #taQ{display:block;width:100%;margin:6px 0;font:inherit;font-size:16px;color:var(--ink);background:var(--in);border:1px solid transparent;border-radius:10px;min-height:40px;padding:0 12px;text-align:left}
-.tatabs{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px}
+.tatabs{display:flex;gap:4px;margin:0;overflow-x:auto;scrollbar-width:none}.tatabs::-webkit-scrollbar{display:none}
+.tatabs button{flex:none}
 .tatabs button{font-size:13px;min-height:32px;padding:0 10px}
-#taList{max-height:min(60vh,520px);overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--hair)}
+#taList{border-top:1px solid var(--hair)}
+#setTabs{position:sticky;top:var(--stt);z-index:3;background:var(--panel)}
+#taHead{background:var(--bg)}
+@media(min-height:560px){#taHead{position:sticky;top:calc(var(--stt) + 41px);z-index:2}}
 .tarow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--hair)}
 .tarow label{flex:1;display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer;min-width:0}
 .tarow .nm{display:flex;flex-direction:column;min-width:0}
@@ -240,13 +244,13 @@ button:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 .saverow p{flex-basis:100%;margin:0}
 
 /* ── 설정: 휴대폰에선 아래에서 올라오는 시트 ── */
-#setPage{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);overflow-y:auto;padding:16px}
+#setPage{--stt:-16px;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);overflow-y:auto;padding:16px}
 .setbox{max-width:560px;margin:0 auto;background:var(--panel);border-radius:16px;padding:14px 16px 18px}
 .cfgfoot{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;margin:16px -16px -18px;padding:10px 16px max(12px,env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);border-radius:0 0 16px 16px}
 .cfgfoot .live{flex:1;min-width:0}
 .cfgfoot .btn[disabled]{opacity:.45;cursor:default}
 .sethead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:18px}
-@media(max-width:600px){#setPage{padding:36px 0 0}.setbox{border-radius:16px 16px 0 0;min-height:calc(100% - 0px);padding-bottom:max(24px,env(safe-area-inset-bottom))}}
+@media(max-width:600px){#setPage{--stt:-36px;padding:36px 0 0}.setbox{border-radius:16px 16px 0 0;min-height:calc(100% - 0px);padding-bottom:max(24px,env(safe-area-inset-bottom))}}
 #cfgSw h3,#cfgDay h3,#cfgI h3,.setbox h3{font-size:13px;color:var(--mute);font-weight:500;margin:18px 0 6px;padding-top:0;border-top:0}
 .cfgrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;font-size:14px;border-bottom:1px solid var(--hair)}
 .cfgrow.chg>span:first-child{color:var(--warn)}
@@ -873,19 +877,18 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
     <h3>차트에 표시 <span class="live">누르면 바로 켜지고 꺼져요</span></h3>
     <div class="indtog" id="indTog">
       <button data-a="ma30" id="ma30Btn" aria-pressed="true" title="단타 이평 필터 켜기·끄기. 켜면 일봉 이평선 위 롱만·아래 숏만(너무 멀면 건너뜀). 값은 ⚙ 설정 > 단타">이평 필터</button>
-      <button data-a="adx" id="adxBtn" aria-pressed="true" title="차트 아래에 추세 힘(ADX)과 +DI·−DI 선. 노란 점선 20 이상이면 진입 허용">ADX</button>
       <button data-a="scp" id="scpBtn" aria-pressed="true" title="단타 15분봉에서 차트 아래에 롱·숏 진입 점수 선. 노란 점선(선진입 기준)과 초록 점선(100, 확정). 마지막 봉은 지금 가격으로 계속 바뀜">신호 점수</button>
       <button data-a="vp" id="vpBtn" aria-pressed="true" title="캔들마다 거래가 가장 많았던 가격에 흰 선">최대 거래 가격</button>
       <button data-a="mpoc" id="mpBtn" aria-pressed="true" title="직전 달(월봉)에 거래가 가장 많았던 가격(POC)에 청록 점선. 이번 달 내내 같은 값. 참고용 (신호에는 안 씀)">월봉 POC</button>
-      <button data-a="ma" id="maBtn" aria-pressed="false" title="이평선 보이기·숨기기 (설정은 ⚙ 설정)">이평선</button>
-      <button data-a="net" id="netBtn" aria-pressed="false" title="고른 이동평균들을 겹쳐 그린 그물망">그물망</button>
       <button data-a="hm" id="hmBtn" aria-pressed="false" title="캔들 안에서 가격대별 거래량을 색으로">히트맵</button>
     </div>
     <h3 id="taHd">보조지표</h3>
     <div class="netcfg tabox">
       <div class="np"><span class="live">체크하면 바로 차트에 올라가요 · ⚙ 로 설정값 바꾸기</span> <b id="taCnt" class="live"></b></div>
+      <div id="taHead">
       <input id="taQ" type="search" placeholder="지표 검색 (예: RSI, 볼린저, 일목)" autocomplete="off" spellcheck="false">
       <div class="tabs tatabs" id="taTabs" role="group" aria-label="지표 묶음"></div>
+      </div>
       <div id="taList"></div>
     </div>
     <!-- 보조지표 목록의 ADX·이평선·그물망 줄에서 ⚙ 를 누르면 그 줄 아래로 옮겨 가는 설정 칸들 -->
@@ -905,6 +908,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
         <label>시작 <input id="netStart" inputmode="numeric"></label>
         <label>간격 <input id="netStep" inputmode="numeric"></label>
         <label>개수 <input id="netCount" inputmode="numeric"></label>
+        <button class="btn2" id="netReset" type="button">기본값</button>
       </div>
     </div>
     </div>
@@ -1019,7 +1023,7 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=9"></script>
-<script src="app.js?v=180"></script>
+<script src="app.js?v=181"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
