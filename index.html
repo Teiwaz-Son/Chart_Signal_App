@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://coin-images.coingecko.com https://assets.coingecko.com; connect-src 'self' https://api.exchange.coinbase.com https://data-api.binance.vision https://api.binance.com wss://data-stream.binance.vision https://fapi.binance.com wss://fstream.binance.com https://cryptocurrency.cv https://api.coingecko.com https://api.coinpaprika.com https://api.alternative.me; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://coin-images.coingecko.com https://assets.coingecko.com; connect-src 'self' https://api.exchange.coinbase.com https://data-api.binance.vision https://api.binance.com wss://data-stream.binance.vision https://fapi.binance.com wss://fstream.binance.com https://cryptocurrency.cv https://api.coingecko.com https://api.coinpaprika.com https://api.alternative.me; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Chart Signal</title>
@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Chart Signal">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link href="vendor/pretendard/pretendard.css" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -531,26 +532,29 @@ body:not(.helpOn) .help,body:not(.helpOn) #setPage .rnote,body:not(.helpOn) .cfg
 @media(max-width:600px){.sheet .setbox{display:flex;flex-direction:column}.sheet .setbox>.cfgfoot{margin-top:auto}}
 .ptoff{display:none!important}
 /* 홈: 모드 카드 + 내 포지션 + 경제 일정 (차트 위, 메뉴 페이지 아래) */
-/* 차트 화면(검정)과 구분되게 위는 노란 바탕에 큰 가격. 색은 노랑 하나만 쓰고, 카드에는 방향·손익·진입가만 (Son: 깔끔하고 간결하게) */
-#homePage{--pl:max(20px,env(safe-area-inset-left,0px));--pr:max(20px,env(safe-area-inset-right,0px));--sub:#a9b0c0;position:fixed;inset:0;z-index:35;background:#14161f;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(var(--botnav) + 16px + env(safe-area-inset-bottom,0px))}
+/* 홈 = 어두운 지갑 (Son이 고른 시안 5): 맨 위 내 포지션 손익, 큰 스윙·단타 버튼(마지막에 쓴 모드가 노랑), 관심 종목의 신호 목록 */
+#homePage{--up:#2fd39a;--dn:#ff6b78;--sub:#aab1be;--pl:max(20px,env(safe-area-inset-left,0px));--pr:max(20px,env(safe-area-inset-right,0px));font-family:"Pretendard Variable","Noto Sans KR",system-ui,sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all;position:fixed;inset:0;z-index:35;background:#15181e;color:#f5f6f8;overflow-y:auto;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 14px) 0 calc(var(--botnav) + 20px + env(safe-area-inset-bottom,0px))}
 body.homeOn{overflow:hidden}
-.homeHero{background:var(--brand);color:#14161f;padding:calc(env(safe-area-inset-top,0px) + 20px) var(--pr) 28px var(--pl)}
-.homeHero>div{max-width:720px;margin:0 auto}.homeIn{box-sizing:border-box;max-width:calc(720px + var(--pl) + var(--pr));margin:0 auto}
-#homeSym{padding-left:0;color:#14161f;font-size:17px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2314161f' stroke-width='2' fill='none'/%3E%3C/svg%3E")}#homeSym:active{background-color:rgba(0,0,0,.08)}
-.homePr{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 12px;font-family:var(--num);font-variant-numeric:tabular-nums}.homePr b{font-size:44px;line-height:1.05;font-weight:800;letter-spacing:-.03em}.homePr span{font-size:17px;font-weight:600}
-.homeIn{display:grid;gap:12px;padding:20px var(--pr) 0 var(--pl)}
-.homeC,.homeR{font:inherit;color:#fff;border:0;width:100%;text-align:left;cursor:pointer;word-break:keep-all;font-variant-numeric:tabular-nums}
-.homeC{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;background:#232736;border-radius:16px;padding:18px 18px 16px}
-.homeC:active,.homeR:active{filter:brightness(1.2)}.homeC:focus-visible,.homeR:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
-.homeC>b{font-size:20px;font-weight:700}.homeC>b svg{vertical-align:-2px;margin-left:6px;color:var(--sub)}
-.homeV{font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.02em;text-align:right}.homeV.wait{font-size:18px;font-weight:500;letter-spacing:0;color:var(--sub)}
-.homeS{font-size:14px;color:var(--sub)}.homeS+.homeS{text-align:right}
-.homeSp{grid-column:1/-1;margin-top:12px}.homeSp svg{display:block;width:100%;height:44px}
-.homeR{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:48px;padding:0 18px;background:none;font-size:15px}.homeR span{color:var(--sub);white-space:nowrap}.homeR b{font-weight:600;text-align:right}
-.homeR+.homeR{border-top:1px solid #2b3040}
-.homeRs{display:grid}
+.homeIn{box-sizing:border-box;max-width:calc(640px + var(--pl) + var(--pr));margin:0 auto}
+.homeIn button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;text-align:left;cursor:pointer}
+.homeIn button:focus-visible{outline:3px solid var(--brand);outline-offset:2px;border-radius:12px}
+.homeTop{display:flex;align-items:flex-start;padding:0 calc(var(--pr) - 11px) 0 var(--pl)}
+.homeTop #homePosBox{flex:1;min-width:0;padding-top:10px}.homeTop .homeI{display:grid;place-items:center;width:44px;height:44px;flex:none}
+.homeTop small{display:block;font-size:16px;line-height:1.5;font-weight:600;color:var(--sub)}
+#homePos{display:block;font-size:42px;line-height:1.15;font-weight:700;letter-spacing:-.04em;margin-top:6px}#homePos i{font-style:normal;font-size:22px;font-weight:600;letter-spacing:-.01em;color:var(--sub)}#homePos.none{font-size:34px}
+#homePosS{display:block;font-size:15px;font-weight:550;margin-top:6px;color:var(--sub)}
+#homeEvBox{display:flex;width:calc(100% - var(--pl) - var(--pr));margin:18px var(--pr) 0 var(--pl)!important;padding:12px 16px!important;border-radius:14px;background:#3a2027!important;color:#ffb3ba!important;font-size:15px!important;font-weight:600!important;justify-content:space-between;gap:12px}#homeEvBox[hidden]{display:none}
+.homeM{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:24px var(--pr) 0 var(--pl)}
+.homeM button{height:158px;border-radius:20px;padding:18px;display:flex;flex-direction:column;background:#252a34;transition:transform .12s}.homeM button:active{transform:scale(.97)}
+.homeM button span{display:flex;justify-content:space-between;align-items:center}.homeM button b{font-size:22px;line-height:1.4;font-weight:750;letter-spacing:-.02em;margin-top:auto}.homeM button em{font-style:normal;font-size:15px;line-height:1.5;font-weight:550;color:#b9c0cc}
+.homeM button.on{background:var(--brand);color:#15181e}.homeM button.on em{color:#15181e}
+.homeW{display:flex;justify-content:space-between;align-items:baseline;padding:26px var(--pr) 4px var(--pl)}.homeW b{font-size:18px;font-weight:700;letter-spacing:-.02em}.homeW small{font-size:14px;font-weight:500;color:var(--sub)}
+.homeIn .homeK{display:grid;width:100%;grid-template-columns:40px minmax(0,1fr) 72px 88px;gap:12px;align-items:center;min-height:74px;padding:0 var(--pr) 0 var(--pl)}.homeK:active{background:#1e222b!important}
+.homeK .ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#3a4150;font-size:17px;font-weight:700}.homeK img{width:40px;height:40px;display:block}
+.homeK b{display:block;font-size:16px;line-height:1.4;font-weight:650;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.homeK small{display:block;font-size:13px;line-height:1.4;font-weight:500;color:#9aa3b2}.homeK .v{text-align:right}.homeK svg{display:block;width:72px;height:34px}
+.homeNo{padding:14px var(--pr) 14px var(--pl);font-size:15px;color:var(--sub)}
 #homeBtn{min-width:36px;margin-left:-6px}
-@media(min-width:901px){#homePage{padding-top:64px;padding-bottom:24px}.homeHero{padding-top:20px}}
+@media(min-width:901px){#homePage{padding-top:64px;padding-bottom:24px}}
 @media (orientation:landscape) and (max-height:520px){#homePage{padding-bottom:16px}}
 .evwarn{border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px;background:rgba(246,70,93,.14);border:1px solid var(--dn);color:var(--ink)}
 .evwarn>div+div{margin-top:6px;padding-top:6px;border-top:1px solid rgba(246,70,93,.3)}.evwarn b{display:block;color:var(--dn);font-size:14px}.evwarn small{display:block;color:var(--ink);font-size:12px;margin-top:2px}
@@ -1034,14 +1038,13 @@ body.homeOn{overflow:hidden}
 </div>
 
 <main id="homePage" aria-label="홈">
-  <div class="homeHero"><div>
-    <button id="homeSym" class="symbtn" type="button" aria-haspopup="dialog" title="종목 바꾸기"><span id="homeSymT">비트코인 BTC</span></button>
-    <div class="homePr"><b id="homePx">—</b><span id="homeChg"></span></div>
-  </div></div>
   <div class="homeIn">
-    <button type="button" class="homeC" id="homeSw"><b>스윙<i></i></b><span class="homeV wait">계산 중</span><span class="homeS"></span><span class="homeS"></span><span class="homeSp" hidden></span></button>
-    <button type="button" class="homeC" id="homeDay"><b>단타<i></i></b><span class="homeV wait">계산 중</span><span class="homeS"></span><span class="homeS"></span><span class="homeSp" hidden></span></button>
-    <div class="homeRs"><button type="button" class="homeR" id="homePosBox"><span>내 포지션</span><b id="homePos"></b></button><button type="button" class="homeR" id="homeEvBox"><span id="homeEvT">다음 일정</span><b id="homeEv"></b></button></div>
+    <div class="homeTop"><button type="button" id="homePosBox"><small>내 포지션</small><span id="homePos" class="none">없음</span><span id="homePosS"></span></button>
+      <button type="button" class="homeI" id="homeSym" aria-label="종목 찾기" title="종목 찾기"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.2 16.2 21 21"/></svg></button><button type="button" class="homeI" id="homeAl" aria-label="알람" title="알람"></button></div>
+    <button type="button" id="homeEvBox" hidden></button>
+    <div class="homeM"><button type="button" id="homeSw"><span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/></svg><svg viewBox="0 0 8 14" width="8" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></span><b>스윙</b><em></em></button><button type="button" id="homeDay"><span><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></svg><svg viewBox="0 0 8 14" width="8" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></span><b>단타</b><em></em></button></div>
+    <div class="homeW"><b>관심 종목</b><small id="homeMd"></small></div>
+    <div id="homeList"></div>
   </div>
 </main>
 <nav class="botnav" id="menuBar" aria-label="메뉴">
@@ -1057,7 +1060,7 @@ body.homeOn{overflow:hidden}
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=9"></script>
-<script src="app.js?v=183"></script>
+<script src="app.js?v=184"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
