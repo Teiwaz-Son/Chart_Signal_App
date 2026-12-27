@@ -15,7 +15,9 @@ function win(a,n,f){const o=Array(a.length).fill(null);if(n<1)return o;for(let i
 const wma=(a,n)=>{const d=n*(n+1)/2;return win(a,n,w=>{let s=0;for(let j=0;j<n;j++)s+=w[j]*(j+1);return s/d})};
 const sum=(a,n)=>win(a,n,w=>w.reduce((s,v)=>s+v,0));
 const stdev=(a,n)=>win(a,n,w=>{const m=w.reduce((s,v)=>s+v,0)/n;return Math.sqrt(w.reduce((s,v)=>s+(v-m)**2,0)/n)});
-const hh=(a,n)=>win(a,n,w=>Math.max(...w)),ll=(a,n)=>win(a,n,w=>Math.min(...w));
+// n봉 최고(g=1)·최저(g=-1): 후보만 남겨 두고 한 번에 훑음 (기간이 길어도 빠름). 구간에 빈 값이 있으면 null
+function ext(a,n,g){const o=Array(a.length).fill(null);if(n<1)return o;const q=[];let h=0,bad=-1;for(let i=0;i<a.length;i++){const v=a[i];if(N(v)){bad=i;q.length=h=0;continue}while(q.length>h&&(a[q[q.length-1]]-v)*g<=0)q.pop();q.push(i);if(q[h]<=i-n)h++;if(i-n>=bad&&i>=n-1)o[i]=a[q[h]]}return o}
+const hh=(a,n)=>ext(a,n,1),ll=(a,n)=>ext(a,n,-1);
 const linreg=(a,n,off=0)=>win(a,n,w=>{let sx=0,sy=0,sxy=0,sxx=0;for(let j=0;j<n;j++){sx+=j;sy+=w[j];sxy+=j*w[j];sxx+=j*j}const d=n*sxx-sx*sx,sl=d?(n*sxy-sx*sy)/d:0,ic=(sy-sl*sx)/n;return ic+sl*(n-1-off)});
 const chg=(a,n=1)=>z((x,y)=>x-y,a,sh(a,n));
 const cum=a=>{let s=0;return a.map(v=>N(v)?null:(s+=v))};

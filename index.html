@@ -100,6 +100,14 @@ h1{font-size:13px;line-height:1.3;margin:0 0 6px 2px;font-weight:400;color:var(-
 .tacol i{width:16px;height:16px;border-radius:4px;flex:none}
 .taedit .tacol input[type=color]{position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0;cursor:pointer}
 .tacol:focus-within{outline:2px solid var(--brand);outline-offset:1px}
+/* 이 차트에 맞는 값 찾기 (⚙ 칸 안) */
+.tafind{flex-basis:100%;min-width:0;border-top:1px solid var(--line);margin-top:4px;padding-top:10px;font-size:14px}
+.tafind .live{margin:8px 0 0;line-height:1.5}.tafind .live.tfwarn{color:var(--warn)}
+.tfnrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px}.tfnrow span.live{margin:0}
+.tafind select{font-size:14px;max-width:100%}
+.tfhead{margin:14px 0 0;font-size:15px;line-height:1.5}.tfgrade{font-size:13px;white-space:nowrap}
+.tafind .tab th:first-child,.tafind .tab td:first-child{min-width:6em;word-break:keep-all}
+.tfck{list-style:none;margin:10px 0 0;padding:0;font-size:13px;line-height:1.7}
 /* ── 차트 ── */
 #chartWrap{display:flex;flex-direction:column;min-width:0}
 #chart{touch-action:pan-y;-webkit-user-select:none;user-select:none;position:relative;height:min(58vh,560px);min-height:320px;background:var(--bg);border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);overflow:hidden}
@@ -926,7 +934,7 @@ body.homeOn{overflow:hidden}
     </div>
     <h3 id="taHd">보조지표</h3>
     <div class="netcfg tabox">
-      <div class="np"><span class="live">체크하면 바로 차트에 올라가요 · ⚙ 로 설정값 바꾸기</span> <b id="taCnt" class="live"></b></div>
+      <div class="np"><span class="live">체크하면 바로 차트에 올라가요 · ⚙ 로 설정값 바꾸기 · 이 차트에 맞는 값 찾기</span> <b id="taCnt" class="live"></b></div>
       <div id="taHead">
       <input id="taQ" type="search" placeholder="지표 검색 (예: RSI, 볼린저, 일목)" autocomplete="off" spellcheck="false">
       <div class="tabs tatabs" id="taTabs" role="group" aria-label="지표 묶음"></div>
@@ -1082,8 +1090,9 @@ body.homeOn{overflow:hidden}
 </nav>
 
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
-<script src="ta.js?v=9"></script>
-<script src="app.js?v=186"></script>
+<script src="ta.js?v=10"></script>
+<script src="taopt.js?v=1"></script>
+<script src="app.js?v=187"></script>
 <script src="econ.js?v=1"></script>
 
 </html>

@@ -3347,7 +3347,7 @@ function taListDraw(){const el=$('taList');if(!el||!window.TA)return;const q=$('
     if(taEdit===x.id&&x.p.length){const p=st?st.p:taDef(x),box=document.createElement('div');box.className='taedit';if(x.id==='trix'){const n=document.createElement('p');n.className='live';n.textContent=interval==='1d'?'이 값이 스윙 신호에도 쓰여요. 스윙은 일봉에서 이 지표의 매수·매도 화살표를 신호로 써요. 지표를 꺼도 신호는 이 값으로 계속 나와요. 단기이동평균을 500보다 크게 하면 일봉 수가 모자라 스윙 신호가 거의 안 나오거나 부정확해요.':`이 값은 ${ivNm(interval)}봉 차트에만 쓰여요. 스윙 신호는 일봉에서 정한 값(지금 ${SW_N} / ${SW_G})을 써요.`;box.append(n)}
       if(TA_ML.has(x.id))taLines(box,x,st||taNew(x,false));
       else x.p.forEach(q=>{const l=document.createElement('label');l.textContent=q.l+' ';const i=document.createElement('input');i.inputMode='decimal';i.value=p[q.k];i.dataset.pk=q.k;i.dataset.id=x.id;l.append(i);box.append(l)});
-      const r=document.createElement('button');r.type='button';r.className='btn2';r.dataset.def=x.id;r.textContent='기본값';box.append(r);el.append(box)}});
+      const r=document.createElement('button');r.type='button';r.className='btn2';r.dataset.def=x.id;r.textContent='기본값';box.append(r);tfBox(box,x);el.append(box)}});
   taSync();sp.scrollTop=py}
 // 묶음·검색을 바꾸면 목록 첫 줄부터 (검색 칸이 위에 붙어 있을 만큼 내려와 있을 때만)
 function taTop(){const sp=$('setPage'),d=$('taList').getBoundingClientRect().top-$('taHead').getBoundingClientRect().bottom;if(d<0)sp.scrollTop+=d}
@@ -3381,10 +3381,89 @@ function taInit(){if(!window.TA)return;taLoad();
     const g=e.target.closest('[data-gear]'),d=e.target.closest('[data-def]');
     if(g){taEdit=taEdit===g.dataset.gear?null:g.dataset.gear;taListDraw();return}
     if(d){const x=TA.byId(d.dataset.def),s=taOf(x.id);if(s){s.p=taDef(x);delete s.u;if(s.ls)s.ls=taLsFix(x,{p:s.p});taSave();if(x.id==='trix'&&interval==='1d')trixChanged();if(s.on)taDraw()}taListDraw()}});
+  L.addEventListener('click',tfClick);L.addEventListener('change',tfPick);
   const pick=e=>{const c=e.target.closest('[data-cfg]'),o=e.target.closest('[data-off]');if(c)taCfg(c.dataset.cfg);else if(o)taSet(o.dataset.off,false)};
   $('taLeg').addEventListener('click',pick);$('taPanes').addEventListener('click',pick);
   taListDraw();taDraw()}
-function taReload(){taLoad();taDraw();taListDraw()}
+function taReload(){if(TF.key&&TF.key!==tfKey(TF.id))tfStop();taLoad();taDraw();taListDraw()}
+// ── 이 차트에 맞는 값 찾기 (지표 ⚙ 칸 안): 지금 종목·봉의 과거 봉으로 설정값 조합을 비교. 계산은 taopt.js를 Worker로 돌려 화면이 안 멈춤 ──
+// TF: 돌고 있는 작업과 마지막 결과 하나. key(종목·시장·봉·지표)가 지금 화면과 다르면 안 보여 줌
+const TF={key:'',id:'',w:null,tok:0,busy:false,msg:'',out:null,ln:0,done:false,undo:null,sure:0},tfDir={v:0},tfMode={},tfBarsC={key:'',B:null};
+const TF_MAX=12000,TF_G={good:['확인 통과','var(--up)'],mid:['보통','var(--warn)'],bad:['과최적화 의심','var(--dn)']};
+const tfKey=id=>[symbol,market,interval,id].join('|'),tfSwing=id=>id==='trix'&&interval==='1d';
+const tfCur=(x,s)=>s.ls?{n:s.ls[Math.min(TF.ln,s.ls.length-1)].n}:s.p;
+function tfStop(m=''){TF.tok++;if(TF.w){TF.w.terminate();TF.w=null}TF.busy=false;TF.key='';TF.msg=m;TF.out=null;TF.done=false;TF.undo=null;TF.sure=0}
+// 마감된 봉만. 일봉은 선물 시작일부터 전부(스윙 신호와 같은 봉), 나머지는 최근 12,000개까지
+async function tfBars(say){const key=[symbol,market,interval].join('|'),iv=ivSec(interval),c=tfBarsC;
+  if(c.key===key&&Date.now()/1000<c.B[c.B.length-1].t-KST+2*iv)return c.B;
+  const sym=symbol,mk=market,itv=interval;let K=[];
+  if(itv==='1d')K=await swingK(sym,mk)||[];
+  else for(let end='';K.length<TF_MAX;){const d=await klinesR(end,itv,3,sym,mk);if(!d)return null;const o=K.length?d.filter(k=>k[0]<K[0][0]):d;if(!o.length)break;K=o.concat(K);end=`&endTime=${K[0][0]-1}`;if(!say(K.length))return null;if(d.length<1000)break}
+  const B=K.filter(k=>k[6]<Date.now()).slice(-TF_MAX).map(toBar);if(B.length){c.key=key;c.B=B}return B}
+async function tfRun(id){const x=TA.byId(id),s=taOf(id)||taNew(x,false),ln=TF.ln,cur={...tfCur(x,s)};tfStop();TF.ln=ln;TF.id=id;TF.key=tfKey(id);
+  const my=TF.tok,say=m=>{if(my!==TF.tok)return false;TF.msg=m;const e=$('tfMsg');if(e&&e.dataset.id===id)e.textContent=m;return true},end=m=>{if(my!==TF.tok)return;if(TF.w){TF.w.terminate();TF.w=null}TF.busy=false;TF.msg=m;taListDraw()};
+  TF.busy=true;TF.msg='과거 봉 받는 중…';taListDraw();
+  let B=null;try{B=await tfBars(n=>say(`과거 봉 받는 중… ${n.toLocaleString('en-US')}개`))}catch(e){}
+  if(my!==TF.tok)return;
+  if(!B||!B.length)return end('과거 봉을 못 받았어요. 잠시 뒤 다시 눌러 주세요.');
+  if(B.length<TAO.MINB)return end(`${ivNm(interval)}봉이 ${B.length}개뿐이라 비교할 수 없어요 (${TAO.MINB}개부터). 더 짧은 봉에서 해 보세요.`);
+  say('값 비교 중… 0%');
+  try{const w=TF.w=new Worker(document.querySelector('script[src^="taopt.js"]').src);
+    w.onerror=()=>end('계산하지 못했어요. 앱을 새로 고친 뒤 다시 눌러 주세요.');
+    w.onmessage=e=>{const m=e.data;if(my!==TF.tok)return;if(m.pc!=null)return say(`값 비교 중… ${Math.min(99,Math.floor(m.pc*100))}%`);if(m.err)return w.onerror();TF.out=m.out;end('')};
+    w.postMessage({ta:document.querySelector('script[src^="ta.js"]').src,job:{id,mode:tfMode[id]||0,dir:tfDir.v,cur,def:taDef(x),B,tz:KST}})}
+  catch(e){end('이 브라우저에서는 계산할 수 없어요.')}}
+const tfPc=v=>`${v>=0?'+':'−'}${Math.abs(v*100).toLocaleString('en-US',{maximumFractionDigits:Math.abs(v)<.1?1:0})}%`;
+const tfVals=(x,p)=>x.p.filter(q=>(TAO.rules[x.id].sc||TAO.rules[x.id].k).includes(q.k)).map(q=>[q.l,p[q.k]]);
+function tfBox(box,x){if(!window.TAO)return;const mk=(t,c,tx)=>{const e=document.createElement(t);if(c)e.className=c;if(tx!=null)e.textContent=tx;return e};
+  const el=mk('div','tafind');box.append(el);el.append(mk('b','','이 차트에 맞는 값 찾기'));
+  if(!TAO.can(x.id)){el.append(mk('p','live',TAO.why(x)));return}
+  const R=TAO.rules[x.id],s=taOf(x.id)||taNew(x,false),here=TF.key===tfKey(x.id),busy=here&&TF.busy,row=mk('div','tfnrow');
+  const sel=(k,nm,opts,v)=>{const l=mk('label','',nm+' '),e=mk('select');e.dataset.tf=k;e.dataset.id=x.id;e.disabled=busy;opts.forEach(([a,b])=>{const o=mk('option','',b);o.value=a;o.selected=a===v;e.append(o)});l.append(e);row.append(l)};
+  if(s.ls&&s.ls.length>1)sel('ln','바꿀 선',s.ls.map((l,j)=>[j,`선 ${j+1} (${l.n})`]),Math.min(TF.ln,s.ls.length-1));
+  if(R.m.length>1)sel('mode','쓰는 방법',R.m.map((m,j)=>[j,m.s]),tfMode[x.id]||0);
+  sel('dir','방향',[[0,'롱 + 숏'],[1,'롱만'],[-1,'숏만']],tfDir.v);el.append(row);
+  el.append(mk('p','live',`${base()} ${ivNm(interval)}봉에서 이렇게 매매했다고 보고 비교해요: ${tfRule(R.m[tfMode[x.id]||0].t)}`));
+  const go=mk('div','tfnrow'),b=mk('button',busy||(here&&TF.out)?'btn2':'btn',busy?'멈추기':here&&TF.out?'다시 찾기':'값 찾기');b.type='button';b.dataset.tfgo=x.id;const m=mk('span','live',here?TF.msg:'');m.id='tfMsg';m.dataset.id=x.id;m.setAttribute('role','status');go.append(b,m);el.append(go);
+  if(here&&TF.out)tfOut(el,x,s,mk)}
+const tfRule=t=>tfDir.v>0?t.replace(/숏/,'청산'):tfDir.v<0?t.replace(/롱/,'청산'):t;
+function tfOut(el,x,s,mk){const o=TF.out,b=o.best,nm=p=>tfVals(x,p).map(v=>v[1]).join(' / '),same=(p,q)=>JSON.stringify(p)===JSON.stringify(q);
+  const h=mk('p','tfhead');
+  if(TF.done)h.append(`${nm(b.p)} 값을 적용했어요.`);
+  else if(!b){h.append('쓸 만한 값을 못 찾았어요. 지금 값을 그대로 두세요.')}
+  else if(o.keep)h.append(o.same?'지금 값이 이미 가장 좋은 값이에요.':'지금 값을 그대로 두는 편이 나아요.');
+  else{const bad=b.grade==='bad';h.append(bad?'지금 값을 그대로 두는 걸 추천해요. 앞 기간 1등: ':'추천 값: ',mk('strong','',tfVals(x,b.p).map(v=>v.join(' ')).join(' · ')),' ');const g=TF_G[b.grade],t=mk('span','tfgrade',g[0]);t.style.color=g[1];h.append(t)}
+  el.append(h);
+  const why=!b?(o.few?`앞 기간에 10번 이상 거래한 값이 없어요${o.nl?` (비교한 ${o.n}개 중 ${o.nl}개는 숏이 강제청산)`:''}.`:'앞 기간에 꾸준히 번 값이 없어요.')+(o.nl&&!o.dir?' 방향을 롱만으로 바꿔 다시 찾아보세요.':o.few?' 더 짧은 봉에서 해 보세요.':''):
+    o.keep&&!o.same&&!TF.done?`찾은 값(${nm(b.p)})보다 지금 값이 앞 기간과 뒤 기간 모두 더 벌었어요.${o.now.r.n<30?` 다만 거래가 ${o.now.r.n}번뿐이라 우연일 수 있어요.`:''}`:'';
+  if(why)el.append(mk('p','live',why));
+  const T=mk('table','tab'),hd=mk('tr');['값','전체 수익','뒤 기간','최대 낙폭'].forEach(t=>hd.append(mk('th','',t)));const th=mk('thead');th.append(hd);const tb=mk('tbody');T.append(th,tb);
+  const line=(n,p,r,cur)=>{const tr=mk('tr',cur?'cur':''),a=mk('td','',n);if(p)a.append(mk('br'),mk('small','',nm(p)+(r&&r.n?` · ${r.n}번 · 승률 ${Math.round(r.win*100)}%`:'')));tr.append(a);const c=(v,col)=>{const d=mk('td','',v);if(col!=null)d.style.color=col>0?'var(--up)':col<0?'var(--dn)':'';tr.append(d)};
+    if(!r||r.n===0){c('거래 없음');c('—');c('—')}else if(r.liq){c('강제청산',-1);c('—');c(tfPc(-1))}else{c(tfPc(r.ret),r.ret);c(tfPc(r.b),r.b);c(tfPc(-r.dd))}tb.append(tr)};
+  if(b&&!o.same)line(o.keep?'찾은 값':b.grade==='bad'?'앞 기간 1등':'추천',b.p,b.r,!o.keep&&b.grade!=='bad');
+  line((TF.done?'바꾸기 전 값':'지금 값')+(same(o.now.p,o.def.p)?' (기본값)':''),o.now.p,o.now.r,o.keep||!!(b&&b.grade==='bad'));
+  if(!same(o.now.p,o.def.p)&&!(b&&same(b.p,o.def.p)))line('기본값',o.def.p,o.def.r);
+  if(o.first&&!(b&&same(b.p,o.first.p))&&!same(o.now.p,o.first.p)&&!(o.now.r&&!o.now.r.liq&&o.now.r.ret>=o.first.r.ret))line('수익만 1등',o.first.p,o.first.r);
+  line('사서 계속 보유',null,{...o.hold,n:null});
+  const sc=mk('div','scroll');sc.append(T);el.append(sc);
+  if(b&&!o.keep){const u=mk('ul','tfck');b.ck.forEach(c=>{const l=mk('li','',(c.ok?'✓ ':'✗ ')+c.t);l.style.color=c.ok?'':'var(--dn)';u.append(l)});el.append(u)}
+  el.append(mk('p','live',`${fmtD(o.t0)}~${fmtD(o.t1)}, 값 ${o.n}가지를 비교했어요. 앞 70% 기간(~${fmtD(o.ts)})만 보고 고른 뒤, 나머지 뒤 기간으로 확인했어요. 레버리지 1배, 수수료와 미끄러짐(한 번에 0.07%)을 뺀 값이고 펀딩비는 안 넣었어요. 과거 성적이라 앞으로도 맞는다는 보장은 없어요.`));
+  const r=mk('div','tfnrow'),bt=(k,t,c)=>{const e=mk('button',c,t);e.type='button';e.dataset[k]=x.id;r.append(e)};
+  if(TF.done){if(TF.undo)bt('tfundo','되돌리기','btn2')}
+  else if(b&&!o.keep){if(tfSwing(x.id))el.append(mk('p','live tfwarn','일봉 트릭스 값은 스윙 신호에도 쓰여서, 적용하면 스윙 진입·청산 신호와 알람도 바뀌어요. 위 성적은 트릭스가 교차할 때마다 매매한 결과라 스윙 규칙의 성적과는 달라요. 알람 서버를 쓰면 설정 복사도 다시 보내야 해요.'));
+    bt('tfapply',TF.sure?'스윙 신호도 바뀌어요 · 한 번 더 누르면 적용':b.grade==='bad'?'그래도 적용':'이 값 적용',b.grade==='bad'?'btn2':'btn')}
+  if(r.childElementCount)el.append(r)}
+function tfApply(id){const x=TA.byId(id),o=TF.out;if(TF.key!==tfKey(id)||!o||!o.best||TF.done)return;
+  if(tfSwing(id)&&!TF.sure){TF.sure=1;taListDraw();return}
+  const s=taGet(x);TF.undo=JSON.stringify(s);
+  if(s.ls){s.ls[Math.min(TF.ln,s.ls.length-1)].n=o.best.p.n;s.p.n=s.ls[0].n}else s.p=TA.fix(x,{...s.p,...o.best.p});
+  if(id==='trix')s.u=1;TF.done=true;tfSaved(id);
+  if(s.on)taDraw();else taSet(id,true);taListDraw();toast(`${x.n} 값을 바꿨어요`)}
+function tfUndo(id){if(TF.key!==tfKey(id)||!TF.undo)return;const i=taSt.findIndex(q=>q.id===id);if(i<0)return;taSt[i]=JSON.parse(TF.undo);TF.undo=null;TF.done=false;TF.sure=0;tfSaved(id);taDraw();taListDraw();toast('바꾸기 전 값으로 되돌렸어요')}
+function tfSaved(id){taSave();if(tfSwing(id))trixChanged()}
+function tfClick(e){const g=e.target.closest('[data-tfgo]'),a=e.target.closest('[data-tfapply]'),u=e.target.closest('[data-tfundo]');
+  if(g){const id=g.dataset.tfgo;if(TF.busy&&TF.key===tfKey(id)){tfStop();taListDraw()}else tfRun(id)}else if(a)tfApply(a.dataset.tfapply);else if(u)tfUndo(u.dataset.tfundo)}
+function tfPick(e){const t=e.target;if(!t.dataset.tf)return;const v=+t.value;if(t.dataset.tf==='dir')tfDir.v=v;else if(t.dataset.tf==='mode')tfMode[t.dataset.id]=v;tfStop();if(t.dataset.tf==='ln')TF.ln=v;taListDraw()}
 // ── 봉별 보조지표 설정: 설정 > 보조지표 맨 위에서 봉을 고르면 차트도 그 봉으로 바뀌고, 아래 설정은 그 봉에만 저장됨 ──
 // 저장 안 한 변경이 있으면 봉을 바꿀 때 사라지므로 먼저 저장하게 함
 function ivPick(iv){if(iv===interval)return true;if(cfgDirty){toast('저장하지 않은 변경이 있어요. 먼저 저장해 주세요');return false}setIv(iv);return true}
