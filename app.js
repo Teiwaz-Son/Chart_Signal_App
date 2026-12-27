@@ -277,10 +277,11 @@ const CFG=[
   {k:'boSz',t:'f',g:FB,l:'신고가 돌파 롱 · 증거금 (단타 거래 대비, 복리 계산에 씀)',d:50,lo:5,hi:200,st:5,u:'%',set:v=>BO_SZ=v},
   {k:'pyrMax',t:'f',g:FV,l:'수익 중 추가 진입 · 최대 횟수',d:1,lo:1,hi:10,st:1,u:'번',set:v=>PYR_MAX=v},
   // 단타 규칙 (설정 > 단타 탭): 체크한 규칙끼리 조합. 진입은 하나 이상, 필터·청산·자금관리는 체크한 것만 더해짐
+  // alt: 공통 기본값이 켬(1)인데 끔이 기본인 종목에서 직접 켠 값. 1로 저장하면 '종목 기본값을 따름'으로 읽혀서 따로 구분함
   // auto: 종목마다 기본값이 다른 켜기 칸. 저장값 −1 = 종목 기본값(SYM_CFG_DEF, 없으면 끔)을 따름, 1·0 = 직접 켬·끔
-  {k:'swC3',t:'r',b:1,auto:1,g:FS,l:'진입 조건 3 · 짧은 이평선 근처',x:'일봉 종가가 아래 이평선(기본 30일선)의 위아래 이 % 안이면 진입. 조건 2까지 안 기다려서 신호 뒤 바로 달아나는 추세를 안 놓쳐요. 비트코인만 확인해서 비트코인만 기본으로 켜져 있어요',d:-1,set:v=>SW_C3=v>0},
-  {k:'swC4',t:'r',b:1,auto:1,g:FS,l:'진입 조건 4 · 신호 방향으로 더 감',x:'신호 다음 봉부터, 일봉 종가가 신호 봉 종가에서 신호 방향으로(롱은 위, 숏은 아래) 이 % 이상 가면 진입. 비트코인만 확인해서 비트코인만 기본으로 켜져 있어요',d:-1,set:v=>SW_C4=v>0},
-  {k:'swBoth',t:'r',b:1,g:FS,l:'이평선 이탈과 트릭스 반대가 둘 다일 때만 청산',x:'켜면 트릭스가 포지션 반대쪽이고 일봉 종가도 이평선 반대쪽인 첫 봉에서 청산. 추세를 오래 들고 가지만, 숏은 가격이 크게 올라도 트릭스가 바뀔 때까지 손절이 없어요. 끄면 둘 중 하나만 나와도 청산',d:1,set:v=>SW_BOTH=!!v},
+  {k:'swC3',t:'r',b:1,auto:1,g:FS,l:'진입 조건 3 · 짧은 이평선 근처',x:'일봉 종가가 아래 이평선(기본 30일선)의 위아래 이 % 안이면 진입. 조건 2까지 안 기다려서 신호 뒤 바로 달아나는 추세를 안 놓쳐요. 확인한 비트코인·리플만 기본으로 켜져 있어요',d:-1,set:v=>SW_C3=v>0},
+  {k:'swC4',t:'r',b:1,auto:1,g:FS,l:'진입 조건 4 · 신호 방향으로 더 감',x:'신호 다음 봉부터, 일봉 종가가 신호 봉 종가에서 신호 방향으로(롱은 위, 숏은 아래) 이 % 이상 가면 진입. 확인한 비트코인·리플만 기본으로 켜져 있어요',d:-1,set:v=>SW_C4=v>0},
+  {k:'swBoth',t:'r',b:1,g:FS,l:'이평선 이탈과 트릭스 반대가 둘 다일 때만 청산',x:'켜면 트릭스가 포지션 반대쪽이고 일봉 종가도 이평선 반대쪽인 첫 봉에서 청산. 추세를 오래 들고 가지만, 숏은 가격이 크게 올라도 트릭스가 바뀔 때까지 손절이 없어요. 끄면 둘 중 하나만 나와도 청산. 리플은 끈 쪽이 백테스트에서 나아서 기본으로 꺼져 있어요',d:1,alt:2,set:v=>SW_BOTH=!!v},
   {k:'swPb',t:'r',b:1,auto:1,disp:1,g:FS,l:'되돌림 확인 화살표',x:'스윙 포지션을 들고 있고 트릭스도 같은 방향일 때, 되돌림이 끝난 듯한 봉에 작은 화살표를 표시해요. 롱은 최저 종가에서 일봉 ATR의 3배 오른 봉, 숏은 최고 종가에서 3배 내린 봉이에요. 참고용이라 진입·청산·알람·과거 데이터 분석에는 안 써요. 비트코인만 확인해서 비트코인만 기본으로 켜져 있어요',d:-1,set:v=>SW_PB=v>0},
   {k:'rE180',t:'r',b:1,g:RG.e,l:'180선 돌파 (롱·숏)',x:'종가가 기준 이평(180봉)을 넘고 아래 선진입 점수가 기준 이상이면 진입 (100점이면 0.3% 돌파와 켜 둔 필터를 모두 채울 때만). 반대로 0.3% 넘게 벗어나면 청산 (고정 손절 없음). 승률 약 30%, 큰 추세에서 크게 버는 방식',d:1,set:v=>R_E180=!!v},
   {k:'rEarly',t:'r',b:1,g:RG.e,l:'선진입 (점수로 먼저 들어가기)',x:'켜면 아래 점수 기준(기본 90점)에 닿을 때 먼저 들어가요. 끄면 모든 조건을 채운 확정 신호(100점)에만 들어가요. 백테스트·신호·알림·알람 서버가 모두 따라요. BTC 15분봉: 켜면 176회 +921R 낙폭 31R, 끄면 115회 +844R 낙폭 19R',d:1,set:v=>{R_EARLY=!!v;DAY_SC=R_EARLY?DAY_SCV:100}},
@@ -311,7 +312,7 @@ function cfgFixUi(e){const c=e.target.id&&CFG.find(x=>'cfg_'+x.k===e.target.id);
 // 되돌릴 수 없는 버튼: 한 번 누르면 물어보고 5초 안에 한 번 더 누르면 실행
 function twoTap(b,ask,go){const t0=b.textContent;let tm=null;const off=()=>{clearTimeout(tm);tm=null;b.textContent=t0};b.addEventListener('click',()=>{if(!tm){b.textContent=ask;tm=setTimeout(off,5000);return}off();go()})}
 const cfgPut=(c,e,v)=>{if(c.b)e.checked=!!+v;else e.value=v},cfgGet=(c,e)=>c.b?(e.checked?1:0):String(e.value).replace(/[−–]/g,'-').replace(/\s/g,'');
-function cfgFix(c,v){if(c.auto&&+v===c.d)return c.d;if(c.b)return +v?1:0;v=+v;if(!isFinite(v))return c.d;v=Math.min(c.hi,Math.max(c.lo,v));if(c.st>=1)v=Math.round(v);return +v.toFixed(4)}
+function cfgFix(c,v){if(c.auto&&+v===c.d)return c.d;if(c.alt&&+v===c.alt)return c.alt;if(c.b)return +v?1:0;v=+v;if(!isFinite(v))return c.d;v=Math.min(c.hi,Math.max(c.lo,v));if(c.st>=1)v=Math.round(v);return +v.toFixed(4)}
 function adxLineSet(){if(!adxS)return;const m=adxMinNow();if(adxLine)adxS.removePriceLine(adxLine);adxLine=adxS.createPriceLine({price:m,color:'rgba(240,185,11,.7)',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:String(m)})}
 function cfgApply(vals,save){
   CFG.forEach(c=>{const v=cfgFix(c,vals&&vals[c.k]!=null?vals[c.k]:c.d);cfgV[c.k]=v;c.set(v)});
@@ -461,7 +462,7 @@ function cfgMark(){cfgDirty=true;cfgSaveUi()}
 function cfgSaveUi(){const b=$('cfgSave');if(!b)return;b.disabled=!cfgDirty;const m=$('cfgSaveMsg');m.textContent=cfgLeave&&cfgDirty?'저장 안 한 변경이 있어요. 저장하거나, 위의 버리고 닫기를 누르세요':cfgDirty?'저장하지 않은 변경이 있어요':cfgCur==='a'?'알람 설정은 바로 저장돼요':cfgCur==='i'?'ADX 값만 저장을 눌러야 반영돼요':'바꾼 값은 저장을 눌러야 차트에 반영돼요';m.style.color=cfgLeave&&cfgDirty?'var(--warn)':'';$('setClose').textContent=cfgLeave&&cfgDirty?'버리고 닫기':'닫기'}
 function cfgFill(){CFG.forEach(c=>{const e=$('cfg_'+c.k);if(e)cfgPut(c,e,cfgEff(c))});const b=$('maTog_day');if(b)b.checked=maOnD;
   cfgSubUi();cfgFixed.clear();cfgDirty=false;cfgLeave=false;cfgSaveUi()}
-function cfgSave(){const o={};CFG.forEach(c=>{o[c.k]=cfgGet(c,$('cfg_'+c.k));const d=cfgDef(c);if(d!==c.d&&cfgFix(c,o[c.k])===d)o[c.k]=c.d}); // 종목 기본값과 같으면 공통 기본값으로 저장 (공통 설정을 쓰는 다른 종목에 안 번지게)
+function cfgSave(){const o={};CFG.forEach(c=>{o[c.k]=cfgGet(c,$('cfg_'+c.k));const d=cfgDef(c);if(d!==c.d){const v=cfgFix(c,o[c.k]);if(v===d)o[c.k]=c.d;else if(c.alt&&v===c.d)o[c.k]=c.alt}}); // 종목 기본값과 같으면 공통 기본값으로 저장 (공통 설정을 쓰는 다른 종목에 안 번지게)
   if(!o.rE180&&!o.rEvb){cfgTab('day');const m=$('cfgSaveMsg');m.textContent='진입 규칙을 하나 이상 골라 주세요';m.style.color='var(--warn)';return}
   maOnD=$('maTog_day').checked;try{lsSet('btcMa30d',maOnD?'1':'0')}catch(e){}maUi();
   cfgApply(o,true);
@@ -534,16 +535,20 @@ function chopOf(B,n){const N=B.length,o=Array(N).fill(null),qh=[],ql=[];let s=0;
 //  돌파 손절 3R·돌파 6일이 가장 확실 (세 데이터 모두 +230~300R, 이웃값 2.5~4R·4~7일도 비슷) · DI 기간 10은 +466/+5/+76R로 들쭉날쭉 · 이평 아래 롱 10%는 효과 작음
 // BTC 스윙 진입 조건 3·4 (12/23 Son 결정, 비트코인으로만 확인): 450일선 ±8%만 기다리면 2020-07-21 롱 신호를 533일 뒤에야 들어감 → 30일선 ±3% 또는 신호 방향 5%면 먼저 진입
 //  선물 일봉 2019-09~2026-12, 1배: +556% 낙폭 28% → +2,937% 낙폭 53%. 신호 4번 중 달라진 건 그 롱 한 건뿐이라 수익 숫자는 믿을 만하지 않고, 추세를 안 놓치는 것이 목적
-const SYM_CFG_DEF={ZECUSDT:{boSl:3,boD:6,adxN:10,dayBelowL:10},BTCUSDT:{swC3:1,swC4:1,swPb:1}};
+const SYM_CFG_DEF={ZECUSDT:{boSl:3,boD:6,adxN:10,dayBelowL:10},BTCUSDT:{swC3:1,swC4:1,swPb:1},XRPUSDT:{swC3:1,swC4:1,swBoth:0}};
 const SYM_CFG_KEYS=[...new Set(Object.values(SYM_CFG_DEF).flatMap(Object.keys))];
 const cfgDef=(c,s=symbol)=>{const o=SYM_CFG_DEF[s];return o&&o[c.k]!=null?o[c.k]:c.auto?0:c.d};
-const cfgEff=(c,s=symbol)=>{const v=cfgV[c.k];return v===c.d?cfgDef(c,s):v};
+const cfgEff=(c,s=symbol)=>{const v=cfgV[c.k],d=cfgDef(c,s);return v===c.d||(c.alt&&v===c.alt&&d===c.d)?d:v};
 // 다른 종목을 계산할 때(알림·신호 성공 확률 등) 그 종목에 저장한 설정 전체(btcP.<종목>.btcCfg·이평 필터 켜기)를 잠깐 씀. 지금 보는 종목이면 화면 설정으로 되돌림
 let profSym=null,profKeep=null;
 // 스윙의 트릭스 값은 보조지표 트릭스의 일봉 설정(btcTa, 1d) 하나만 씀 (Son 결정). 다른 봉에서 바꾼 트릭스 값은 그 봉 차트에만 쓰임: 보조지표의 매수·매도 화살표가 곧 스윙 신호. 지표를 꺼도 저장된 값은 그대로 씀. 저장한 적 없으면 지표 기본값
 function swSync(s=viewSym||symbol){const x=window.TA&&TA.byId('trix');if(!x)return;let a=null;try{a=JSON.parse(lsGetIv('btcTa',s,'1d')??'null')}catch(e){}
-  const p=trixFix(x,(Array.isArray(a)?a:[]).find(q=>q&&q.id==='trix'));SW_N=p.n;SW_G=p.g;swTrixUi()}
-const trixFix=(x,q)=>TA.fix(x,q&&q.p&&!(q.p.g==null&&q.p.n===18)?q.p:{}); // 시그널이 없던 때의 트릭스 기본값(18)은 새 기본값으로
+  const p=trixFix(x,(Array.isArray(a)?a:[]).find(q=>q&&q.id==='trix'),s);SW_N=p.n;SW_G=p.g;swTrixUi()}
+// 일봉 트릭스의 종목별 기본값. 리플 20/20: 2020-01~2026-12 선물 일봉 551가지 비교에서 이웃값·일봉 시각을 바꿔도 고르게 좋던 값
+const SYM_TRIX_DEF={XRPUSDT:{n:20,g:20}};
+// s = 일봉 값을 읽을 때의 종목 (다른 봉은 null). 저장값이 공통 기본값(350/60)이면 종목 기본값을 쓰고, 직접 입력한 값(q.u)은 그대로 둠
+const trixFix=(x,q,s)=>{const p=TA.fix(x,q&&q.p&&!(q.p.g==null&&q.p.n===18)?q.p:{}),o=TA.fix(x,{}),d=SYM_TRIX_DEF[s]; // 시그널이 없던 때의 트릭스 기본값(18)은 새 기본값으로
+  return d&&!(q&&q.u)&&p.n===o.n&&p.g===o.g?{...p,...d}:p};
 const swTrixUi=()=>{const e=$('swTrixV');if(e)e.textContent=`${SW_N} / ${SW_G}`};
 function trixChanged(){swSync();if(bars.length){render();head();btStale()}}
 function symCfgUse(s){swSync(s);if(!Object.keys(cfgV).length)return;
@@ -574,11 +579,12 @@ async function loadMacro(){
   fundT=F.map(x=>Math.floor(x.fundingTime/1000));fundR=F.map(x=>+x.fundingRate);goldT=G.map(x=>Math.floor(x[0]/1000));goldC=G.map(x=>+x[4]);mktDraw();
 }
 // ── 스윙 모드 (일봉 트릭스 · 450일선) ──
-// 방향: 일봉 트릭스(단기 350)가 시그널(60)을 위로 뚫으면 롱 신호, 아래로 뚫으면 숏 신호 (차트에 노란 점)
+// 방향: 일봉 트릭스(기본 350/60, 리플 20/20)가 시그널을 위로 뚫으면 롱 신호, 아래로 뚫으면 숏 신호 (차트에 노란 점)
 // 진입: 신호(조건 1)가 난 봉부터, 아래 중 하나라도 맞는 첫 일봉 종가에서 신호 방향으로. 신호 하나에 한 번만, 반대 신호가 나면 기다리던 것은 취소
 //   조건 2: 450일선 ±8%(SW_BAND) 안 · 조건 3(SW_C3): 30일선(SW_N3) ±3%(SW_B3) 안 · 조건 4(SW_C4): 신호 다음 봉부터, 신호 봉 종가에서 신호 방향으로 5%(SW_GO) 이상 감
 //   조건 3·4는 450일선이 아직 없어도 진입함. 그때 450일선 청산은 선이 생긴 뒤부터
 // 청산(기본, SW_BOTH): 트릭스가 포지션 반대쪽이고 일봉 종가도 450일선 반대쪽인 첫 봉 (둘이 같은 날 바뀔 필요는 없음). 한쪽만 반대면 계속 보유하고, 그동안 난 반대 신호의 진입은 청산하는 봉부터 봄
+//   리플은 끔이 기본 (SYM_CFG_DEF): 둘 중 하나만 나와도 청산
 //   그래서 손절선(st)은 트릭스가 반대로 돌아선 뒤부터만 있음
 // 청산(SW_BOTH 끔): 트릭스 반대 신호 또는 일봉 종가가 450일 단순이동평균을 포지션 반대쪽으로 뚫을 때. 450일선으로 청산한 뒤엔 다음 트릭스 신호까지 쉼
 // 진입할 때 이미 450일선 반대쪽이면 그대로 들어가고, 선을 한 번 넘어온 뒤(arm)부터 450일선 청산을 적용. 그 전엔 손절선 없음(st = null)
@@ -1591,7 +1597,7 @@ async function volaScan(){if(!alarmOn||!volaCfg.on||volaBusy)return;volaBusy=tru
   }finally{volaBusy=false;alarmSave();alarmDraw()}}
 // 알람 서버용 설정: 서버(server/alarm.json)는 폰 설정을 모르니, 감시 종목·알림 종류와 신호 계산에 쓰는 저장값(종목별 btcP.<종목>.btcCfg 등)을 묶어서 복사
 const SRV_LS=['btcCfg','btcAdxCfg','btcMa30','btcMa30d','btcSymStrat','btcSymChop','btcSymRisk','btcCalcAcct','btcTa'],SRV_LSP=/^btcP\.[A-Z0-9]+\.(btcCfg|btcAdxCfg|btcMa30|btcMa30d|btcTa)$/;
-function srvExport(){const ls={},tx=(k,to)=>{try{const q=JSON.parse(localStorage.getItem(k)).find(z=>z.id==='trix');ls[to]=JSON.stringify(q?[{id:'trix',on:false,p:q.p}]:[])}catch(e){}},d1=[];
+function srvExport(){const ls={},tx=(k,to)=>{try{const q=JSON.parse(localStorage.getItem(k)).find(z=>z.id==='trix');ls[to]=JSON.stringify(q?[{id:'trix',on:false,p:q.p,...(q.u?{u:1}:{})}]:[])}catch(e){}},d1=[];
   for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(SRV_LS.includes(k)||SRV_LSP.test(k))ls[k]=localStorage.getItem(k);
     if(k==='btcTa'||/^btcP\.[A-Z0-9]+\.btcTa$/.test(k))tx(k,k);else if(/^btcP\.[A-Z0-9]+\.btcTa\.1d$/.test(k))d1.push(k)}
   d1.forEach(k=>tx(k,k.slice(0,-3))); // 스윙 신호에 쓰는 트릭스 값만 (다른 지표는 서버에 필요 없음). 일봉에 따로 저장한 값이 있으면 그 값을 종목 값 자리에 넣음
@@ -3123,7 +3129,8 @@ const TAL=window.TA?TA.LIST:[];
 // 단순·지수 이동평균은 선을 여러 개: ls=[{n:기간,c:색}] (설정값 p.n은 첫 선의 기간과 같게 둠)
 const TA_ML=new Set(['sma','ema']),TA_LMAX=10,TA_LC=['#2962ff','#ffd166','#ef476f','#06d6a0','#a78bfa','#f4a261','#4cc9f0','#ff6b9d','#2ecc71','#eaecef'],TA_LN=[20,60,120,200,5,10,50,100,150,300];
 const taLsFix=(x,s)=>{const a=Array.isArray(s.ls)?s.ls.filter(l=>l&&typeof l==='object').slice(0,TA_LMAX):[];return(a.length?a:[{n:s.p&&s.p.n}]).map(l=>({n:TA.fix(x,{n:l.n}).n,c:/^#[0-9a-f]{6}$/i.test(l.c)?l.c:TA_LC[0]}))};
-const taNew=(x,on)=>{const p=TA.fix(x,{});return{id:x.id,on,p,...(TA_ML.has(x.id)?{ls:taLsFix(x,{p})}:{})}};
+const trixSym=()=>interval==='1d'?symbol:null,taDef=x=>x.id==='trix'?trixFix(x,null,trixSym()):TA.fix(x,{});
+const taNew=(x,on)=>{const p=taDef(x);return{id:x.id,on,p,...(TA_ML.has(x.id)?{ls:taLsFix(x,{p})}:{})}};
 const taGet=x=>{let s=taOf(x.id);if(!s){s=taNew(x,false);taSt.push(s)}return s};
 const taLabel=(x,st)=>st.ls?x.n+' '+st.ls.map(l=>l.n).join(' '):TA.label(x,st.p);
 const taCalc=(x,st,ctx)=>st.ls?{plots:st.ls.map(l=>l.n>LH_N?{...TA.calc(x,[],{n:l.n},ctx).plots[0],d:lhMa(taKind(x.id),l.n),c:l.c}:{...TA.calc(x,bars,{n:l.n},ctx).plots[0],c:l.c})}:x.id==='trix'?trixCalc(x,st.p,ctx):TA.calc(x,bars,st.p,ctx);
@@ -3149,7 +3156,7 @@ function trixCalc(x,p,ctx){
   const A=dayPre();if(!A)return TA.calc(x,bars,p,ctx);
   const k=A.length,r=TA.calc(x,A.concat(bars),p,ctx); // 화살표 자리는 스윙 신호와 같음 (SW_I0부터)
   return{...r,plots:r.plots.map(q=>({...q,d:q.d.slice(k)})),mk:r.mk&&r.mk.filter(m=>m.i>=Math.max(k,SW_I0)).map(m=>({...m,i:m.i-k})),note:trixDayNote(p,k+bars.length)}}
-function taLoad(){let a=null;try{a=JSON.parse(lsGet('btcTa')||'null')}catch(e){}taSt=(Array.isArray(a)?a:[]).filter(s=>s&&TA.byId(s.id)).map(s=>({id:s.id,on:!!s.on,p:s.id==='trix'?trixFix(TA.byId(s.id),s):TA.fix(TA.byId(s.id),s.p),...(TA_ML.has(s.id)?{ls:taLsFix(TA.byId(s.id),s)}:{})}))}
+function taLoad(){let a=null;try{a=JSON.parse(lsGet('btcTa')||'null')}catch(e){}taSt=(Array.isArray(a)?a:[]).filter(s=>s&&TA.byId(s.id)).map(s=>({id:s.id,on:!!s.on,...(s.id==='trix'&&s.u?{u:1}:{}),p:s.id==='trix'?trixFix(TA.byId(s.id),s,trixSym()):TA.fix(TA.byId(s.id),s.p),...(TA_ML.has(s.id)?{ls:taLsFix(TA.byId(s.id),s)}:{})}))}
 function taSave(){try{lsSet('btcTa',JSON.stringify(taSt))}catch(e){}}
 const taOf=id=>taSt.find(s=>s.id===id);
 const taFmt=v=>{const a=Math.abs(v);return a>=1e5?(v<0?'-':'')+fmtV(a):a>=100?v.toFixed(1):a>=1?v.toFixed(2):a===0?'0':v.toPrecision(3)};
@@ -3337,7 +3344,7 @@ function taListDraw(){const el=$('taList');if(!el||!window.TA)return;const q=$('
     const g=document.createElement('button');g.type='button';g.className='btn2 tagear';g.dataset.gear=x.id;g.textContent='⚙';g.title='설정값';g.setAttribute('aria-expanded',taEdit===x.id);g.disabled=!x.pane&&!x.p.length;if(g.disabled)g.title='바꿀 설정값이 없어요';
     row.append(lb,g);el.append(row);
     if(x.pane){if(taEdit===x.id){const box=document.createElement('div'),n=document.createElement('p');box.className='taown';n.className='live';n.textContent=x.note;box.append(n,$(x.pane));el.append(box)}return}
-    if(taEdit===x.id&&x.p.length){const p=st?st.p:TA.fix(x,{}),box=document.createElement('div');box.className='taedit';if(x.id==='trix'){const n=document.createElement('p');n.className='live';n.textContent=interval==='1d'?'이 값이 스윙 신호에도 쓰여요. 스윙은 일봉에서 이 지표의 매수·매도 화살표를 신호로 써요. 지표를 꺼도 신호는 이 값으로 계속 나와요. 단기이동평균을 500보다 크게 하면 일봉 수가 모자라 스윙 신호가 거의 안 나오거나 부정확해요.':`이 값은 ${ivNm(interval)}봉 차트에만 쓰여요. 스윙 신호는 일봉에서 정한 값(지금 ${SW_N} / ${SW_G})을 써요.`;box.append(n)}
+    if(taEdit===x.id&&x.p.length){const p=st?st.p:taDef(x),box=document.createElement('div');box.className='taedit';if(x.id==='trix'){const n=document.createElement('p');n.className='live';n.textContent=interval==='1d'?'이 값이 스윙 신호에도 쓰여요. 스윙은 일봉에서 이 지표의 매수·매도 화살표를 신호로 써요. 지표를 꺼도 신호는 이 값으로 계속 나와요. 단기이동평균을 500보다 크게 하면 일봉 수가 모자라 스윙 신호가 거의 안 나오거나 부정확해요.':`이 값은 ${ivNm(interval)}봉 차트에만 쓰여요. 스윙 신호는 일봉에서 정한 값(지금 ${SW_N} / ${SW_G})을 써요.`;box.append(n)}
       if(TA_ML.has(x.id))taLines(box,x,st||taNew(x,false));
       else x.p.forEach(q=>{const l=document.createElement('label');l.textContent=q.l+' ';const i=document.createElement('input');i.inputMode='decimal';i.value=p[q.k];i.dataset.pk=q.k;i.dataset.id=x.id;l.append(i);box.append(l)});
       const r=document.createElement('button');r.type='button';r.className='btn2';r.dataset.def=x.id;r.textContent='기본값';box.append(r);el.append(box)}});
@@ -3366,14 +3373,14 @@ function taInit(){if(!window.TA)return;taLoad();
   const L=$('taList');
   L.addEventListener('change',e=>{const t=e.target;if(t.dataset.on){const o=TA_OWN.find(x=>x.id===t.dataset.on);if(o){if(o.on()!==t.checked)nav(o.a)}else taSet(t.dataset.on,t.checked,true);taSync();return}
     if(t.dataset.ln){const x=TA.byId(t.dataset.id),s=taGet(x),d=s.ls[+t.dataset.ln];if(String(t.value).trim()&&isFinite(+t.value))d.n=TA.fix(x,{n:t.value}).n;fixNote(x.n+' 기간',t.value,d.n,x.p[0].lo,x.p[0].hi);t.value=d.n;s.p.n=s.ls[0].n;taSave();if(s.on)taDraw();return}
-    if(t.dataset.pk){const x=TA.byId(t.dataset.id),s=taGet(x),q=x.p.find(z=>z.k===t.dataset.pk);if(String(t.value).trim()&&isFinite(+t.value))s.p=TA.fix(x,{...s.p,[q.k]:t.value});fixNote(`${x.n} ${q.l}`,t.value,s.p[q.k],q.lo,q.hi);t.value=s.p[t.dataset.pk];taSave();if(x.id==='trix'&&interval==='1d')trixChanged();if(s.on)taDraw()}});
+    if(t.dataset.pk){const x=TA.byId(t.dataset.id),s=taGet(x),q=x.p.find(z=>z.k===t.dataset.pk);if(String(t.value).trim()&&isFinite(+t.value))s.p=TA.fix(x,{...s.p,[q.k]:t.value});fixNote(`${x.n} ${q.l}`,t.value,s.p[q.k],q.lo,q.hi);t.value=s.p[t.dataset.pk];if(x.id==='trix')s.u=1;taSave();if(x.id==='trix'&&interval==='1d')trixChanged();if(s.on)taDraw()}});
   // 색을 고르는 동안 차트 선 색도 바로 바뀜 (목록은 다시 그리지 않아야 색 고르기 창이 안 닫힘)
   L.addEventListener('input',e=>{const t=e.target;if(!t.dataset.lc)return;const s=taGet(TA.byId(t.dataset.id)),j=+t.dataset.lc;s.ls[j].c=t.value;t.parentNode.querySelector('i').style.background=t.value;taSave();
     const o=taObj.get(s.id);if(o&&o.res&&o.res.plots[j]){o.res.plots[j].c=t.value;if(o.ser[j])o.ser[j].applyOptions({color:t.value});taLegend()}});
   L.addEventListener('click',e=>{const la=e.target.closest('[data-ladd]'),ld=e.target.closest('[data-ldel]');if(la){taLineAdd(la.dataset.ladd);return}if(ld){taLineDel(ld.dataset.id,+ld.dataset.ldel);return}
     const g=e.target.closest('[data-gear]'),d=e.target.closest('[data-def]');
     if(g){taEdit=taEdit===g.dataset.gear?null:g.dataset.gear;taListDraw();return}
-    if(d){const x=TA.byId(d.dataset.def),s=taOf(x.id);if(s){s.p=TA.fix(x,{});if(s.ls)s.ls=taLsFix(x,{p:s.p});taSave();if(x.id==='trix'&&interval==='1d')trixChanged();if(s.on)taDraw()}taListDraw()}});
+    if(d){const x=TA.byId(d.dataset.def),s=taOf(x.id);if(s){s.p=taDef(x);delete s.u;if(s.ls)s.ls=taLsFix(x,{p:s.p});taSave();if(x.id==='trix'&&interval==='1d')trixChanged();if(s.on)taDraw()}taListDraw()}});
   const pick=e=>{const c=e.target.closest('[data-cfg]'),o=e.target.closest('[data-off]');if(c)taCfg(c.dataset.cfg);else if(o)taSet(o.dataset.off,false)};
   $('taLeg').addEventListener('click',pick);$('taPanes').addEventListener('click',pick);
   taListDraw();taDraw()}
@@ -3392,7 +3399,7 @@ function ivCopyAll(){const cur=[...IK].map(k=>[k,lsGet(k)]),x=window.TA&&TA.byId
   const list=v=>{try{const a=JSON.parse(v||'null');return Array.isArray(a)?a.filter(q=>q&&typeof q==='object'):[]}catch(e){return []}};
   const put=(k,iv,v)=>{const key=lsKey(k,iv);if(v==null)localStorage.removeItem(key);else localStorage.setItem(key,v)};
   try{IVS.forEach(([iv])=>{if(iv===interval)return;cur.forEach(([k,v])=>{
-    if(k==='btcTa'&&iv==='1d'&&x){const p=trixFix(x,list(lsGetIv(k,symbol,'1d')).find(q=>q.id==='trix')),a=list(v),t=a.find(q=>q.id==='trix');if(t)t.p=p;else a.push({id:'trix',on:false,p});v=JSON.stringify(a)}
+    if(k==='btcTa'&&iv==='1d'&&x){const o=list(lsGetIv(k,symbol,'1d')).find(q=>q.id==='trix'),p=trixFix(x,o,symbol),a=list(v);let t=a.find(q=>q.id==='trix');if(t)t.p=p;else a.push(t={id:'trix',on:false,p});if(o&&o.u)t.u=1;else delete t.u;v=JSON.stringify(a)}
     put(k,iv,v)})});toast(`${ivNm(interval)}봉 설정을 모든 봉에 적용했어요`)}catch(e){toast('저장 공간이 모자라 모두 적용하지 못했어요')}}
 function ivSetInit(){ivSetUi();$('ivSet').addEventListener('click',e=>{const b=e.target.closest('[data-iv]');if(b)ivPick(b.dataset.iv)});
   $('ivCopy').addEventListener('click',()=>{if(cfgDirty){toast('저장하지 않은 변경이 있어요. 먼저 저장해 주세요');return}
