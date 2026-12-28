@@ -70,7 +70,7 @@ function mySave(){try{lsSet('btcMyMa',JSON.stringify(myMA));lsSet('btcShow',JSON
 function myFix(d){const n=Math.round(+d.n);return{tf:['4h','1d','1w'].includes(d.tf)?d.tf:'1d',kind:d.kind==='E'?'E':'S',n:isFinite(n)&&n>=2?Math.min(n,MA_NMAX):20,color:/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#ffd166',w:[1,2,3].includes(+d.w)?+d.w:1,on:d.on!==false}}
 function myBuildSeries(){
   if(!chart)return;myS.forEach(x=>chart.removeSeries(x));
-  myS=myMA.map(d=>chart.addLineSeries({title:myName(d),color:d.color,lineWidth:d.w,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,visible:d.on&&myOn,autoscaleInfoProvider:()=>null}));
+  myS=myMA.map(d=>chart.addLineSeries({title:'',color:d.color,lineWidth:d.w,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,visible:d.on&&myOn,autoscaleInfoProvider:()=>null}));
   maS&&maS.applyOptions({visible:show200&&myOn});vwS&&vwS.applyOptions({visible:showVw&&myOn});
 }
 function myDraw(){
@@ -87,7 +87,7 @@ function myPanel(){
     const q=f=>r.querySelector(`[data-f="${f}"]`);q('on').checked=d.on;q('tf').value=d.tf;q('kind').value=d.kind;q('n').value=d.n;q('color').value=d.color;q('w').value=d.w;box.append(r)});
   $('myAdd').disabled=myEd.l.length>=MY_MAX;$('my200').checked=myEd.s200;$('myVw').checked=myEd.vw;
 }
-function myApply(rebuild,keep){myMA=myMA.map(myFix);mySave();if(rebuild)myBuildSeries();else{myMA.forEach((d,j)=>myS[j]&&myS[j].applyOptions({title:myName(d),color:d.color,lineWidth:d.w,visible:d.on&&myOn}));maS.applyOptions({visible:show200&&myOn});vwS.applyOptions({visible:showVw&&myOn})}myDraw();if(!keep){myEd=null;myPanel()} // keep: 설정 칸을 다시 만들지 않음 (다음 칸을 누르는 중에 칸이 바뀌면 누른 게 사라짐)
+function myApply(rebuild,keep){myMA=myMA.map(myFix);mySave();if(rebuild)myBuildSeries();else{myMA.forEach((d,j)=>myS[j]&&myS[j].applyOptions({color:d.color,lineWidth:d.w,visible:d.on&&myOn}));maS.applyOptions({visible:show200&&myOn});vwS.applyOptions({visible:showVw&&myOn})}myDraw();if(!keep){myEd=null;myPanel()} // keep: 설정 칸을 다시 만들지 않음 (다음 칸을 누르는 중에 칸이 바뀌면 누른 게 사라짐)
   if(bars.length&&dyPages()>1&&daily.length<dyNeed()){const my=token;loadDaily(dyPages()).then(d=>{if(my===token&&d.length>daily.length){daily=d;render()}})}}
 function myEdit(keep){myMA=myEd.l.map(d=>({...d}));show200=myEd.s200;showVw=myEd.vw;myApply(true,keep)}
 async function loadWeekly(){
@@ -148,7 +148,9 @@ function ohlcShow(el,arr,t){if(!el)return;let i=t==null?arr.length-1:ohlcFind(ar
   const pv=arr[i-1],base=pv?pv.c:b.o,ch=base?(b.c-base)/base*100:0,cl=b.c>=b.o?'u':'d',f=x=>fmt(x);
   el.innerHTML=`<span class="t">${fmtT(b.t)}</span><b>시 <span class="${cl}">${f(b.o)}</span></b><b>고 <span class="${cl}">${f(b.h)}</span></b><b>저 <span class="${cl}">${f(b.l)}</span></b><b>종 <span class="${cl}">${f(b.c)}</span></b><b><span class="${ch>=0?'u':'d'}">${ch>=0?'+':''}${ch.toFixed(2)}%</span></b>${b.v!=null?`<b>거래량 <span class="${cl}">${fmtV(b.v)}</span></b>`:''}`}
 let ohlcT=null;
-function ohlcMain(){ohlcShow($('ohlc'),bars,ohlcT)}
+function ohlcMain(){ohlcShow($('ohlc'),bars,ohlcT);xhShow()}
+// 차트 왼쪽 위 봉 정보·지표 값은 십자선을 켠 동안만 보임
+function xhShow(){$('chart').classList.toggle('xh',ohlcT!=null||taCross!=null)}
 // ── 멀티차트: 종목·시간대를 각각 고른 작은 차트 카드를 메인 차트 아래(넓은 화면은 옆)에 같이 보기. 최대 4개, 기기에 저장 ──
 const MC_IVS=[['15m','15분'],['1h','1시간'],['4h','4시간'],['1d','1일']],MC_MORE=[['1m','1분'],['5m','5분'],['30m','30분'],['2h','2시간'],['12h','12시간'],['1w','1주']];
 const MC_MAX=4,MC_MA=[[7,'#f0b90b'],[14,'#5b9bd5'],[28,'#c86dd7']];
@@ -319,7 +321,6 @@ function cfgApply(vals,save){
   if(save)try{lsSet('btcCfg',JSON.stringify(cfgV))}catch(e){}
   symCfgUse(symbol); // 종목별 기본값 (설정 칸이 공통 기본값이면)
   if(adxS){adxLineSet();adxS.applyOptions({title:`ADX(${ADX_N},${ADX_S})`});pdiS&&pdiS.applyOptions({title:`+DI(${ADX_N}${DI_SM>1?'·'+DI_SM:''})`});mdiS&&mdiS.applyOptions({title:`−DI(${ADX_N}${DI_SM>1?'·'+DI_SM:''})`})}
-  if(d180S)d180S.applyOptions({title:`${DAY_N}선`});
   const diff=CFG.filter(c=>!c.disp&&cfgEff(c)!==cfgDef(c));
   $('cfgInfo').textContent=diff.length?`기본값과 다른 항목 ${diff.length}개 · 백테스트 성적은 기본값 기준으로 검증했어요`:'모두 기본값이에요';$('cfgInfo').style.color=diff.length?'var(--warn)':'';
   cfgDotUi(diff);
@@ -605,7 +606,6 @@ function analyse(B){
   const marks=[],log=[],trades=[],crosses=[],LN=`${SW_MA}일선`;let cur=null;const TXR='트릭스 반대 신호',BOTH=`${LN} 이탈 + 트릭스 반대`;
   const close=(i,why)=>{cur.res=why;cur.exit=c[i];cur.xt=B[i].t;cur.xi=i;const up=cur.d==='up';
     marks.push({time:B[i].t,position:up?'aboveBar':'belowBar',color:up?'#00e5ff':'#c13cff',shape:'square',size:0.6,text:`청산 · ${why===TXR?'트릭스 반대':why===BOTH?LN+'+트릭스':LN}`});cur=null};
-  let xm=null; // 마지막 트릭스 신호의 차트 표시
   let wait=null; // 트릭스 신호는 났고 450일선 근처를 기다리는 방향
   let si=0; // 마지막 트릭스 신호 봉
   // 신호 방향 d로 i봉 종가가 진입 조건 2~4 중 하나라도 맞으면 그 이유, 아니면 ''
@@ -613,8 +613,8 @@ function analyse(B){
     :m3&&m3[i]!=null&&Math.abs(c[i]/m3[i]-1)<=SW_B3?`${SW_N3}일선에서 ${distOf(c[i],m3[i])}`
     :SW_C4&&i>si&&(d==='up'?1:-1)*(c[i]/c[si]-1)>=SW_GO?`신호 봉 종가에서 ${distOf(c[i],c[si])}`:'';
   for(let i=SW_I0;i<=n;i++){const t=B[i].t,g0=tx[i-1]-sg[i-1],g=tx[i]-sg[i],x=g0<=0&&g>0?'up':g0>=0&&g<0?'down':null;
-    if(x){const up=x==='up';si=i;if(cur&&!SW_BOTH)close(i,TXR);if(wait)xm.text+=' · 진입 없음';wait=cur&&cur.d===x?null:x;crosses.push({t,d:x});
-      marks.push(xm={time:t,position:up?'belowBar':'aboveBar',color:'#ffd54a',shape:'circle',size:1,text:`트릭스 ${up?'롱':'숏'} 신호`});
+    if(x){const up=x==='up';si=i;if(cur&&!SW_BOTH)close(i,TXR);wait=cur&&cur.d===x?null:x;crosses.push({t,d:x});
+      marks.push({time:t,position:up?'belowBar':'aboveBar',color:'#ffd54a',shape:'circle',size:1,text:''});
       log.push({t,tx:true,d:x,why:`트릭스가 시그널 ${up?'위로':'아래로'} 교차${hit(i,x)?'':ma[i]==null?` · ${LN}이 아직 없어 진입은 기다림 (${swCondTxt()})`:` · ${LN}에서 ${distOf(c[i],ma[i])}라 진입은 기다림 (${swCondTxt()})`}`,p:c[i]})}
     if(SW_BOTH&&cur&&(tx[i]>sg[i])!==(cur.d==='up')){const s=cur.d==='up'?c[i]-ma[i]:ma[i]-c[i];if(ma[i]!=null){cur.st=ma[i];cur.stl[t]=ma[i];if(s<0)close(i,BOTH)}}
     else if(SW_BOTH&&cur)cur.st=null;
@@ -765,7 +765,7 @@ function dayAnalyse0(B,opt){
     if(ok){const en=c[i],hs0=R_XSTOP&&kind==='180'?HS_K*1.5*atr[i]:null,st=kind==='vb'?(VB_MAX>0?Math.max(en-VB_SL*dR[i],en*(1-VB_MAX)):en-VB_SL*dR[i]):kind==='bo'?en-BO_SL*1.5*atr[i]:up?(hs0?Math.max(m*L,en-hs0):m*L):(hs0?Math.min(m*U,en+hs0):m*U),side=sideOf(sig,en,m200[i],vw[i]);
       P[kind]={t,i,d:sig,k:kind,en,st,r0:kind==='vb'?en-st:1.5*atr[i],ma:false,stl:{[t]:st},side,al:side==='순방향',res:null,adds:[],used:new Set(),pyr:R_MADD&&kind!=='bo'};if(kind==='180'){const bo=up?c[i]>m*U:c[i]<m*L;P[kind].full=DAY_SC>=100||(!fb&&bo);if(DAY_SC<100){P[kind].sc=Math.round(dayScore(ch,bo,false));P[kind].miss=dayMiss(ch,bo)}}trades.push(P[kind])}
     const pe=P[kind]&&P[kind].t===t?P[kind]:null,sm=kind==='180'&&DAY_SC<100&&pe,tx=kind==='vb'?'롱 돌파':kind==='bo'?`${BO_D}일 돌파 롱`:sm?(up?'롱':'숏')+(pe.full?' 확정 진입':` 선진입 ${pe.sc}점`):(up?'롱':'숏')+' 단타';
-    marks.push(ok?{time:t,position:up?'belowBar':'aboveBar',color:up?'#00e5ff':'#c13cff',shape:up?'arrowUp':'arrowDown',size:sm&&pe.full?2.4:2,text:tx}:{time:t,position:up?'belowBar':'aboveBar',color:'#6b7480',shape:up?'arrowUp':'arrowDown',size:1,text:blk});
+    marks.push(ok?{time:t,position:up?'belowBar':'aboveBar',color:up?'#00e5ff':'#c13cff',shape:up?'arrowUp':'arrowDown',size:sm&&pe.full?2.4:2,text:tx}:{time:t,position:up?'belowBar':'aboveBar',color:'#6b7480',shape:up?'arrowUp':'arrowDown',size:1,text:blk,pass:1});
     log.push({t,ok,d:sig,why:why+(blk?' · '+(blk==='추세 약함'?'ADX '+Math.round(ad[i]||0)+', ':'')+blk+', 진입 안 함':''),p:c[i]})});
     if(opt.near&&i+1<=N)for(const x of prepOf(i+1,i,c[i])){const r=nearStep(nearSt[x.d],x,!!P['180'],opt.near);nearSt[x.d]=r.fired;if(r.fire)nearEv.push({t,d:x.d,tp:x.tp,px:c[i]})}
   }
@@ -895,7 +895,7 @@ function render(){
   candle.setData(bars.map(b=>{const o={time:b.t,open:b.o,high:b.h,low:b.l,close:b.c};const p=paint[b.t];if(p){o.color=p;o.wickColor=p;o.borderColor=p}return o}));
   ohlcMain();
   // 스윙 이평선(SW_MA)은 신호·청산 계산에만 쓰고 안 그림. 그 선을 따라가는 손절선도 마찬가지 (선은 보조지표에서 켠 것만)
-  {const M=dayOn?a.ma180:null;d180S.applyOptions({title:`${DAY_N}선`});d180S.setData(M?bars.map((b,i)=>M[ki[i]]==null?{time:b.t}:{time:b.t,value:M[ki[i]]}):[])}
+  {const M=dayOn?a.ma180:null;d180S.setData(M?bars.map((b,i)=>M[ki[i]]==null?{time:b.t}:{time:b.t,value:M[ki[i]]}):[])}
   adxDraw();scpDraw(true);
   lastA=a;markDraw();nowCard(a,closed);posScore(closed);ciLoad();mktDraw();
   const sv=new Map(),ev=new Map(),first=new Set();
@@ -914,7 +914,7 @@ function render(){
    const mid=ma!=null&&!up&&!dn,mu=mid&&vv>ma;rp.textContent=ma==null?'200일선 데이터 부족':up?'둘 다 위 · 롱이 순방향':dn?'둘 다 아래 · 숏이 순방향':mu?'사이 · VWAP이 위라 롱이 순방향':'사이 · VWAP이 아래라 숏이 순방향';rp.style.color=up||mu?'var(--up)':'var(--dn)';if(ma==null)rp.style.color='var(--mute)';}
   plines.forEach(p=>candle.removePriceLine(p));plines=[];
   const T=a.cur,live=T&&!T.res,pc=x=>{const d=(x-T.en)/T.en*100;return ` (${d>=0?'+':''}${d.toFixed(2)}%)`};
-  {const sl=dayOn&&!!live&&T.st!=null;stopS.applyOptions({lastValueVisible:sl,title:sl?'손절':''})};entS.applyOptions({lastValueVisible:!!live,title:live?'진입':''});
+  {const sl=dayOn&&!!live&&T.st!=null;stopS.applyOptions({lastValueVisible:sl})};entS.applyOptions({lastValueVisible:!!live});
   const pl=$('plan');
   if(T){pl.textContent=(T.d==='up'?'롱 (매수)':'숏 (매도)')+' · '+fmtT(T.t);pl.style.color=T.d==='up'?'#00e5ff':'#c13cff';
     const pa=$('pal');pa.textContent=T.side+' (위험 1배)';pa.style.color=T.al?'var(--up)':T.side==='역방향'?'var(--warn)':'var(--mute)';$('pen').textContent=fmt(T.en);$('pst').textContent=!dayOn?(T.st==null?`${SW_BOTH?'트릭스가 반대로 돈 뒤부터 '+SW_MA+'일선':SW_MA+'일선을 넘은 뒤부터'} (지금 ${fmt(a.sw.ma[a.sw.ma.length-1])})`:`${SW_MA}일선 ${fmt(T.st)}${pc(T.st)}${T.res?'':' · 일봉 종가 이탈 시'}`):(DAY_N+'선 '+(T.d==='up'?'−':'+')+(+(DAY_BUF*100).toFixed(2))+'% ')+fmt(T.st)+pc(T.st)+(!T.res?' · 종가 이탈 시':'');$('pres').textContent=T.res?T.res+(T.why?' ('+T.why+')':''):'진행 중';}
@@ -2011,10 +2011,10 @@ async function loadOlder(){
 // 전체 화면: 차트+버튼 줄을 화면 가득. 브라우저 전체 화면을 지원하면(안드로이드·PC) 주소창까지 숨기고, 아이폰은 화면 안에서만 크게
 // 신호 화살표: 신호 봉 시각 → 지금 차트 봉 시각
 let lastA=null;
-function markDraw(){if(!lastA||!candle)return;const big=ivSec(interval)>ivSec(modeIv()),mm=[];
-  lastA.marks.forEach(m=>{if(big&&m.color==='#6b7480')return; // 더 큰 시간대에선 회색 '패스' 표시는 빼서 덜 복잡하게
-    const t=dispOf(m.time);if(t!=null)mm.push({...m,time:t})});
-  if(!dayOn&&lastA.sw)lastA.sw.pb.forEach(m=>{const t=dispOf(m.t),up=m.d==='up';if(t!=null)mm.push({time:t,position:up?'belowBar':'aboveBar',color:'#ff9f43',shape:up?'arrowUp':'arrowDown',size:1,text:'되돌림'})}); // 참고용
+function markDraw(){if(!lastA||!candle)return;const mm=[];
+  // 차트 안 글자는 알람으로 오는 신호(진입·확정·청산·손절)만. 진입 안 한 후보(pass)는 아예 안 그림 (이유는 최근 신호 목록에 있음)
+  lastA.marks.forEach(m=>{if(m.pass)return;const t=dispOf(m.time);if(t!=null)mm.push({...m,time:t})});
+  if(!dayOn&&lastA.sw)lastA.sw.pb.forEach(m=>{const t=dispOf(m.t),up=m.d==='up';if(t!=null)mm.push({time:t,position:up?'belowBar':'aboveBar',color:'#ff9f43',shape:up?'arrowUp':'arrowDown',size:1,text:''})}); // 참고용
   mm.sort((a,b)=>a.time-b.time);candle.setMarkers(mm)}
 function dayUi(){document.querySelectorAll('#modeTabs button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='day')===dayOn));$('tfName').textContent=`${ivNm(interval)} 차트 · ${dayOn?'단타 신호 (15분봉)':'스윙 신호 (일봉)'}`;ivUi();maUi()}
 function setFs(on,fromPop){const w=$('chartWrap');if(!w)return;const was=w.classList.contains('fs');w.classList.toggle('fs',on);if(on&&!was)ovPush('fs',()=>setFs(false,true));if(!on&&was&&!fromPop)ovPop('fs');document.body.classList.toggle('fsOn',on);setTimeout(chartFit,0);const b=$('fsBtn');b.setAttribute('aria-pressed',on);b.title=on?'전체 화면 끄기':'차트를 화면 가득 보기';b.setAttribute('aria-label',on?'전체 화면 끄기':'전체 화면');
@@ -2203,7 +2203,7 @@ const vpPrim={
       vpStatus(shown);
     })}})}]}
 };
-// 진입 신호봉 POC: 진입이 일어난 신호 봉 안에서 거래가 가장 많았던 가격(5분봉, 24칸)에 노란 선 + 가격 글씨
+// 진입 신호봉 POC: 진입이 일어난 신호 봉 안에서 거래가 가장 많았던 가격(5분봉, 24칸)에 노란 선 (글씨 없음)
 // '최대 거래 가격'(흰 선, 거래량 급증 캔들)과는 따로, 진입 봉에만 항상 표시
 let sigReq=null,sigBusy=false;
 const pocOf=t=>{const p=(sameIv()?vpMap:sigVp).get(t);return p&&p.max?p.lo+(p.v.indexOf(p.max)+0.5)*p.step:null};
@@ -2214,11 +2214,10 @@ const sigPrim={
     if(!lastA||bars.length<2)return;const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();if(!r)return;
     const sp=Math.abs(ts.timeToCoordinate(bars[1].t)-ts.timeToCoordinate(bars[0].t))||6;
     target.useBitmapCoordinateSpace(({context:ctx,horizontalPixelRatio:hr,verticalPixelRatio:vr})=>{
-      const lw=Math.max(2,Math.round(2*vr)),w=Math.max(sp*2.2,12);ctx.font=`600 ${Math.round(11*vr)}px Noto Sans KR, system-ui`;ctx.textBaseline='middle';
+      const lw=Math.max(2,Math.round(2*vr)),w=Math.max(sp*2.2,12);
       for(const x of lastA.trades){const i=barIdx(dispOf(x.t));if(i<0||i<r.from-3||i>r.to+3)continue;const p=pocOf(x.t);if(p==null)continue;
         const y=candle.priceToCoordinate(p),xc=ts.logicalToCoordinate(i);if(y==null||xc==null)continue;
-        ctx.fillStyle='#ffe066';ctx.fillRect(Math.round((xc-w/2)*hr),Math.round(y*vr)-(lw>>1),Math.round(w*hr),lw);
-        if(sp>=4){const s='POC '+fmt(p),tx=Math.round((xc+w/2+3)*hr),ty=Math.round(y*vr);ctx.lineWidth=Math.round(3*vr);ctx.strokeStyle='rgba(11,14,17,.85)';ctx.strokeText(s,tx,ty);ctx.fillText(s,tx,ty)}}
+        ctx.fillStyle='#ffe066';ctx.fillRect(Math.round((xc-w/2)*hr),Math.round(y*vr)-(lw>>1),Math.round(w*hr),lw)}
     })}})}]}
 };
 async function sigLoad(){
@@ -3172,7 +3171,7 @@ function taPane(x){const box=$('taPanes'),el=document.createElement('div');el.cl
   pc.subscribeCrosshairMove(p=>taXs(pc,p));
   return{el,pc,nm,val}}
 // 보이는 구간·십자선을 메인 차트와 모든 지표 칸이 같이 움직이게
-function taXs(src,p){if(taBusy)return;taBusy=true;try{const t=p&&p.time!=null?p.time:null;taCross=t;
+function taXs(src,p){if(taBusy)return;taBusy=true;try{const t=p&&p.time!=null?p.time:null;taCross=t;xhShow();
   [{pc:chart,s:candle},...[...taObj.values()].filter(o=>o.pc&&o.ser.length).map(o=>({pc:o.pc,s:o.ser[o.ser.length-1]}))].forEach(({pc,s})=>{if(pc===src)return;
    if(t==null){pc.clearCrosshairPosition();return}const i=ohlcFind(bars,t),d=i>=0?(s===candle?{value:bars[i].c}:s.data()[i]):null,v=d&&d.value!=null?d.value:null;if(v!=null)pc.setCrosshairPosition(v,t,s);else pc.clearCrosshairPosition()});
   if(src!==chart){ohlcT=t;ohlcMain()}}catch(e){}taBusy=false;taLegend()}
@@ -3298,7 +3297,7 @@ function taDraw(){clearTimeout(taTimer);taTimer=null;taAt=Date.now();if(!chart||
     const r=bars.length?taCalc(x,st,{tz:KST,cb:x.id==='cbp'?cbMap():null,fx:x.id==='cfut'?fxMap():null}):{plots:[]};o.res=r;
     if(o.ser.length!==r.plots.length&&bars.length){if(o.pc)o.ser.forEach(s=>o.pc.removeSeries(s));else o.ser.forEach(s=>chart.removeSeries(s));o.ser=r.plots.map((pl,k)=>taSeries(o,x,pl,k));o.hl=null}
     r.plots.forEach((pl,k)=>{const s=o.ser[k];if(!s)return;if(st.ls)s.applyOptions({color:pl.c});s.setData(bars.map((b,i)=>{const v=pl.d[i];return v==null||(typeof v==='object'?!isFinite(v.v):!isFinite(v))?{time:b.t}:typeof v==='object'?{time:b.t,value:v.v,color:v.c}:{time:b.t,value:v}}))});
-    if(o.ser.length&&r.mk)o.ser[0].setMarkers(r.mk.map(m=>({time:bars[m.i].t,position:m.up?'belowBar':'aboveBar',color:m.up?'#0ecb81':'#f6465d',shape:m.up?'arrowUp':'arrowDown',text:m.up?'매수':'매도'})));
+    if(o.ser.length&&r.mk)o.ser[0].setMarkers(r.mk.map(m=>({time:bars[m.i].t,position:m.up?'belowBar':'aboveBar',color:m.up?'#0ecb81':'#f6465d',shape:m.up?'arrowUp':'arrowDown',text:''})));
     if(!bars.length)o.ser.forEach(s=>s.setData([]));
     if(o.ser.length&&!o.hl&&r.hl){o.hl=r.hl.map(h=>o.ser[0].createPriceLine({price:h,color:'rgba(132,142,156,.45)',lineWidth:1,lineStyle:2,axisLabelVisible:false}))}
     if(!o.pc&&!x.vol&&o.pd!==PD&&o.ser.length){o.pd=PD;o.ser.forEach(z=>z.applyOptions({priceFormat:{type:'price',precision:PD,minMove:+(10**-PD).toFixed(PD)}}))}
@@ -3490,10 +3489,10 @@ function init(){
   if(!window.LightweightCharts){$('msg').textContent='차트 라이브러리를 불러오지 못했습니다.';return}
   const el=$('chart');
   chart=LightweightCharts.createChart(el,{...CH_OPT,localization:{...CH_OPT.localization,priceFormatter:pxAxis},rightPriceScale:{borderColor:'#2b3139',minimumWidth:0},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:8},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:false}});
-  stopS=chart.addLineSeries({title:'손절',color:'#f6465d',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
-  entS=chart.addLineSeries({title:'진입',color:'rgba(234,236,239,.7)',lineWidth:1,lineStyle:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
-  maS=chart.addLineSeries({title:'200일',color:'rgba(79,140,255,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
-  d180S=chart.addLineSeries({title:'180선',color:'#ffd166',lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+  stopS=chart.addLineSeries({color:'#f6465d',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+  entS=chart.addLineSeries({color:'rgba(234,236,239,.7)',lineWidth:1,lineStyle:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+  maS=chart.addLineSeries({color:'rgba(79,140,255,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+  d180S=chart.addLineSeries({color:'#ffd166',lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   ichart=LightweightCharts.createChart($('ind'),{...CH_OPT,rightPriceScale:{borderColor:'#2b3139',minimumWidth:0,scaleMargins:{top:0.1,bottom:0.05}},timeScale:{borderColor:'#2b3139',timeVisible:true,rightOffset:6,barSpacing:8,visible:false},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:false},axisDoubleClickReset:true}});
   {const o={lineType:2,priceLineVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'price',precision:1,minMove:0.1}};
    adxS=ichart.addLineSeries({...o,title:'ADX',color:'#ffffff',lineWidth:2,lastValueVisible:true});
@@ -3510,8 +3509,8 @@ function init(){
   {let busy=false;const xs=(src,dst,ser)=>src.subscribeCrosshairMove(p=>{if(busy)return;busy=true;try{const d=p&&p.time!=null&&p.logical!=null&&ser().dataByIndex(p.logical);const v=d&&(d.value!=null?d.value:d.close);if(v!=null)dst.setCrosshairPosition(v,p.time,ser());else dst.clearCrosshairPosition()}catch(e){}busy=false});xs(chart,ichart,()=>adxS);xs(ichart,chart,()=>candle);xs(chart,schart,()=>scLS);xs(schart,chart,()=>candle)}
   chart.subscribeCrosshairMove(p=>{ohlcT=p&&p.time!=null?p.time:null;ohlcMain()});ichart.subscribeCrosshairMove(p=>{ohlcT=p&&p.time!=null?p.time:null;ohlcMain()})
 }
-  vwS=chart.addLineSeries({title:'VWAP',color:'rgba(255,159,67,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
-  mpS=chart.addLineSeries({title:'월 POC',color:'#2dd4bf',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+  vwS=chart.addLineSeries({color:'rgba(255,159,67,.85)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+  mpS=chart.addLineSeries({color:'#2dd4bf',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
   {let a=null,sh=null;try{a=JSON.parse(lsGet('btcMyMa')||'null');sh=JSON.parse(lsGet('btcShow')||'null')}catch(e){}
    myMA=(Array.isArray(a)?a:MY_DEF).slice(0,MY_MAX).map(myFix);if(sh){show200=sh.s200!==false;showVw=sh.vw!==false}myBuildSeries();myPanel()}
   $('myList').addEventListener('change',e=>{const r=e.target.closest('.myrow'),f=e.target.dataset.f;if(!r||!f)return;const d=myEd.l[+r.dataset.j],v=e.target.value;
