@@ -1942,7 +1942,7 @@ function swPrep(B){
     if(SW_C3)conds.push(m3==null?{lab:`${SW_N3}일선 근처`,note:'일봉이 모자라요',val:'없음'}:{lab:`${SW_N3}일선 ±${+(SW_B3*100).toFixed(2)}% 안`,ok:Math.abs(px/m3-1)<=SW_B3,note:`${fmt(m3*(1-SW_B3))} ~ ${fmt(m3*(1+SW_B3))}`,val:distOf(px,m3)});
     if(SW_C4){const g=+(SW_GO*100).toFixed(2),c0=sig&&n>X.si?B[X.si].c:null,go=c0!=null?c0*(1+(up?SW_GO:-SW_GO)):null;
       conds.push({lab:`신호 봉 종가에서 ${g}% ${up?'오름':'내림'}`,ok:go!=null?(up?px>=go:px<=go):null,note:go!=null?`${fmt(go)} ${up?'이상':'이하'}`:'신호가 난 다음 날부터 봐요',val:go!=null?distOf(px,c0):'신호 뒤'})}
-    return{d,up,held,sig,on:tr===d,need:!!pos&&!held&&swExitOf(pos.d)==='both',enter:enter&&lt.d===d,conds}});
+    return{d,up,held,sig,on:tr===d,out:{k:swExitOf(d),tx:tr!==d,ma:ma!=null&&(up?px<ma:px>ma)&&(swExitOf(d)!=='any'||!held||pos.arm)},need:!!pos&&!held&&swExitOf(pos.d)==='both',enter:enter&&lt.d===d,conds}});
   return{pos,sides,tr,lx,ma,beyond,px,t,xT:X.crosses.length?B[X.si].t:null,near:mx?1-Math.abs(X.tx[n]-X.sg[n])/mx:0,
     exit:!!pos&&L.trades.some(x=>x.t===pos.t&&x.res&&x.xt===t),fc:swNext(B.map(b=>b.c)),el:X.el,dn:tr==='down'}}
 // 지금 가격이 계속 이어진다고 할 때 몇 봉 뒤에 트릭스가 교차하나 (없으면 null)
@@ -1956,21 +1956,25 @@ function swPrepDraw(st,box,say){
   const row=(w,ok,lab,val,note)=>{const r=mk('div','prepck '+(ok==null?'soft wt':ok?'ok':'no')),a=mk('span',null,lab);if(note)a.append(mk('small',null,note));r.append(a,mk('span','nw',val));w.append(r)};
   const side=(d,h,chip,go)=>{const w=mk('div','prepside'),q=mk('div','preph');w.style.setProperty('--c',d==='up'?'#00e5ff':'#c13cff');q.append(mk('b',null,h),mk('small',go?'go':'',chip));w.append(q);box.append(w);return w};
   const left=Math.max(0,Math.ceil((f.t-KST+86400-Date.now()/1000)/60));
-  const W=P.sides.find(x=>x.sig),L4=(t=>t==null?'':`${LN}(${fmt(t)})`)(P.ma)||LN;
+  const W=P.sides.find(x=>x.sig);
   st.replaceChildren(mk('span',null,P.pos?`신호 기준 ${nmD(P.pos.d)} 보유 중`:W?`${nmD(W.d)} 신호 남 · 진입 가격 기다리는 중`:'포지션 없음 · 트릭스 신호 기다리는 중'),mk('small',null,`일봉 마감까지 ${left>=60?Math.floor(left/60)+'시간 ':''}${left%60}분`));
   let fc='지금 가격이 이어지면 4년 안에는 안 나요';if(P.fc!=null){const D=new Date((P.t+P.fc*86400)*1000),m=D.getUTCMonth()+1,g=D.getUTCDate();
     fc=`지금 가격이 이어지면 ${P.fc>60?`${D.getUTCFullYear()}년 ${m}월 ${g<=10?'초':g<=20?'중순':'말'}`:`${m}월 ${g}일`}쯤 (가격이 바뀌면 날짜도 바뀌어요)`}
   for(const x of P.sides){const me=nmD(x.d),p=P.pos,dir=x.up?'위로':'아래로',lab=`트릭스가 시그널 ${dir} 교차`;
-    const w=side(x.d,`${me} 진입 조건`,x.held?(P.exit?'지금 마감하면 정리':'이미 진입 · 보유 중'):x.enter?'지금 마감하면 진입':!x.sig?(x.on?'새 신호 기다림':'트릭스 신호 기다림'):x.need&&!P.exit?`${nmD(p.d)} 정리 기다림`:'진입 가격 기다림',x.enter||x.held);
-    if(x.held){const o=x.up?'숏':'롱',far=`일봉 종가가 ${L4} ${x.up?'아래':'위'}`,k=swExitOf(p.d);
-      w.append(mk('p','prepnote',`${dt(p.t)} ${fmt(p.en)} 진입 · ${k==='tx'?`트릭스 ${o} 신호가 나면 정리`:k==='both'?`트릭스 ${o} 신호가 나고 ${far}면 정리`:`트릭스 ${o} 신호가 나거나 ${far}면 정리${p.arm?'':' (선은 한 번 넘어온 뒤부터)'}`}`));
+    const w=side(x.d,`${me} 진입 조건`,x.held?'이미 진입 · 보유 중':x.enter?'지금 마감하면 진입':!x.sig?(x.on?'새 신호 기다림':'트릭스 신호 기다림'):x.need&&!P.exit?`${nmD(p.d)} 정리 기다림`:'진입 가격 기다림',x.enter||x.held);
+    if(x.held){w.append(mk('p','prepnote',`${dt(p.t)} ${fmt(p.en)} 진입`));
       if(x.on)row(w,true,lab,'신호 남',`${dt(P.xT)} 신호 · 이미 진입했어요`);else row(w,null,lab,'정리 뒤',`이 ${me}이 정리된 뒤 새로 교차해야 해요`)}
     else if(x.sig)row(w,true,lab,P.lx===x.d?'교차하는 중':'신호 남',P.lx===x.d?'일봉이 이대로 닫히면 신호가 나요':`${dt(P.xT)} 신호`);
     else if(x.on)row(w,null,lab,'다시 교차해야',`지난 신호는 끝났어요. ${x.up?'아래':'위'}로 갔다가 다시 ${dir} 교차해야 해요`);
     else{row(w,false,lab,'아직',fc);const v=Math.round(Math.max(0,Math.min(1,P.near))*100),b=mk('div','prepbar'),i=mk('i');i.style.width=v+'%';b.append(i);w.append(b,mk('p','prepnote',`두 선 간격이 가장 벌어졌을 때보다 ${v}% 좁혀짐`))}
     if(x.need)row(w,P.beyond,`${nmD(p.d)} 정리 · 일봉 종가가 ${LN} ${x.up?'위':'아래'}`,P.ma==null?'없음':distOf(px,P.ma),`${P.ma==null?'':fmt(P.ma)+' · '}${nmD(p.d)}이 먼저 정리돼야 진입해요`);
     w.append(mk('p','prepnote grp',`${x.held?`다음 ${me} 신호 때도`:'그리고'} 아래${x.conds.length>1?' 중 하나만':'가'} 맞으면 진입`));
-    x.conds.forEach(c=>row(w,c.ok,c.lab,c.val,c.note))}
+    x.conds.forEach(c=>row(w,c.ok,c.lab,c.val,c.note));
+    // 정리 조건: 들고 있을 때만 맞음/안 맞음을 표시하고, 아니면 지금 값만 보여 줌
+    const O=x.out,z=side(x.d,`${me} 정리 조건`,!x.held?`${me} 보유 중 아님`:P.exit?'지금 마감하면 정리':{both:'둘 다 맞으면 정리',tx:'트릭스 신호에 정리',any:'하나만 맞아도 정리'}[O.k],x.held&&P.exit),ck=v=>x.held?v:null;
+    if(!x.held)z.append(mk('p','prepnote',`${me}에 들어간 뒤부터 봐요${{both:' · 둘 다 맞으면 정리',tx:'',any:' · 하나만 맞아도 정리'}[O.k]}`));
+    row(z,ck(O.tx),`트릭스가 시그널 ${x.up?'아래로':'위로'} 교차`,x.held?(O.tx?'신호 남':'아직'):O.tx?`지금 ${x.up?'아래':'위'}`:'아직',x.held&&!O.tx?fc:'');
+    if(O.k!=='tx')row(z,ck(O.ma),`일봉 종가가 ${LN} ${x.up?'아래':'위'}`,P.ma==null?'없음':distOf(px,P.ma),P.ma==null?'':`${LN} ${fmt(P.ma)}${x.held&&O.k==='any'&&!p.arm?' · 선을 한 번 넘어온 뒤부터 봐요':''}`)}
   // 먼저 롱 (참고용)
   const E=P.el,e=E&&E.cur;if(!E||!e&&!P.dn)return;
   const pc=+(SW_ELP*100).toFixed(1),v=side('up','먼저 롱 참고',e?e.t===P.t?'지금 마감하면 참고 신호':'참고 신호 살아 있음':'아직 없음',!!e);
