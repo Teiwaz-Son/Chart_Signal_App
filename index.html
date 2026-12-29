@@ -985,7 +985,9 @@ body.homeOn{overflow:hidden}
       <button data-a="vp" id="vpBtn" aria-pressed="true" title="캔들마다 거래가 가장 많았던 가격에 흰 선">최대 거래 가격</button>
       <button data-a="mpoc" id="mpBtn" aria-pressed="true" title="직전 달(월봉)에 거래가 가장 많았던 가격(POC)에 청록 점선. 이번 달 내내 같은 값. 참고용 (신호에는 안 씀)">월봉 POC</button>
       <button data-a="hm" id="hmBtn" aria-pressed="false" title="캔들 안에서 가격대별 거래량을 색으로">히트맵</button>
+      <button data-a="mw" id="mwBtn" aria-pressed="true" title="차트 아래에 봉별 순매수 막대, 매수가 크게 몰린 봉은 노란색">고래 매수·매도</button>
     </div>
+    <p class="live" style="margin:0 0 8px">고래 매수·매도: 차트 아래 막대가 초록이면 매수, 빨강이면 매도가 더 많아요. 매수가 크게 몰린 봉은 <b style="color:#fcd535">노란색</b>이에요. <span id="mwSt"></span></p>
     <h3 id="taHd">보조지표</h3>
     <div class="netcfg tabox">
       <div class="np"><span class="live">체크하면 바로 차트에 올라가요 · ⚙ 로 설정값 바꾸기 · 이 차트에 맞는 값 찾기</span> <b id="taCnt" class="live"></b></div>
@@ -1147,7 +1149,7 @@ body.homeOn{overflow:hidden}
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=10"></script>
 <script src="taopt.js?v=1"></script>
-<script src="app.js?v=193"></script>
+<script src="app.js?v=194"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
