@@ -418,7 +418,7 @@ function foldSec(key,title,nodes,sub){const w=document.createElement('section');
 function foldPages(){const rk=$('rk');if(rk&&!rk.dataset.fold){rk.dataset.fold=1;const kids=[...rk.children];let cur=null,nodes=[];const out=[];
     const flush=()=>{if(cur)out.push(foldSec('an:'+cur.textContent,cur.textContent,nodes))};
     kids.forEach(e=>{if(e.tagName==='H2'){flush();cur=e;nodes=[]}else if(cur)nodes.push(e);else out.push(e)});flush();rk.replaceChildren(...out)}
-  document.querySelectorAll('#pgTrend .card:not(#prepCard):not(#nowCard):not(#infoCard):not(#psCard):not(#vbCard):not(#mktCard):not(#whCard):not(#whHCard):not(#whCCard)').forEach(c=>{if(c.dataset.fold)return;c.dataset.fold=1;const h=c.querySelector(':scope>h2');if(!h)return;
+  document.querySelectorAll('#pgTrend .card:not(#prepCard):not(#nowCard):not(#infoCard):not(#psCard):not(#vbCard):not(#mktCard):not(#whCard):not(#whHCard):not(#whCCard):not(#hlCard)').forEach(c=>{if(c.dataset.fold)return;c.dataset.fold=1;const h=c.querySelector(':scope>h2');if(!h)return;
     const b=document.createElement('div');b.className='cfgsecb';b.append(...[...c.children].filter(e=>e!==h));c.classList.add('cfgsec','pgcard');c.replaceChildren(foldHead(c,'tr:'+h.textContent,h.textContent),b)})}
 // ── 스크롤 줄이기 ──
 // 페이지 안 탭: 묶음을 탭으로 나눠 한 번에 하나만 보여 줌 (고른 탭은 기기에 기억). data-ptab="키 키" 인 요소가 그 탭에서 보임
@@ -431,7 +431,7 @@ function ptSet(id,k,user){const pg=$(id),bar=pg&&pg.querySelector('.ptabs');if(!
   if(!bar.querySelector(`[data-pt="${k}"]:not([hidden])`)){const f=bar.querySelector('[data-pt]:not([hidden])');if(!f)return;k=f.dataset.pt}
   pg.dataset.pt=k;bar.querySelectorAll('[data-pt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pt===k));ptApply(pg);
   if(user){ptSel[id]=k;try{lsSet('btcPgTab',JSON.stringify(ptSel))}catch(e){}const top=bar.offsetTop-4;if(pg.scrollTop>top)pg.scrollTop=top}
-  if(id==='pgTrend'&&k==='vp')vbLoad();if(id==='pgTrend'){if(k==='wh'){whHDraw();whHLoad();whCLoad()}else{whHStop();whCStop()}}
+  if(id==='pgTrend'&&k==='vp')vbLoad();if(id==='pgTrend'){if(k==='wh'){whHDraw();whHLoad();whCLoad();hlLoad()}else{whHStop();whCStop()}}
   if(id==='pgJournal'&&typeof posRun==='function'){posRun();if(k==='pos')posDraw()}
   if(id==='anPage')requestAnimationFrame(()=>[anEqC,anMoC,tdC,tdRC,tdMC].forEach(x=>x&&x.timeScale().fitContent()))}
 function ptApply(pg){const k=pg&&pg.dataset.pt;if(!k)return;pg.querySelectorAll('[data-ptab]').forEach(e=>e.classList.toggle('ptoff',!e.dataset.ptab.split(' ').includes(k)))}
@@ -1316,7 +1316,7 @@ let mkD={},mkAt=0,mkSym='',mkBusy=false,mkTm=null;
 const mkJ=async u=>{try{const r=await fetch('https://fapi.binance.com'+u);return r.ok?await r.json():null}catch(e){return null}};
 const mkOpen=()=>!$('pgMkt').hidden||!$('pgTrend').hidden;
 async function mktLoad(force){if(!mkOpen()){clearTimeout(mkTm);mkTm=null;whStop();whHStop();whCStop();return}
-  if(!$('pgMkt').hidden){if(typeof evDraw==='function')evDraw();mkGLoad()}if(!$('pgTrend').hidden){whStart();whHLoad();whCLoad()}else{whStop();whHStop();whCStop()}
+  if(!$('pgMkt').hidden){if(typeof evDraw==='function')evDraw();mkGLoad()}if(!$('pgTrend').hidden){whStart();whHLoad();whCLoad();hlLoad()}else{whStop();whHStop();whCStop()}
   clearTimeout(mkTm);mkTm=setTimeout(()=>mktLoad(true),60000);
   const sym=symbol;if(mkBusy||(!force&&sym===mkSym&&Date.now()-mkAt<55000)){mktDraw();return}
   mkBusy=true;if(sym!==mkSym){mkD={};mktDraw()}
@@ -1626,6 +1626,74 @@ function whCDraw(){if(!whCOn())return;whCInit();$('whCRng').querySelectorAll('[d
   const o=whCSel&&T.get((whCSel-KST)*1000);
   nt.textContent=o?`${whHT((whCSel-KST)*1000,'')} 봉 · 매수 ${whUsd(o.b)} (${o.bn}건) · 매도 ${whUsd(o.s)} (${o.sn}건)`:
     A.bn+A.sn?`매수 ${whUsd(A.b)} (${A.bn}건${A.bq?', 평균 '+fmt(A.b/A.bq):''}) · 매도 ${whUsd(A.s)} (${A.sn}건${A.sq?', 평균 '+fmt(A.s/A.sq):''})`:''}
+
+// ── 고래 체결 > 하이퍼리퀴드 고래 익절 주문: 이 거래소는 지갑마다 포지션과 걸어 둔 주문을 공개함. 누구를 볼지는 깃허브 작업(hl/whales.mjs)이 3시간마다 만든 목록에서, 가격·수량은 볼 때마다 하이퍼리퀴드에서 새로 받음
+const HL_API='https://api.hyperliquid.xyz/info',HL_LIST=['https://raw.githubusercontent.com/Teiwaz-Son/Chart_Signal_App/hl-data/hl-whales.json','hl/hl-whales.json'];
+let hlList=null,hlListAt=0,hlU=new Map(),hlS={sym:'',W:[],at:0,busy:false,i:0,n:0,bad:0,wait:false,err:''},hlReqT=[],hlTok=0,hlView=lsGet('hlView')==='all'?'all':'tp',hlMore=false,hlOpen=new Set();
+const hlCoin=()=>base().replace(/^1000(?=[A-Z])/,'k'); // 1000PEPE ↔ kPEPE (둘 다 1000개 단위라 가격도 같음)
+const hlIsTp=(o,coin,long)=>o.coin===coin&&o.side===(long?'A':'B')&&(o.isTrigger?/^Take Profit/.test(o.orderType):!!o.reduceOnly);
+// 하이퍼리퀴드 한도는 1분에 무게 1200. 900까지만 씀
+async function hlReq(body,w,my){for(let k=0;k<3;k++){
+  for(;;){if(my!==hlTok)return null;const now=Date.now();hlReqT=hlReqT.filter(x=>now-x[0]<60000);if(hlReqT.reduce((a,x)=>a+x[1],0)+w<=900)break;if(!hlS.wait){hlS.wait=true;hlDraw()}await new Promise(z=>setTimeout(z,1000))}
+  hlS.wait=false;hlReqT.push([Date.now(),w]);
+  try{const r=await fetch(HL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout?AbortSignal.timeout(20000):undefined});if(r.ok)return await r.json()}catch(e){}
+  await new Promise(z=>setTimeout(z,3000*(k+1)))}return null}
+async function hlGetList(){if(hlList&&Date.now()-hlListAt<30*60e3)return hlList;
+  let best=null;for(const u of HL_LIST){try{const r=await fetch(u);if(r.ok){const j=await r.json();if(j&&j.coins&&j.t){best=j;break}}}catch(e){}}
+  if(best){hlList=best;hlListAt=Date.now()}return hlList}
+async function hlLoad(force){if(!whHOn())return;const sym=symbol,coin=hlCoin();
+  if(hlS.sym!==sym){hlTok++;hlS={sym,W:[],at:0,busy:false,i:0,n:0,bad:0,wait:false,err:''};hlMore=false;hlOpen.clear()}
+  if(hlS.busy||(!force&&hlS.at&&Date.now()-hlS.at<110e3)){hlDraw();return}
+  const my=++hlTok,S=hlS;S.busy=true;S.i=S.n=0;S.wait=false;hlDraw();
+  const J=await hlGetList();if(my!==hlTok)return;
+  if(!J){S.busy=false;S.err='고래 지갑 목록을 불러오지 못했어요. 1분 뒤 다시 시도해요';hlDraw();return}
+  // 익절 주문이 있던 지갑은 큰 순서로 20개, 없던 지갑은 새로 걸었을 수 있어 큰 순서로 8개 (주문이 수백 개인 시장 조성 지갑은 뺌)
+  const A=J.coins[coin]||[],T=A.filter(x=>x[2]).slice(0,20).concat(A.filter(x=>!x[2]&&x[3]<=300).slice(0,8)),W=[];let bad=0;S.n=T.length;S.err='';hlDraw();
+  let q=0;await Promise.all(Array.from({length:4},async()=>{while(q<T.length){const a=T[q++][0];let u=hlU.get(a);
+    if(!u||Date.now()-u.at>60e3){const [s,o]=[await hlReq({type:'clearinghouseState',user:a},2,my),await hlReq({type:'frontendOpenOrders',user:a},20,my)];if(my!==hlTok)return;
+      if(s&&Array.isArray(s.assetPositions)&&Array.isArray(o))hlU.set(a,u={at:Date.now(),p:s.assetPositions.map(x=>x.position),o});else{bad++;u=null}}
+    if(u){const w=hlWhale(a,u,coin);if(w)W.push(w)}S.i++;hlDrawSoon()}}));
+  if(my!==hlTok)return;S.busy=false;S.bad=bad;if(T.length&&bad===T.length)S.err='하이퍼리퀴드에서 받지 못했어요. 잠시 뒤 다시 시도해요';else{S.W=W.sort((a,b)=>b.v-a.v);S.at=Date.now()}hlDraw()}
+function hlWhale(a,u,coin){const p=u.p.find(x=>x.coin===coin),z=p?+p.szi:0;if(!z)return null;const long=z>0,n=Math.abs(z),v=+p.positionValue;
+  const T=u.o.filter(o=>hlIsTp(o,coin,long)).map(o=>{const all=!!o.isPositionTpsl&&!(+o.sz>0),q=all?n:Math.min(n,+o.sz);return {px:o.isTrigger?+o.triggerPx:+o.limitPx,q,all}}).filter(o=>o.px>0&&o.q>0).sort((x,y)=>long?x.px-y.px:y.px-x.px);
+  // 가까운 주문부터 채워지고 포지션이 다 닫히면 나머지는 의미가 없으므로, 합이 포지션을 넘는 뒤쪽 주문은 뺌
+  let left=n;const E=[];for(const o of T){if(left<n*1e-6)break;o.q=Math.min(o.q,left);left-=o.q;E.push(o)}
+  return {a,long,n,v,px:v/n,en:+p.entryPx,pnl:+p.unrealizedPnl,lq:p.liquidationPx?+p.liquidationPx:0,T:E}}
+function hlDrawSoon(){if(!hlDraw.q)hlDraw.q=setTimeout(()=>{hlDraw.q=null;hlDraw()},300)}
+// 가까운 가격끼리 묶는 칸: 지금 가격의 약 1%를 1·2·5 단위로 맞춤
+const hlStep=px=>{const x=px*0.01,e=10**Math.floor(Math.log10(x)),m=x/e;return (m<1.5?1:m<3.5?2:m<7.5?5:10)*e};
+function hlInit(){const v=$('hlView');if(v.dataset.on)return;v.dataset.on='1';
+  v.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;hlView=b.dataset.v;hlMore=false;try{lsSet('hlView',hlView)}catch(x){}hlDraw()});
+  $('hlMore').addEventListener('click',()=>{hlMore=true;hlDraw()});
+  $('hlRows').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;const k=b.dataset.w;hlOpen.has(k)?hlOpen.delete(k):hlOpen.add(k);hlDraw()})}
+function hlDraw(){if(!whHOn())return;hlInit();const S=hlS,W=S.sym===symbol?S.W:[],mk=(g,c,t)=>{const e=document.createElement(g);if(c)e.className=c;if(t!=null)e.textContent=t;return e},sum=$('hlSum'),nt=$('hlNote'),lad=$('hlLad'),ul=$('hlRows');
+  $('hlView').querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===hlView));
+  const H=W.filter(w=>w.T.length),load=S.busy?`${S.wait?'요청 한도를 지키느라 잠깐 쉬는 중':'고래 지갑을 확인하는 중'}…${S.n?` ${S.i}/${S.n}`:''}`:'';
+  $('hlSub').textContent=`${base()} · 지갑 공개 자료${S.at?` · ${new Date(S.at+KST*1000).toISOString().slice(11,16)} 기준`:''}`;
+  $('hlBox').hidden=!W.length;lad.replaceChildren();ul.replaceChildren();$('hlMore').hidden=true;sum.style.color='var(--mute)';
+  if(!W.length){sum.textContent=load||S.err||(S.at?'이 종목에 큰 포지션을 든 하이퍼리퀴드 고래가 없어요':'불러오는 중…');nt.textContent='';return}
+  // 고래마다 익절 물량으로 평균 낸 목표가를, 다시 물량으로 평균
+  const px=W.reduce((a,w)=>a+w.v,0)/W.reduce((a,w)=>a+w.n,0),avg=L=>{let q=0,v=0;L.forEach(w=>w.T.forEach(o=>{q+=o.q;v+=o.q*o.px}));return q?{px:v/q,v}:null},up=avg(H.filter(w=>w.long)),dn=avg(H.filter(w=>!w.long)),pct=x=>`${x>=px?'+':''}${((x/px-1)*100).toFixed(1)}%`;
+  sum.textContent=H.length?`익절 주문을 걸어 둔 고래 ${H.length}명 (확인한 ${W.length}명 중)`:`확인한 고래 ${W.length}명 모두 익절 주문이 없어요`;if(H.length)sum.style.color='var(--ink)';
+  nt.textContent=[load,S.err,!S.busy&&S.bad?`${S.bad}명은 불러오지 못했어요`:''].filter(Boolean).join(' · ');
+  const row=(k,v,col)=>{const r=mk('div','row'),y=mk('span',null,v);y.style.textAlign='right';if(col)y.style.color=col;r.append(mk('span',null,k),y);lad.append(r)};
+  if(up)row('롱 고래 평균 익절가',`${fmt(up.px)} (${pct(up.px)})`,'var(--up)');if(dn)row('숏 고래 평균 익절가',`${fmt(dn.px)} (${pct(dn.px)})`,'var(--dn)');
+  // 가격대별 익절 물량: 롱 고래가 팔 자리(위)와 숏 고래가 되살 자리(아래), 물량 큰 칸 5개씩
+  if(H.length){const st=hlStep(px),bin=long=>{const M=new Map();H.filter(w=>w.long===long).forEach(w=>w.T.forEach(o=>{const k=Math.floor(o.px/st+1e-9),b=M.get(k)||{v:0,lo:o.px,hi:o.px,w:new Set()};b.v+=o.q*o.px;b.lo=Math.min(b.lo,o.px);b.hi=Math.max(b.hi,o.px);b.w.add(w.a);M.set(k,b)}));return [...M.values()].sort((a,b)=>b.v-a.v).slice(0,5).map(b=>({...b,long}))};
+    const B=[...bin(true),...bin(false)].sort((a,b)=>b.lo-a.lo),mx=Math.max(...B.map(b=>b.v)),box=mk('div','hllad');let cur=false;const now=()=>{cur=true;const r=mk('div','hlnow');r.append(mk('span',null,`지금 ${fmt(px)}`));box.append(r)};
+    for(const b of B){if(!cur&&(b.lo+b.hi)/2<px)now();const r=mk('div','hll'),i=mk('i'),t=mk('span','hlb');i.style.cssText=`width:${Math.max(2,b.v/mx*100)}%;background:${b.long?'var(--up)':'var(--dn)'}`;t.append(i);
+      const p=mk('span',null,b.lo===b.hi?fmt(b.lo):`${fmt(b.lo)}~${fmt(b.hi)}`),d=mk('span','hlv',whUsd(b.v));d.append(mk('small',null,` ${b.w.size}명`));r.append(p,t,d);box.append(r)}
+    if(!cur)now();lad.append(box)}
+  const L=hlView==='all'?W:H,n=hlMore?1e9:8;
+  if(!L.length){const li=mk('li',null,'익절 주문을 건 고래가 없어요. 전체를 누르면 포지션을 볼 수 있어요');li.style.cssText='display:block;color:var(--mute)';ul.append(li)}
+  L.slice(0,n).forEach(w=>{const li=mk('li','hlw'),h=mk('div','hlh'),s=mk('b',null,`${w.long?'롱':'숏'} ${whUsd(w.v)} 달러`),g=mk('span',null,`손익 ${w.pnl>=0?'+':'−'}${whUsd(Math.abs(w.pnl))}`);s.style.color=w.long?'var(--up)':'var(--dn)';g.style.color=w.pnl>=0?'var(--up)':'var(--dn)';
+    const a=mk('a',null,`${w.a.slice(0,6)}…${w.a.slice(-4)}`);a.href=`https://app.hyperliquid.xyz/explorer/address/${w.a}`;a.target='_blank';a.rel='noopener noreferrer';h.append(s,a,g);
+    li.append(h,mk('div','hle',`진입 ${fmt(w.en)}${w.lq>0?` · 청산 ${fmt(w.lq)}`:''}`));
+    const on=hlOpen.has(w.a);(on?w.T:w.T.slice(0,3)).forEach(o=>{const r=mk('div','hlt'),e=(w.long?o.px-w.en:w.en-o.px)*o.q;r.append(mk('span',null,`익절 ${fmt(o.px)}`),mk('span','hlm',pct(o.px)),mk('span','hlm',o.all||o.q>=w.n*0.995?'전량':`${Math.max(1,Math.round(o.q/w.n*100))}%`));const x=mk('span',null,`${e>=0?'+':'−'}${whUsd(Math.abs(e))}`);x.style.color=e>=0?'var(--up)':'var(--dn)';r.append(x);li.append(r)});
+    if(!w.T.length)li.append(mk('div','hle','익절 주문 없음'));
+    if(w.T.length>3){const b=mk('button','btn2 hlx',on?'접기':`익절 주문 ${w.T.length-3}개 더`);b.type='button';b.dataset.w=w.a;b.setAttribute('aria-expanded',on);li.append(b)}
+    ul.append(li)});
+  $('hlMore').hidden=L.length<=n}
 
 // ── 신호 알람: 감시 종목을 지금 모드(스윙 일봉·단타 15분)의 같은 규칙으로 봉이 닫힐 때마다 계산해서
 // 마지막 마감 봉에서 새 진입(·청산) 신호가 나오면 알림 + 소리 + 알람 기록. 앱(탭)이 열려 있는 동안만 동작.
