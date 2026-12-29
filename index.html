@@ -608,7 +608,7 @@ body.homeOn{overflow:hidden}
 #calcCard .cin .crow{flex-direction:column;align-items:stretch;gap:3px;padding:0}
 #calcCard .cin .crow>span:last-child{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}
 #calcCard .cin .crow input{flex:1;width:auto;min-width:0;margin:0}
-#calcCard .cin #cLossRow{grid-column:1/-1;flex-direction:row;align-items:center}#calcCard .cin #cLossRow>span{flex:1}.cEnL{display:flex;justify-content:space-between;align-items:center;gap:6px}#cNow{min-height:32px;padding:0 10px;font-size:12px}#cNow[aria-pressed=true]{color:var(--brand);border-color:var(--brand)}#cMode{display:flex;margin:0 0 10px}#cMode button{flex:1;min-height:40px}
+#calcCard.byqty .cin .crow:first-child{grid-column:1/-1}#calcCard.byqty .cin [for=cSeed]{order:1}#calcCard.byqty .cin #cQtyRow{order:2}#calcCard.byqty .cin [for=cEn]{order:3}#calcCard.byqty .cin #cLossRow{order:4}.psave{color:var(--up)!important;font-weight:700}.jnf>.psave{width:100%;min-height:40px;margin-top:6px}.pform .psave,.pform .psave~*{min-height:42px}.jnf .crow>span:last-child{display:grid;grid-template-columns:7.5em minmax(3.4em,auto);gap:6px;align-items:center}.jnf .crow input{box-sizing:border-box;width:100%}.posi .jnh{grid-template-columns:auto auto minmax(0,1fr)}.posi .jnm b{white-space:nowrap}.jnd{margin:6px 0}.jnd summary{cursor:pointer;font-size:13px;color:var(--mute);padding:8px 0;min-height:24px}.cEnL{display:flex;justify-content:space-between;align-items:center;gap:6px}#cNow{min-height:32px;padding:0 10px;font-size:12px}#cNow[aria-pressed=true]{color:var(--brand);border-color:var(--brand)}
 #calcCard .cin .seg{align-self:stretch}#calcCard .cin .seg button{flex:1;min-height:36px}
 #calcCard .cin .crow{justify-content:space-between}
 #calcCard .cin .crow>span:first-child small{white-space:normal;line-height:1.35}
@@ -822,15 +822,14 @@ body.homeOn{overflow:hidden}
     <div class="sethead anhead"><b id="pgCalcT">진입 물량·손절 계산기</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button></div>
     <p class="live pgsub"></p>
       <div class="card" id="calcCard">
-        <div class="seg" id="cMode" role="group" aria-label="무엇을 계산할지"><button type="button" data-m="size" aria-pressed="true">진입 물량</button><button type="button" data-m="stop" aria-pressed="false">손절가·배율</button></div>
         <p class="btd" id="cSrc" style="margin:0 0 6px">—</p>
         <div class="cin">
         <div class="crow"><span>방향</span><div class="seg" id="cDir" role="group" aria-label="방향"><button type="button" data-d="up" aria-pressed="true">롱</button><button type="button" data-d="down" aria-pressed="false">숏</button></div></div>
         <label class="crow" for="cEn"><span class="cEnL">진입가<button type="button" class="btn2" id="cNow" aria-pressed="false">현재가</button></span><span><input id="cEn" inputmode="decimal"> USDT</span></label>
         <label class="crow" for="cR"><span>1R (손절 폭)<small id="cRSub">15분봉 ATR×1.5</small></span><span><input id="cR" inputmode="decimal"> %</span></label>
         <label class="crow" for="cSt"><span>손절가<small id="cStSub"></small></span><span><input id="cSt" inputmode="decimal"> USDT</span></label>
-        <label class="crow" for="cSeed"><span>시드 (계좌)</span><span><input id="cSeed" inputmode="decimal"> USDT</span></label>
-        <label class="crow" for="cQty" id="cQtyRow" hidden><span>수량<small id="cQtySub"></small></span><span><input id="cQty" inputmode="decimal" placeholder="0"> <span id="cQtyU">BTC</span></span></label>
+        <label class="crow" for="cSeed"><span>시드</span><span><input id="cSeed" inputmode="decimal"> USDT</span></label>
+        <label class="crow" for="cQty" id="cQtyRow" hidden><span>진입 수량<small id="cQtySub"></small></span><span><input id="cQty" inputmode="decimal" placeholder="0"> <span id="cQtyU">BTC</span></span></label>
         <label class="crow" for="cLoss" id="cLossRow" hidden><span>손절되면 잃을 돈<small id="cLossSub">시드의 %</small></span><span><input id="cLoss" inputmode="decimal"> %</span></label>
         <label class="crow" for="cLev"><span>레버리지</span><span><input id="cLev" inputmode="decimal"> 배</span></label>
         <label class="crow" for="cPct"><span>1R에 거는 돈<small>계좌의 %</small><small id="cPctTag"></small></span><span><input id="cPct" inputmode="decimal"> %</span></label>
@@ -838,6 +837,7 @@ body.homeOn{overflow:hidden}
         <div class="cout" id="cOut"></div>
         <p class="btd help" id="cNote" style="margin:8px 0"></p>
         <button class="btn2" id="cReset" type="button" style="width:100%">지금 신호·분석 설정으로 다시 채우기</button>
+        <button class="btn2" id="cMode" type="button" style="width:100%;min-height:40px;margin-top:8px"></button>
       </div>
     <div class="pgfoot"><button class="btn2 closebtn" data-close type="button">닫기</button></div>
   </div>
@@ -899,7 +899,7 @@ body.homeOn{overflow:hidden}
       <div class="card"><div class="sethead" style="font-size:15px"><h2 style="margin:0">추세가 내 편인지</h2><span class="sp"></span><div class="seg" id="pzMode" role="group" aria-label="보는 기준"><button type="button" data-m="sw">스윙</button><button type="button" data-m="day">단타</button></div></div><div id="pzTr"></div></div>
       <div class="card"><h2>손절과 목표</h2><div id="pzRisk"></div></div>
       <div class="card"><h2>진입 뒤 흐름</h2><div id="pzFlow"></div><label class="crow" style="margin-top:6px"><span>진입한 때 (한국 시각)<small>다르면 고쳐요. 위 값이 다시 계산돼요</small></span><input type="datetime-local" id="pzEt"></label></div>
-      <div class="jnft" style="margin-top:10px"><button class="btn2" id="pzGo" type="button">차트로 보기</button><button class="btn2" id="pzEdit" type="button">고치기 · 청산 기록</button></div>
+      <div class="jnft" style="margin-top:10px"><button class="btn2" id="pzGo" type="button">차트로 보기</button><button class="btn2" id="pzEdit" type="button">수정</button><button class="btn2" id="pzCl" type="button">청산 기록</button></div>
     </div>
     <div class="pgfoot"><button class="btn2 closebtn" data-close type="button">닫기</button></div>
   </div>
@@ -907,8 +907,8 @@ body.homeOn{overflow:hidden}
 <div id="pgJournal" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgJournalT">
   <div class="anbox">
     <div class="sethead anhead"><b id="pgJournalT">매매일지</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button></div>
-    <p class="btd help" data-ptab="pos" style="margin:6px 0">들고 있는 포지션을 실시간으로 봐요. 신호 기록에서 <b>진입함</b>을 누르면 그 신호가 여기로 넘어오고(진입가는 신호가, 금액은 계산기와 같은 식으로 채워져서 실제대로 고쳐 주면 돼요), 신호 없이 들어간 건 <b>직접 추가</b>해요. 카드마다 지금 손익(USDT · % · 증거금 대비 · R), 손절가까지 거리와 손절되면 잃는 돈, 청산가(격리 기준 대략)를 보여 주고, 신호에서 온 포지션은 그 신호의 규칙 거래가 지금 어떤지(아직 보유 · 규칙 손절선 · 손절 보류 · 추가 진입 자리 · 이미 정리함)를 1분마다 확인해요. <b>청산 기록</b>을 누르면 실제 진입가·청산가·손익(왕복 수수료 0.1% 뺀 대략)이 일지에 적혀요. 가격은 바이낸스 선물 표시 가격으로 10초마다 새로 받아요.</p>
-    <p class="btd help" data-ptab="sig" style="margin:6px 0">진입 신호가 나면 여기에 자동으로 적혀요. 신호마다 <b>진입함</b> · <b>안 함</b>을 누르고, 들어갔으면 진입 금액·레버리지·진입 비중(시드 대비 증거금 %, 금액과 레버리지를 적으면 자동으로 채워져요)과 실제 진입가·청산가·손익을, 안 들어갔으면 이유를 남겨요. <b>규칙대로</b> 칸은 신호대로 했을 때 결과(R)로, 거래가 끝나면 자동으로 채워져요. 그래서 놓친 신호가 얼마를 벌었거나 피했는지 볼 수 있어요. 신호는 알람(감시 종목, 앱이 열려 있을 때)과 지금 보는 차트(최근 24시간)에서 모아요. 기록은 이 기기에만 저장돼요.</p>
+    <p class="btd help" data-ptab="pos" style="margin:6px 0">들고 있는 포지션을 실시간으로 봐요. 신호 기록에서 <b>진입함</b>을 누르면 그 신호가 여기로 넘어오고(진입가는 신호가, 수량은 알람 물량과 같은 식으로 채워져서 실제대로 고쳐 주면 돼요), 신호 없이 들어간 건 <b>직접 추가</b>해요. <b>시드 · 진입 수량 · 진입가</b>만 적으면 진입 금액·배율·증거금은 자동으로 계산돼요. 자동 배율은 시드 안에서 그 수량을 들 수 있는 최소 배율이라, 거래소에서 다른 배율을 썼으면 고쳐야 청산가가 맞아요. <b>격리</b>는 그 포지션 증거금만으로, <b>크로스</b>는 시드 전체(다른 포지션의 증거금·손익도 반영)로 청산가를 어림해요. 적은 뒤 <b>저장</b>을 눌러야 반영되고, 카드의 <b>수정</b>으로 언제든 고쳐요. 카드마다 지금 손익(USDT · % · 증거금 대비 · R), 손절가까지 거리와 손절되면 잃는 돈, 청산가(대략)를 보여 주고, 신호에서 온 포지션은 그 신호의 규칙 거래가 지금 어떤지(아직 보유 · 규칙 손절선 · 손절 보류 · 추가 진입 자리 · 이미 정리함)를 1분마다 확인해요. <b>청산 기록</b>을 누르면 실제 진입가·청산가·손익(왕복 수수료 0.1% 뺀 대략)이 일지에 적혀요. 가격은 바이낸스 선물 표시 가격으로 10초마다 새로 받아요.</p>
+    <p class="btd help" data-ptab="sig" style="margin:6px 0">진입 신호가 나면 여기에 자동으로 적혀요. 신호마다 <b>진입함</b> · <b>안 함</b>을 누르고, 들어갔으면 시드·진입 수량·진입가를(진입 금액·배율·증거금은 자동), 정리했으면 청산가를(손익은 자동), 안 들어갔으면 이유를 남겨요. <b>규칙대로</b> 칸은 신호대로 했을 때 결과(R)로, 거래가 끝나면 자동으로 채워져요. 그래서 놓친 신호가 얼마를 벌었거나 피했는지 볼 수 있어요. 신호는 알람(감시 종목, 앱이 열려 있을 때)과 지금 보는 차트(최근 24시간)에서 모아요. 기록은 이 기기에만 저장돼요.</p>
       <div class="card" data-ptab="pos">
         <h2>계좌 위험 요약</h2>
         <div id="posSum"></div>
@@ -918,16 +918,7 @@ body.homeOn{overflow:hidden}
         <h2>보유 포지션</h2>
         <div id="posList"></div>
         <button class="btn2" id="posAddBtn" type="button" style="width:100%;min-height:38px;margin-top:8px">＋ 포지션 직접 추가</button>
-        <div id="posAddF" class="jnf" hidden>
-          <label class="crow"><span>종목</span><span><input id="paSym" autocapitalize="characters" autocomplete="off" placeholder="BTC" style="text-align:right"></span></label>
-          <div class="crow"><span>방향</span><div class="seg" id="paDir" role="group" aria-label="방향"><button type="button" data-d="up" aria-pressed="true">롱</button><button type="button" data-d="down" aria-pressed="false">숏</button></div></div>
-          <label class="crow"><span>진입가<small>비우면 지금 가격</small></span><span><input id="paAp" inputmode="decimal"> USDT</span></label>
-          <label class="crow"><span>진입 금액</span><span><input id="paSz" inputmode="decimal"> USDT</span></label>
-          <label class="crow"><span>레버리지</span><span><input id="paLev" inputmode="decimal"> 배</span></label>
-          <label class="crow"><span>손절가</span><span><input id="paSt" inputmode="decimal" placeholder="없음"> USDT</span></label>
-          <label class="crow"><span>목표가</span><span><input id="paTp" inputmode="decimal" placeholder="없음"> USDT</span></label>
-          <button class="btn2" id="paOk" type="button" style="width:100%;min-height:38px;margin-top:6px;color:var(--up)">넣기</button>
-        </div>
+        <div id="posAddF" class="jnf" hidden></div>
       </div>
       <div class="card" id="jnCard" data-ptab="sig">
         <h2>요약</h2>
@@ -1128,7 +1119,7 @@ body.homeOn{overflow:hidden}
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=10"></script>
 <script src="taopt.js?v=1"></script>
-<script src="app.js?v=191"></script>
+<script src="app.js?v=192"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
