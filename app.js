@@ -6,11 +6,11 @@ interval='4h';
 // 종목별 설정: 모든 종목이 아래 키(필터·보조지표·이평선·그물망·표시 켜기)를 늘 'btcP.<종목>.<키>'에 따로 저장.
 // 그 종목에 아직 저장한 값이 없으면 예전 공통 값(접두어 없는 키)을 시작값으로 읽음
 // 켜지 않은 종목은 지금처럼 모두 같은 공통 설정을 씀
-const PK=new Set(['btcCfg','btcAdxCfg','btcMyMa','btcMyOn','btcShow','btcNetCfg','btcNet','btcAdx','btcVp','btcHm','btcMw','btcMpoc','btcMa30','btcMa30d','btcTa']);
+const PK=new Set(['btcCfg','btcAdxCfg','btcMyMa','btcMyOn','btcShow','btcNetCfg','btcNet','btcAdx','btcVp','btcHm','btcMw','btcMwCfg','btcMpoc','btcMa30','btcMa30d','btcTa']);
 const profHas=s=>true; // 예전 '전용 설정' 스위치는 없앰: 늘 종목별
 // 봉(차트 시간대)별 설정: 화면에 그리기만 하는 보조지표 키는 'btcP.<종목>.<키>.<봉>'에 봉마다 따로 저장. 그 봉에 저장한 값이 없으면 종목 값 → 공통 값을 시작값으로 읽음
 // 신호에 쓰는 값(btcCfg·btcAdxCfg·btcMa30d)은 봉과 상관없이 종목마다 하나. 스윙 신호의 트릭스는 늘 일봉(1d) 값을 씀 (swSync)
-const IK=new Set(['btcMyMa','btcMyOn','btcShow','btcNetCfg','btcNet','btcAdx','btcVp','btcHm','btcMw','btcMpoc','btcTa']);
+const IK=new Set(['btcMyMa','btcMyOn','btcShow','btcNetCfg','btcNet','btcAdx','btcVp','btcHm','btcMw','btcMwCfg','btcMpoc','btcTa']);
 const lsKey=(k,iv=interval)=>PK.has(k)?'btcP.'+symbol+'.'+k+(IK.has(k)?'.'+iv:''):k;
 function lsGetIv(k,s,iv){const g=x=>localStorage.getItem(x);return (IK.has(k)?g('btcP.'+s+'.'+k+'.'+iv):null)??g('btcP.'+s+'.'+k)??g(k)}
 function lsGet(k){return PK.has(k)?lsGetIv(k,symbol,interval):localStorage.getItem(k)}
@@ -1646,20 +1646,26 @@ function mwNets(){const N=new Map();if(!mwWhale()){for(const b of bars)if(b.qv>0
     for(let t=Math.floor(a/WHQ)*WHQ;t<e&&t<=now;t+=WHQ){const c=chunk(t);if(!c){ok=false;break}for(const q of c.L)if(q.t>=a&&q.t<e)n+=q.buy?q.v:-q.v}
     if(ok)N.set(bars[i].t,n)}
   return N}
+// 노란 봉 기준 (Son 요청 12/30: 설정에서 직접). k: 'net' 순매수 금액 · 'all' 봉 전체 거래금액, v: 달러(0 = 자동, 최근 100개 봉 중 위 20%). 종목·봉마다 따로 저장
+let mwCfg={k:'net',v:0};
+function mwLoadCfg(){let c=null;try{c=JSON.parse(lsGet('btcMwCfg')||'null')}catch(e){}mwCfg={k:c&&c.k==='all'?'all':'net',v:c&&c.v>0&&isFinite(c.v)?+c.v:0};mwUi()}
+function mwUi(){const v=$('mwAmt');if(!v)return;$('mwKind').value=mwCfg.k;v.value=mwCfg.v?String(+(mwCfg.v/1e4).toFixed(4)):''}
+function mwCfgSet(c){mwCfg=c;try{lsSet('btcMwCfg',JSON.stringify(c))}catch(e){}mwUi();mwDraw();mwNote()}
 function mwCalc(){const hot=new Set();if(!mwS)return hot;if(!mwOn||!bars.length){mwS.setData([]);return hot}
-  const N=mwNets(),A=bars.filter(b=>N.has(b.t)).map(b=>N.get(b.t)),D=[];let j=-1;
-  for(const b of bars){if(!N.has(b.t)){D.push({time:b.t});continue}j++;const n=A[j],e=Math.min(A.length,Math.max(j+1,20)),s=Math.max(0,e-MW_WIN);let up=0;
-    for(let k=s;k<e;k++)if(Math.abs(A[k])>Math.abs(n))up++;
-    const big=n!==0&&e-s>=10&&up<(e-s)*0.2;if(big&&n>0)hot.add(b.t);
-    D.push(n?{time:b.t,value:n,color:`rgba(${n>0?'14,203,129':'246,70,93'},${big?.85:.35})`}:{time:b.t})}
+  const N=mwNets(),all=mwCfg.k==='all',B=bars.filter(b=>all?b.qv>0:N.has(b.t)),A=B.map(b=>all?b.qv:Math.abs(N.get(b.t))),big=new Set(),D=[];
+  for(let j=0;j<B.length;j++){let ok=A[j]>=mwCfg.v;
+    if(!mwCfg.v){const e=Math.min(A.length,Math.max(j+1,20)),s=Math.max(0,e-MW_WIN);let up=0;for(let k=s;k<e;k++)if(A[k]>A[j])up++;ok=e-s>=10&&up<(e-s)*0.2}
+    if(!ok||!A[j])continue;const b=B[j];big.add(b.t);if((all?2*b.bv-b.qv:N.get(b.t))>0)hot.add(b.t)}
+  for(const b of bars){const n=N.get(b.t);D.push(n?{time:b.t,value:n,color:`rgba(${n>0?'14,203,129':'246,70,93'},${big.has(b.t)?.85:.35})`}:{time:b.t})}
   mwS.setData(D);return hot}
 function mwLayout(){if(!mwS)return;const v=!!window.TA&&taSt.some(s=>s.on&&(TA.byId(s.id)||{}).vol),k=mwOn+'|'+v;if(k===mwVol)return;mwVol=k; // 거래량을 켰으면 그 위 칸으로
   chart.priceScale('right').applyOptions({scaleMargins:mwOn?{top:0.08,bottom:v?0.4:0.24}:{top:0.2,bottom:0.1}});
   chart.priceScale('mw').applyOptions({scaleMargins:v?{top:0.64,bottom:0.21}:{top:0.82,bottom:0.01},visible:false})}
 function mwDraw(){if(!mwS||mwKey!==symbol+interval||!bars.length)return;mwLayout();const h=mwCalc();
   if(h.size!==mwHot.size||[...h].some(t=>!mwHot.has(t))){mwHot=h;candle.setData(bars.map(mwRow))}mwNote()}
-function mwNote(){const e=$('mwSt');if(!e)return;const S=mwScan;
-  e.textContent=!mwOn?'':!mwWhale()?'이 봉은 고래만이 아니라 전체 시장가 매수·매도로 그려요. 바이낸스가 하나하나의 체결은 최근 48시간 것만 줘요.':S?`고래 체결을 최신 봉부터 받는 중… ${Math.round((S.i+S.p)/S.n*100)}%`:`${whUsd(whMin())} 달러 이상 고래 체결로 그려요. 기준 금액은 종목 분석 > 고래 체결에서 바꿔요.`}
+function mwNote(){const e=$('mwSt');if(!e)return;const S=mwScan,w=mwWhale(),all=mwCfg.k==='all',v=mwCfg.v?whUsd(mwCfg.v).replace(/\.?0+억$/,m=>m[0]==='.'?'억':m)+' 달러 이상':'최근 100개 봉 중 위 20%(자동)';
+  $('mwBox').hidden=!mwOn;$('mwRule').textContent=`${ivNm(interval)}봉에서 ${all?'매수가 더 많고 봉 전체 거래금액이':w?'고래 순매수(매수 - 매도)가':'시장가 순매수(매수 - 매도)가'} ${v}인 봉을 노란색으로 칠해요. 지금 ${mwHot.size}개`;
+  e.textContent=!mwOn?'':!w?'이 봉은 고래만이 아니라 전체 시장가 매수·매도로 막대를 그려요. 바이낸스가 하나하나의 체결은 최근 48시간 것만 줘요.':S?`고래 체결을 최신 봉부터 받는 중… ${Math.round((S.i+S.p)/S.n*100)}%`:`막대는 ${whUsd(whMin())} 달러 이상 고래 체결로 그려요. 이 금액은 종목 분석 > 고래 체결에서 바꿔요.`}
 function mwSoon(){if(mwT||!mwWant())return;mwT=setTimeout(()=>{mwT=null;mwDraw()},2000)}
 function mwLast(){if(mwT)return;mwT=setTimeout(()=>{mwT=null;mwDraw()},2000)} // 긴 봉: 지금 봉의 합계가 바뀐 것만 반영
 function mwStop(){if(mwScan){mwScan.off=true;mwScan=null}}
@@ -1675,7 +1681,10 @@ async function mwRun(){if(mwScan||!mwWant()||mwKey!==symbol+interval)return;cons
 function mwTick(){if(mwWant()){whStart();mwRun()}else{mwStop();if($('pgTrend').hidden)whStop()}}
 function mwSet(on){mwOn=on;$('mwBtn').setAttribute('aria-pressed',on);mwLayout();mwDraw();mwTick();mwNote()}
 function mwInit(){mwS=chart.addHistogramSeries({priceScaleId:'mw',priceLineVisible:false,lastValueVisible:false,priceFormat:{type:'custom',formatter:v=>whUsd(Math.abs(v))}});
-  try{mwOn=lsGet('btcMw')!=='0'}catch(e){}$('mwBtn').setAttribute('aria-pressed',mwOn);mwLayout();
+  try{mwOn=lsGet('btcMw')!=='0'}catch(e){}mwLoadCfg();$('mwBtn').setAttribute('aria-pressed',mwOn);mwLayout();
+  $('mwKind').addEventListener('change',e=>mwCfgSet({k:e.target.value==='all'?'all':'net',v:0})); // 기준이 바뀌면 금액 뜻도 달라지므로 자동으로
+  $('mwAmt').addEventListener('change',e=>{const raw=e.target.value.replace(/,/g,'').trim(),v=+raw;if(raw&&!(v>=0&&isFinite(v))){mwUi();return}mwCfgSet({...mwCfg,v:Math.min(v,1e8)*1e4})});
+  $('mwAuto').addEventListener('click',()=>mwCfgSet({...mwCfg,v:0}));
   let q=null;chart.timeScale().subscribeVisibleLogicalRangeChange(()=>{clearTimeout(q);q=setTimeout(mwRun,1200)});
   setInterval(mwTick,15e3);document.addEventListener('visibilitychange',()=>setTimeout(mwTick,0))}
 
@@ -3238,7 +3247,7 @@ function profLoad(){
   cfgApply(c||{},false);maUi();
   let a=null,sh=null;try{myOn=lsGet('btcMyOn')!=='0';a=JSON.parse(lsGet('btcMyMa')||'null');sh=JSON.parse(lsGet('btcShow')||'null')}catch(e){}
   myMA=(Array.isArray(a)?a:MY_DEF).slice(0,MY_MAX).map(myFix);show200=!sh||sh.s200!==false;showVw=!sh||sh.vw!==false;myBuildSeries();myEd=null;myPanel();
-  try{hmOn=lsGet('btcHm')==='1';netOn=lsGet('btcNet')==='1';mwOn=lsGet('btcMw')!=='0';vpOn=lsGet('btcVp')!=='0';adxOn=lsGet('btcAdx')!=='0';mpOn=lsGet('btcMpoc')!=='0'}catch(e){}
+  try{hmOn=lsGet('btcHm')==='1';netOn=lsGet('btcNet')==='1';mwOn=lsGet('btcMw')!=='0';mwLoadCfg();vpOn=lsGet('btcVp')!=='0';adxOn=lsGet('btcAdx')!=='0';mpOn=lsGet('btcMpoc')!=='0'}catch(e){}
   let n=null;try{n=JSON.parse(lsGet('btcNetCfg')||'null')}catch(e){}netApply(n||NET_DEF,false);
   [['mwBtn',mwOn],['hmBtn',hmOn],['vpBtn',vpOn],['mpBtn',mpOn]].forEach(([id,v])=>$(id).setAttribute('aria-pressed',v));
   adxLayout();ivSetUi();if(!vpOn)vpStatus(0);if(window.TA&&chart)taReload();mpDraw();mpLoad();
