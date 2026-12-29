@@ -1933,7 +1933,7 @@ function swPrepDraw(st,box,say){
   const sb=SB(),lb=bars[bars.length-1];if(sb.length<2||!lb)return say('봉을 불러오는 중이에요.');
   const f=sb[sb.length-1],px=lb.c,P=swPrep(sb.slice(0,-1).concat({...f,c:px,h:Math.max(f.h,px),l:Math.min(f.l,px)}));if(!P)return say('계산할 일봉이 모자라요.');
   const mk=(tag,cl,tx)=>{const e=document.createElement(tag);if(cl)e.className=cl;if(tx!=null)e.textContent=tx;return e},LN=`${SW_MA}일선`,nmD=d=>d==='up'?'롱':'숏',me=nmD(P.d),dt=t=>fmtT(t).replace(/ \d\d:\d\d$/,'');
-  const row=(w,ok,lab,val,note)=>{const r=mk('div','prepck '+(ok==null?'soft':ok?'ok':'no')),a=mk('span',null,lab);if(note)a.append(mk('small',null,note));r.append(a,mk('span','nw',val));w.append(r)};
+  const row=(w,ok,lab,val,note)=>{const r=mk('div','prepck '+(ok==null?'soft wt':ok?'ok':'no')),a=mk('span',null,lab);if(note)a.append(mk('small',null,note));r.append(a,mk('span','nw',val));w.append(r)};
   const side=(d,h,chip,go)=>{const w=mk('div','prepside'),q=mk('div','preph');w.style.setProperty('--c',d==='up'?'#00e5ff':'#c13cff');q.append(mk('b',null,h),mk('small',go?'go':'',chip));w.append(q);box.append(w);return w};
   const left=Math.max(0,Math.ceil((f.t-KST+86400-Date.now()/1000)/60));
   st.replaceChildren(mk('span',null,P.pos?`신호 기준 ${nmD(P.pos.d)} 보유 중`:P.sig?`${me} 신호 남 · 진입 가격 기다리는 중`:'포지션 없음 · 트릭스 신호 기다리는 중'),mk('small',null,`일봉 마감까지 ${left>=60?Math.floor(left/60)+'시간 ':''}${left%60}분`));
