@@ -522,6 +522,18 @@ header.pxhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px
 .posi{border-top:1px solid var(--hair);padding:10px 0}.posi:first-child{border-top:0}
 .poswarn{margin:6px 0 0;padding:6px 8px;border-radius:8px;font-size:13px;line-height:1.4}.poswarn.dn{background:rgba(246,70,93,.14);color:var(--dn)}.poswarn.warn{background:rgba(240,185,11,.13);color:var(--warn)}.poswarn.up{background:rgba(14,203,129,.13);color:var(--up)}
 #posSum .poswarn{margin:0 0 8px}.poslab{margin:10px 0 2px;font-size:12px;color:var(--mute);font-weight:600}
+/* 내 포지션 분석 */
+.jnbar .posan{color:var(--brand);font-weight:700}
+#pzBar{display:flex;width:100%;align-items:center;gap:8px;margin:0 0 8px;padding:8px 12px;border:0;border-radius:10px;background:var(--panel);color:var(--ink);font:inherit;font-size:13px;text-align:left;white-space:nowrap;cursor:pointer}#pzBar span{overflow:hidden;text-overflow:ellipsis;color:var(--mute)}#pzBar b{margin-left:auto;font-variant-numeric:tabular-nums}#pzBar em{font-style:normal;color:var(--brand);flex:none}
+.pzchips{display:flex;gap:6px;overflow-x:auto;margin:8px 0;scrollbar-width:none}.pzchips button{flex:none;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-size:13px}.pzchips button[aria-pressed=true]{border-color:var(--brand)}.pzchips i{font-style:normal}
+.pzt{display:flex;align-items:center;gap:8px}.pzt small{margin-left:auto;color:var(--mute);font-size:13px}.pzp{font-size:30px;font-weight:700;line-height:1.2;margin-top:8px;font-variant-numeric:tabular-nums}.pzs{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.pzsay{margin-top:10px;padding:10px 12px;background:var(--in)}.pzsay b{display:block;font-size:16px}.pzsay span{display:block;color:var(--ink);margin-top:2px}
+#pzChart{height:220px;margin-top:4px}.pzlg{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--mute);margin:4px 0 8px}.pzlg i{display:inline-block;width:12px;height:2px;vertical-align:middle;margin-right:4px}
+.pzl{display:grid;grid-template-columns:1.2fr 1fr .8fr .9fr;gap:6px;padding:6px 0;border-top:1px solid var(--hair);font-size:13px;font-variant-numeric:tabular-nums}.pzl:first-child{border-top:0}.pzl>*:not(:first-child){text-align:right}.pzl>span:first-child{color:var(--mute)}.pzl b{font-weight:500}.pzl.hd{color:var(--mute);font-size:12px}#posList .posi{scroll-margin-top:110px}
+.pzl.now{background:var(--in);border-radius:6px;padding:6px 8px;margin:0 -8px}.pzl.now span:first-child,.pzl.now b{color:var(--ink);font-weight:700}.pzl.ent span:first-child{color:var(--brand)}.pzl.dn span:first-child{color:var(--dn)}.pzl.up span:first-child{color:var(--up)}.pzl.liq span:first-child{color:#ff9f43}
+.pzg{display:grid;grid-template-columns:.9fr 1fr 1.2fr .8fr .8fr;gap:4px;padding:6px 0;border-top:1px solid var(--hair);font-size:13px}.pzg.hd{border-top:0;color:var(--mute);font-size:12px}.pzg>*:not(:first-child){text-align:center}.pzg .b{font-weight:700}.pzg .no{grid-column:2/-1;color:var(--mute)}
+#pzTr .row small,#pzRisk .row small,#pzFlow .row small,#pgPos .crow small{display:block;font-size:12px;color:var(--mute);font-weight:400}#pgPos .row>span:last-child{text-align:right}
+#pzEt{width:auto;min-height:36px;background:var(--in);color:var(--ink);border:0;border-radius:8px;padding:0 8px;font:inherit;font-size:13px}
 #posAddF .crow small{display:block;font-size:12px;color:var(--mute)}
 @media(max-width:420px){.botnav button{font-size:10px;letter-spacing:-.5px}}
 .botnav .dotn{top:8px;right:auto;left:calc(50% + 8px)}
@@ -875,6 +887,23 @@ body.homeOn{overflow:hidden}
     <div class="pgfoot"><button class="btn2 closebtn" data-close type="button">닫기</button></div>
   </div>
 </div>
+<div id="pgPos" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgPosT">
+  <div class="anbox">
+    <div class="sethead anhead"><b id="pgPosT">내 포지션 분석</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button></div>
+    <p class="btd help" style="margin:6px 0">일지의 <b>보유 중</b>에 적은 포지션을 자세히 봐요. 손익은 바이낸스 선물 표시 가격으로 10초마다, 추세와 정리 조건은 닫힌 봉으로 1분마다 다시 계산해요. <b>내 편</b>은 그 지표가 내 방향과 같다는 뜻이에요. 앞으로의 가격을 맞히는 값이 아니라 지금 상태를 보여 주는 참고용이에요. 청산가·펀딩비·수수료(왕복 0.1%)는 대략 값이에요.</p>
+    <div id="pzNone" class="card" hidden><p class="btd" style="margin:4px 0 10px">적어 둔 포지션이 없어요. 들어간 포지션을 일지에 적으면 여기서 분석해요.</p><button class="btn2" id="pzAdd" type="button" style="width:100%;min-height:40px">＋ 포지션 적기</button></div>
+    <div id="pzBody">
+      <div id="pzChips" class="pzchips" hidden></div>
+      <div class="card"><div id="pzHead"></div></div>
+      <div class="card"><h2>가격 자리</h2><div id="pzChart" hidden></div><div id="pzLg" class="pzlg" hidden></div><div id="pzLad"></div></div>
+      <div class="card"><div class="sethead" style="font-size:15px"><h2 style="margin:0">추세가 내 편인지</h2><span class="sp"></span><div class="seg" id="pzMode" role="group" aria-label="보는 기준"><button type="button" data-m="sw">스윙</button><button type="button" data-m="day">단타</button></div></div><div id="pzTr"></div></div>
+      <div class="card"><h2>손절과 목표</h2><div id="pzRisk"></div></div>
+      <div class="card"><h2>진입 뒤 흐름</h2><div id="pzFlow"></div><label class="crow" style="margin-top:6px"><span>진입한 때 (한국 시각)<small>다르면 고쳐요. 위 값이 다시 계산돼요</small></span><input type="datetime-local" id="pzEt"></label></div>
+      <div class="jnft" style="margin-top:10px"><button class="btn2" id="pzGo" type="button">차트로 보기</button><button class="btn2" id="pzEdit" type="button">고치기 · 청산 기록</button></div>
+    </div>
+    <div class="pgfoot"><button class="btn2 closebtn" data-close type="button">닫기</button></div>
+  </div>
+</div>
 <div id="pgJournal" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgJournalT">
   <div class="anbox">
     <div class="sethead anhead"><b id="pgJournalT">매매일지</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button></div>
@@ -1047,6 +1076,7 @@ body.homeOn{overflow:hidden}
       <div><dt>연결</dt><dd class="live" id="live">연결 중…</dd></div>
     </dl>
   </header>
+  <button type="button" id="pzBar" hidden></button>
   <div class="grid">
     <div id="chartWrap">
       <div class="tfrow" id="tfRow">
@@ -1098,7 +1128,7 @@ body.homeOn{overflow:hidden}
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=10"></script>
 <script src="taopt.js?v=1"></script>
-<script src="app.js?v=190"></script>
+<script src="app.js?v=191"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
