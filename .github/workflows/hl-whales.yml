@@ -1,0 +1,27 @@
+name: 하이퍼리퀴드 고래 목록
+on:
+  schedule:
+    - cron: '27 */3 * * *'
+  push:
+    branches: [main]
+    paths: ['hl/whales.mjs', '.github/workflows/hl-whales.yml']
+  workflow_dispatch:
+concurrency: { group: hl-whales, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node hl/whales.mjs "$RUNNER_TEMP/hl-whales.json"
+      # 앱 코드(main)를 건드리지 않게 자료만 담는 hl-data 브랜치에 커밋 하나로 덮어씀
+      - name: hl-data 브랜치에 올리기
+        run: |
+          git switch --orphan hl-data
+          cp "$RUNNER_TEMP/hl-whales.json" .
+          git add hl-whales.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm '하이퍼리퀴드 고래 목록 갱신'
+          git push -f origin hl-data
