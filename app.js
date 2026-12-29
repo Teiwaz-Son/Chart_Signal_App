@@ -821,12 +821,43 @@ function calcSrc(){
   const lab=k==='180'?`${DAY_N}선 단타`:k==='bo'?`${BO_D}일 돌파 롱`:k==='vb'?'변동성 돌파':'스윙';
   return{T,k,lab,en,r,d,stOf,key:symbol+'|'+dayOn+'|'+(T?T.t+k:'-')};
 }
+// 계산기 두 가지: size = 위험 %로 진입 물량, stop = 시드·수량으로 손절가·배율
+let cModeV='size';try{if(localStorage.getItem('btcCalcMode')==='stop')cModeV='stop'}catch(e){}
+// 수량은 코인 단위라 종목마다 따로 기억
+let cQtyV={},cQtySym='';try{cQtyV=JSON.parse(localStorage.getItem('btcCalcQty')||'{}')||{}}catch(e){}
+// 손절가 = 손실이 시드의 pct%가 되는 가격. 배율: min = 시드 전부를 증거금으로 쓸 때 필요한 최소 정수 배율, max = 청산이 손절보다 먼저 오지 않는 최대 정수 배율(유지증거금 0.5% 가정, 125배까지)
+const LEV_MAX=125,LIQ_M=0.005;
+function stopLev(seed,qty,en,pct,up){const pos=qty*en,loss=seed*pct/100,sd=loss/pos,eff=pos/seed;
+  return{pos,loss,sd,eff,st:en*(1+(up?-1:1)*sd),min:Math.max(1,Math.ceil(eff-1e-9)),max:Math.min(LEV_MAX,Math.floor(1/(sd+LIQ_M)+1e-9))}}
+function calcModeUI(){const q=cModeV==='stop';
+  $('cMode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===cModeV));
+  ['cR','cSt','cLev','cPct'].forEach(id=>{$(id).closest('.crow').hidden=q});$('cQtyRow').hidden=$('cLossRow').hidden=!q;$('cReset').hidden=q;$('cNow').setAttribute('aria-pressed',q&&!cMan.cEn);
+  if(cQtySym!==symbol){cQtySym=symbol;$('cQty').value=cQtyV[symbol]||'';$('cQtyU').textContent=base()}}
+function calcStop(S){
+  const out=$('cOut'),up=cDirV==='up',en=cNum('cEn'),seed=cNum('cSeed'),qty=cNum('cQty'),p=cNum('cLoss'),row=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`,cm=base();
+  $('cSrc').textContent=cMan.cEn?'직접 넣은 진입가로 계산해요. 현재가를 누르면 차트 가격으로 돌아가요.':'진입가는 차트의 현재가를 따라가요. 직접 넣으면 그 값으로 계산해요.';
+  $('cQtySub').textContent=en>0&&qty>0?`= ${cU(qty*en)} USDT`:'코인 개수';$('cLossSub').textContent='시드의 %'+(seed>0&&p>0?` = ${cU(seed*p/100)} USDT`:'');$('cNote').textContent='';
+  if(!(en>0&&seed>0&&qty>0&&p>0)){out.innerHTML=row('결과',!(qty>0)?'수량을 넣어 주세요':'진입가 · 시드 · 잃을 돈을 넣어 주세요');return}
+  const X=stopLev(seed,qty,en,p,up),c=(v,t)=>`<span style="color:var(--${v})">${t}</span>`,far=X.sd>=0.99,over=X.min>LEV_MAX,bad=!far&&X.max<X.min;
+  let h=row('손절가',far?'<b>필요 없음</b><small>수량이 적어서 가격이 99% 반대로 가도 정한 손실보다 적어요</small>':`<b>${fmt(X.st)}</b><small>진입가 ${up?'−':'+'}${(X.sd*100).toFixed(2)}%</small>`)
+    +row('배율',over?c('dn',`${cU(X.eff)}배 필요`)+`<small>거래소 최대(보통 ${LEV_MAX}배)를 넘어요. 수량을 줄여 주세요</small>`:`<b>${X.min}배</b><small>${X.eff<1?'시드 안에서 들어갈 수 있어요':`최소 배율 (시드의 ${+X.eff.toFixed(2)}배 물량)`}</small>`)
+    +row('손절되면 잃는 돈',far?`최대 ${cU(X.pos*0.99)} USDT`:c('dn',`${cU(X.loss)} USDT`)+`<small>시드의 ${+p.toFixed(2)}%</small>`);
+  if(!over){const liqD=1/X.min-LIQ_M;
+    h+=row(`증거금 (${X.min}배)`,`${cU(X.pos/X.min)} USDT<small>시드의 ${Math.round(X.pos/X.min/seed*100)}%</small>`);
+    if(!far)h+=row('올려도 되는 배율',bad?c('dn','없음')+'<small>손절 전에 청산돼요. 수량이나 잃을 돈을 줄여 주세요</small>':`${X.max}배까지<small>더 높이면 손절 전에 청산될 수 있어요</small>`);
+    if(X.min>1)h+=row('청산가 (대략)',fmt(en*(1+(up?-1:1)*liqD))+`<small>${X.min}배 격리 기준</small>`)}
+  const rr=X.sd/(S.r/S.en);
+  if(!far&&rr<1)h+=row('손절 폭',c('warn',`좁은 편 · ${rr.toFixed(2)}R`)+`<small>지금 1R은 ${(S.r/S.en*100).toFixed(2)}%예요. 평소 흔들림에도 손절될 수 있어요</small>`).replace('"row"','"row wide"');
+  out.innerHTML=h;
+  $('cNote').textContent=`손절가는 손실이 시드의 ${+p.toFixed(2)}%가 되는 가격이에요. 배율은 시드를 전부 증거금으로 쓸 때 필요한 최소 정수 배율이고, 배율을 바꿔도 수량이 같으면 손절가와 잃는 돈은 그대로예요. 청산가는 유지증거금 ${LIQ_M*100}%로 어림한 값이라 거래소와 조금 달라요. 수수료(왕복 0.1%)는 빼지 않은 금액이에요. ${cm} 수량은 종목마다 따로 기억해요.`;
+}
 function calc(){
-  if(!$('calcCard'))return;const S=calcSrc(),out=$('cOut');
+  if(!$('calcCard'))return;calcModeUI();const S=calcSrc(),out=$('cOut');
   if(!S){$('cSrc').textContent='시세를 불러오면 지금 가격으로 채워져요.';out.replaceChildren();$('cNote').textContent='';return}
   if(S.key!==cKey){cKey=S.key;['cEn','cR','cSt','dir'].forEach(k=>delete cMan[k])}
   if(!cMan.dir)cDirV=S.d;
   $('cDir').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===cDirV));
+  if(cModeV==='stop'){cPut('cEn',bars[bars.length-1].c,PD);return calcStop(S)}
   cPut('cEn',S.en,PD);cPut('cR',S.r/S.en*100,3);
   const up=cDirV==='up',s=up?1:-1,en=cNum('cEn'),rp=cNum('cR')/100,sa=en>0&&rp>0?S.stOf(cDirV,en,en*rp):null;
   if(sa)cPut('cSt',sa.p,PD);
@@ -852,12 +883,22 @@ function calc(){
   N.push('수수료(왕복 0.1%)는 빼지 않은 금액이에요.');
   $('cNote').textContent=N.join(' ');
 }
+// 손절가·배율 화면이 열려 있고 진입가가 현재가를 따라갈 때만, 시세가 바뀌면 1초에 한 번까지 다시 계산
+let cTick=0;
+function calcSoon(){if(cTick||cModeV!=='stop'||cMan.cEn||$('pgCalc').hidden)return;cTick=setTimeout(()=>{cTick=0;calc()},1000)}
 function calcInit(){
   calcAcct(false);
   ['cEn','cR','cSt'].forEach(id=>$(id).addEventListener('input',()=>{if(String($(id).value).trim())cMan[id]=1;else delete cMan[id];if(id!=='cSt'&&!String($('cSt').value).trim())delete cMan.cSt;calc()}));
   ['cSeed','cLev','cPct'].forEach(id=>$(id).addEventListener('input',()=>{calcSave();calc()}));
   ['cEn','cR','cSt','cSeed','cLev','cPct'].forEach(id=>$(id).addEventListener('blur',calc));
   $('cDir').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;cDirV=b.dataset.d;cMan.dir=1;delete cMan.cSt;calc()});
+  $('cMode').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;cModeV=b.dataset.m;try{localStorage.setItem('btcCalcMode',cModeV)}catch(e){}calc()});
+  // 현재가: 손절가·배율에서는 다시 실시간으로 따라가고, 진입 물량에서는 신호 진입가 대신 지금 가격을 넣음
+  $('cNow').addEventListener('click',e=>{e.preventDefault();if(!bars.length)return;$('cEn').value=String(+bars[bars.length-1].c.toFixed(PD));if(cModeV==='stop')delete cMan.cEn;else cMan.cEn=1;delete cMan.cSt;calc()});
+  // 잃을 돈 %는 알람 물량에 쓰는 '1R에 거는 돈'과 따로 저장 (여기서 바꿔 봐도 알람 물량은 그대로). 처음엔 그 값으로 시작
+  {let v=null;try{v=localStorage.getItem('btcCalcLoss')}catch(e){}$('cLoss').value=v||$('cPct').value}
+  $('cLoss').addEventListener('input',()=>{try{localStorage.setItem('btcCalcLoss',$('cLoss').value)}catch(e){}calc()});
+  $('cQty').addEventListener('input',()=>{cQtyV[symbol]=$('cQty').value;try{localStorage.setItem('btcCalcQty',JSON.stringify(cQtyV))}catch(e){}calc()});
   $('cReset').addEventListener('click',()=>{['cEn','cR','cSt','dir'].forEach(k=>delete cMan[k]);calcAcct(true);calcSave();calc()});
   calc();
 }
@@ -3094,7 +3135,7 @@ function applyBar(my,b){
   const last=bars[bars.length-1];if(last&&b.t<last.t)return;
   if(last&&last.t===b.t){bars[bars.length-1]=b;candle.update({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c});taSoon();if(ohlcT==null||ohlcT===b.t)ohlcMain()}
   else{const nd=last&&dayOf(b.t)!==dayOf(last.t);bars.push(b);render();if(allV&&allV.fit)allFit();if(nd)loadDaily(dyPages()).then(d=>{if(my===token&&d.length){daily=d;render()}})}
-  head();
+  head();calcSoon();
 }
 function connect(my){
   const host=market==='futures'?'wss://fstream.binance.com/market':'wss://data-stream.binance.vision';
