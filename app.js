@@ -1867,8 +1867,8 @@ function posItem(p){const w=document.createElement('div');w.className='posi';w.d
   const rr=document.createElement('span');rr.className='jnr pospnl';h.append(tg,m,rr);w.append(h);
   const ln=document.createElement('p');ln.className='btd posln';ln.style.margin='6px 0 0';const al=document.createElement('div');al.className='posal';
   const ru=document.createElement('p');ru.className='btd posru';ru.style.margin='4px 0 0';w.append(ln,al,ru);
-  const bar=document.createElement('div');bar.className='jnbar';const more=document.createElement('button');more.type='button';more.className='btn2 jnmore';more.dataset.pmore='1';
-  more.textContent=(open?'▴ ':'▾ ')+'고치기 · 물량 추가 · 청산 기록'+(p.memo?' · '+p.memo:'');bar.append(more);w.append(bar);
+  const bar=document.createElement('div');bar.className='jnbar';const more=document.createElement('button');more.type='button';more.className='btn2 jnmore';more.dataset.pmore='1';const an=document.createElement('button');an.type='button';an.className='btn2 posan';an.dataset.pan='1';an.textContent='분석';
+  more.textContent=(open?'▴ ':'▾ ')+'고치기 · 물량 추가 · 청산 기록'+(p.memo?' · '+p.memo:'');bar.append(more,an);w.append(bar);
   if(open){const f=document.createElement('div');f.className='jnf';
     const inp=(k,l,u,v,ph)=>{const lb=document.createElement('label');lb.className='crow';const s1=document.createElement('span');s1.textContent=l;const s2=document.createElement('span');const i=document.createElement('input');i.inputMode='decimal';i.dataset.pk=k;i.value=v??'';if(ph)i.placeholder=ph;s2.append(i,u);lb.append(s1,s2);return lb};
     f.append(inp('ap','진입가 (평단)',' USDT',p.ap),inp('sz','진입 금액',' USDT',p.sz),inp('lev','레버리지',' 배',p.lev),inp('st','손절가',' USDT',p.st,'없음'),inp('tp','목표가',' USDT',p.tp,'없음'));
@@ -1919,6 +1919,142 @@ function posInit(){const box=$('posList');if(!box)return;
     p[k]=v;posSave();const w=e.target.closest('.posi'),sm=w&&w.querySelector('.jnm small');if(sm)sm.innerHTML=`진입 ${pfmt(p.ap)} · 지금 <span class="pospx">…</span> · ${cU(p.sz)} USDT`;
     const tg=w&&w.querySelector('.tag');if(tg)tg.textContent=(p.k==='bo'?'▲ 돌파 롱':(p.d==='up'?'▲ 롱':'▼ 숏'))+` ${+(+p.lev||1).toFixed(2)}x`;posLive()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)posTick()})}
+// ── 내 포지션 분석: 일지 '보유 중'에 적은 포지션 하나를 자세히 보는 페이지 ──
+// 손익 · 지금 상태 한 줄 · 가격 자리(손절·목표·청산가·가까운 고점/저점) · 봉별 추세가 내 방향과 같은지 · 규칙의 정리 조건 · 진입 뒤 흐름 · 비용
+// 추세·정리 조건은 닫힌 봉만 봄. 손익은 바이낸스 선물 표시 가격으로 10초마다. 참고용이고 매매 규칙·알람은 건드리지 않음
+let pzId=null,pzFrom=null,pzD={},pzTm=null,pzC=null,pzCS=null,pzKey='',pzBusy={};
+const PZ_IV={'5m':300,'15m':900,'1h':3600,'4h':14400,'1d':86400};
+const PZ_TF={day:[['15m','15분'],['1h','1시간'],['4h','4시간'],['1d','하루']],sw:[['4h','4시간'],['1d','하루'],['1w','1주']]};
+const pzCur=()=>pos.find(p=>p.id===pzId)||pos[0]||null;
+const pzDay=p=>p.av!=null?!!p.av:!!p.day; // av = 이 페이지에서 고른 보는 기준 (매매 기록의 모드는 그대로)
+// 진입 시각(ms): 직접 고친 값 > 일지 신호 봉이 닫힌 때 > 여기에 적은 때
+function pzEt(p){if(p.et)return p.et;const x=p.jid&&jn.find(z=>z.id===p.jid);return x?Math.min(p.at,(x.t-KST+(x.day?900:86400))*1000):p.at}
+const pzAtr=(B,n=14)=>{const s=B.slice(-n-1);if(s.length<n+1)return null;let q=0;for(let i=1;i<s.length;i++)q+=Math.max(s[i].h-s[i].l,Math.abs(s[i].h-s[i-1].c),Math.abs(s[i].l-s[i-1].c));return q/n};
+// 봉 하나의 추세: 60봉 평균 위아래 · +DI/−DI · MACD. 셋을 더해 2 이상이면 오름, −2 이하면 내림
+function pzTrend(B){if(!B||B.length<80)return null;const c=B.map(b=>b.c),n=c.length-1,m=smaFast(c,60)[n],D=adxDi(B,14,14),e1=ema(c,12),e2=ema(c,26),mc=e1.map((x,i)=>x-e2[i]),sg=ema(mc,9),di=D.p[n]-D.q[n];
+  const s=[Math.sign(c[n]-m),Math.abs(di)<2?0:Math.sign(di),Math.sign(mc[n]-sg[n])],t=s[0]+s[1]+s[2];return{s,d:t>=2?1:t<=-2?-1:0}}
+// 최근 200봉의 꺾인 고점·저점 중 지금 가격에서 가까운 위 2개·아래 2개 (서로 너무 가까우면 하나만)
+function pzLevels(B,px,gap){const b=B.slice(-200),k=3,hi=[],lo=[];
+  for(let i=k;i<b.length-k;i++){let h=1,l=1;for(let j=i-k;j<=i+k;j++){if(b[j].h>b[i].h)h=0;if(b[j].l<b[i].l)l=0}if(h)hi.push(b[i].h);if(l)lo.push(b[i].l)}
+  const pick=(a,s)=>{const o=[];a.filter(v=>s*(v-px)>px*0.0005).sort((x,y)=>s*(x-y)).forEach(v=>{if(o.length<2&&(!o.length||Math.abs(v-o[o.length-1])>gap))o.push(v)});return o};
+  return{up:pick(hi,1),dn:pick(lo,-1)}}
+// 이 앱 규칙의 정리 조건을 그 종목 설정으로 확인 (다른 종목 계산이라 전역 값을 잠깐 바꿨다가 바로 되돌림)
+function pzRule(p,day,K,D,et){const g={symbol,daily},up=p.d==='up',sg=up?1:-1;symCfgUse(p.sym);
+  try{symbol=p.sym;daily=D;
+    if(!day){const c=D.map(b=>b.c),n=c.length-1;if(n<SW_MA)return null;const tx=trixOf(c,SW_N),s=[null,...ema(tx.slice(1),SW_G)],ma=smaFast(c,SW_MA),tb=sg*(tx[n]-s[n])<0,t0=et/1000+KST;let lb=sg*(c[n]-ma[n])<0,wait=false;
+      // 둘 중 하나만 나와도 정리하는 설정: 진입 때부터 선 반대쪽이면 선을 한 번 넘어온 뒤부터 적용
+      if(!SW_BOTH&&lb&&!D.some((b,i)=>b.t+86400>t0&&ma[i]!=null&&sg*(b.c-ma[i])>=0)){lb=false;wait=true}
+      // 들어갈 때 이미 정리 조건이었으면(규칙과 반대로 들어간 포지션) '정리 조건이 나왔다'고 하지 않음
+      let e=n;while(e>0&&D[e].t+86400>t0)e--;const te=sg*(tx[e]-s[e])<0,le=ma[e]!=null&&sg*(c[e]-ma[e])<0,out=SW_BOTH?tb&&lb:tb||lb;
+      return{both:SW_BOTH,out,pre:out&&(SW_BOTH?te&&le:te),rows:[[`트릭스 (${SW_N}·${SW_G})`,tb,tb?'내 방향과 반대':'내 방향 유지'],[`${SW_MA}일선 (${pfmt(ma[n])})`,lb,wait?'진입 때부터 반대쪽 · 넘어온 뒤부터 적용':lb?'반대쪽으로 벗어남':sg*(c[n]-ma[n])<0?'반대쪽':'내 방향 쪽']]}}
+    const c=K.map(b=>b.c),n=c.length-1,m=smaFast(c,DAY_N)[n],dc=D.map(b=>b.c),N=DAY_MA_D,md=smaFast(dc,N)[dc.length-1],rows=[];
+    if(m!=null){const b=sg*(c[n]-m)<0;rows.push([`15분 ${DAY_N}선 (${pfmt(m)})`,b,b?'반대쪽':'내 방향 쪽'])}
+    if(md!=null){const b=sg*(c[n]-md)<0;rows.push([`${N}일선 (${pfmt(md)})`,b,b?'반대쪽':'내 방향 쪽'])}
+    return rows.length?{day:1,rows}:null
+  }catch(e){return null}finally{symbol=g.symbol;daily=g.daily;symCfgUse(viewSym)}}
+// 1분마다: 봉·펀딩비를 받아 계산해 둠
+async function pzLoad(p,force){const day=pzDay(p),et=pzEt(p),key=[p.id,p.sym,day,et].join('|'),o=pzD[p.id];if(pzBusy[key]||(!force&&o&&o.key===key&&Date.now()-o.at<60000))return;pzBusy[key]=1;
+  try{const age=(Date.now()-et)/1000,iv=(day?['5m','15m','1h','4h','1d']:['1h','4h','1d']).find(i=>age/PZ_IV[i]<900)||'1d',n0=Math.ceil(age/PZ_IV[iv]),st=et-Math.max(60,150-n0)*PZ_IV[iv]*1000,tf=PZ_TF[day?'day':'sw'];
+    const [H,dd,fr,pi,...T]=await Promise.all([mkJ(`/fapi/v1/klines?symbol=${p.sym}&interval=${iv}&startTime=${Math.floor(st)}&limit=1000`),day?klinesOf(p.sym,'1d',300):swingK(p.sym,'futures'),mkJ(`/fapi/v1/fundingRate?symbol=${p.sym}&startTime=${Math.floor(et)}&limit=1000`),mkJ(`/fapi/v1/premiumIndex?symbol=${p.sym}`),
+      ...tf.filter(x=>x[0]!=='1d').map(x=>klinesOf(p.sym,x[0],x[0]==='15m'?1000:300))]);
+    if(!pos.includes(p))return;const now=Date.now(),shut=k=>Array.isArray(k)?k.filter(q=>q[6]<now).map(toBar):[],D=shut(dd),M={'1d':D};tf.filter(x=>x[0]!=='1d').forEach((x,i)=>M[x[0]]=shut(T[i]));
+    if(!D.length&&!Array.isArray(H)){pzD[p.id]={...(o&&o.key===key?o:{}),key,at:now-45000,err:1};return}
+    pzD[p.id]={key,at:now,iv,H:Array.isArray(H)?H.map(toBar):[],atr:pzAtr(D),tr:tf.map(([k,l])=>({l,t:pzTrend(M[k])})),lvB:day?M['4h']:D,rule:D.length&&(!day||M['15m'].length)?pzRule(p,day,M['15m'],D,et):null,
+      fund:Array.isArray(fr)?fr.reduce((a,x)=>a+(+x.fundingRate||0),0):null,fr:pi&&pi.lastFundingRate!=null?+pi.lastFundingRate:null,nf:pi&&+pi.nextFundingTime||null}
+  }finally{delete pzBusy[key];if(pgCur==='pgPos')pzDraw()}}
+// 모두 모아 계산
+function pzCalc(p){const o=pzD[p.id]||{},sg=p.d==='up'?1:-1,et=pzEt(p),t0=et/1000+KST;if(posPx[p.sym]==null&&o.H&&o.H.length)posPx[p.sym]=o.H[o.H.length-1].c;
+  const c=posCalc(p),at=v=>sg*(v-p.ap)/p.ap*p.sz,r={o,c,sg,et,at,fee:p.sz*FEE};
+  if(c.px!=null){let hi=c.px,lo=c.px;(o.H||[]).forEach(b=>{if(b.t>=t0){hi=Math.max(hi,b.h);lo=Math.min(lo,b.l)}});const best=sg>0?hi:lo,bad=sg>0?lo:hi;r.best=best;r.bad=bad;r.mfe=Math.max(0,at(best));r.mae=Math.min(0,at(bad));
+    r.fund=o.fund!=null?-sg*o.fund*p.sz:null;r.net=c.pnl-r.fee+(r.fund||0);r.be=p.ap*(1+sg*(r.fee-(r.fund||0))/p.sz);
+    if(o.lvB&&o.lvB.length)r.lv=pzLevels(o.lvB,c.px,(o.atr||0)*0.25);
+    if(p.st!=null&&p.tp!=null&&!c.stHit&&!c.tpHit)r.rr=Math.abs(p.tp-c.px)/Math.abs(c.px-p.st)}
+  const T=(o.tr||[]).filter(x=>x.t);r.with=T.filter(x=>x.t.d===sg).length;r.agst=T.filter(x=>x.t.d===-sg).length;r.tn=T.length;return r}
+// 지금 상태 한 줄 + 이유들. 급한 것부터
+function pzSay(p,r){const {c,o}=r,L=[],W=p.d==='up'?'롱':'숏',R=p.jid?posRule[p.id]:null;let h=null;const head=(k,t)=>{if(!h)h=[k,t]};
+  if(c.px==null)return{h:['',o.err?'시세를 못 불러왔어요. 잠시 뒤 다시 받아요':'시세를 불러오는 중이에요…'],L};
+  if(c.stHit){head('dn','손절가를 지났어요');L.push('아직 들고 있다면 계획한 손절보다 더 잃고 있는 상태예요.')}
+  if(c.liqGap!=null&&c.liqGap<5){head('dn',`청산가까지 ${Math.max(0,c.liqGap).toFixed(1)}% 남았어요`);L.push('강제 청산이 가까워요. 청산가는 격리 기준 대략 값이에요.')}
+  if(c.tpHit){head('up','목표가에 닿았어요')}
+  if(R&&R.done){head('warn','앱 규칙은 이미 정리한 자리예요')}
+  else if(o.rule&&o.rule.pre){head('warn','스윙 규칙과 반대로 들어간 포지션이에요');L.push(`들어갈 때부터 ${o.rule.both?'트릭스와 이평선이 둘 다':'트릭스가'} 반대쪽이었어요.`)}
+  else if(o.rule&&o.rule.out){head('warn','앱 규칙의 정리 조건이 나왔어요');L.push(o.rule.both?'트릭스와 이평선이 둘 다 내 반대쪽이에요.':'트릭스와 이평선 중 하나라도 반대면 정리하는 설정이에요.')}
+  if(p.st==null){head('warn','손절가가 없어요');L.push('얼마나 잃을 수 있는지 정해지지 않은 상태예요.')}
+  else if(!c.stHit&&c.liq!=null&&r.sg*(c.liq-p.st)>=0){head('dn','손절보다 청산가가 먼저예요');L.push('손절가에 닿기 전에 강제 청산될 수 있어요. 배율이나 손절가를 확인해요.')}
+  if(r.tn){if(r.agst>r.tn/2)head('warn',`추세가 ${W} 반대쪽이에요`);else if(r.with>r.tn/2)head('up',`추세가 ${W} 쪽이에요`);else head('','추세가 엇갈려요');L.push(`봉 ${r.tn}가지 중 ${r.with}가지가 내 방향, ${r.agst}가지가 반대예요.`)}
+  const gb=r.mfe>0?(r.mfe-Math.max(0,c.pnl))/r.mfe*100:0,big=c.loss?r.mfe>=c.loss:o.atr?Math.abs(r.best-p.ap)>=o.atr:false;
+  if(big&&gb>=50)L.push(c.pnl>0?`가장 좋았을 때 이익의 ${gb.toFixed(0)}%를 돌려줬어요.`:'이익이 꽤 났다가 모두 돌려줬어요.');
+  if(p.st!=null&&!c.stHit&&o.atr){const k=Math.abs(c.px-p.st)/o.atr;if(k<0.5)L.push(`손절까지가 하루 평균 움직임의 ${k.toFixed(1)}배라, 평소 흔들림에도 닿을 수 있어요.`)}
+  if(o.err&&!r.tn)L.push('봉 자료를 못 받아 추세는 아직 못 봤어요.');
+  return{h:h||['','봉 자료를 불러오는 중이에요…'],L:L.slice(0,4)}}
+const pzRow=(l,v,sub,col)=>`<div class="row"><span>${l}${sub?`<small>${sub}</small>`:''}</span><span${col?` style="color:${col}"`:''}>${v}</span></div>`,pzCol=v=>v>0?'var(--up)':v<0?'var(--dn)':'';
+function pzDraw(){if(pgCur!=='pgPos')return;const p=pzCur();$('pzNone').hidden=!!p;$('pzBody').hidden=!p;if(!p){pzChart(null);return}pzId=p.id;
+  const chips=$('pzChips');chips.hidden=pos.length<2;chips.innerHTML=pos.length<2?'':pos.map(q=>{const c=posCalc(q);return`<button type="button" data-pz="${jnEsc(q.id)}" aria-pressed="${q===p}">${jnEsc(q.sym.replace(/USDT$/,''))} ${q.d==='up'?'롱':'숏'}${c.pct!=null?` <i style="color:${pzCol(c.pct)}">${jnSign(c.pct)}%</i>`:''}</button>`}).join('');
+  const r=pzCalc(p),{c,o,sg}=r,up=p.d==='up',day=pzDay(p),S=pzSay(p,r),A=alarmAcct(p.sym),U=v=>jnSign(v,2)+' USDT';
+  $('pzHead').innerHTML=`<div class="pzt"><span class="tag" style="background:${up?'#00e5ff':'#c13cff'};color:#0b0e11">${up?'▲ 롱':'▼ 숏'} ${+(+p.lev||1).toFixed(2)}x</span><b>${jnEsc(nm(p.sym))}</b><small>${fH(Math.max(0,Date.now()-r.et)/3600000)}째</small></div>`+
+    `<div class="pzp" style="color:${c.pnl==null?'var(--mute)':pzCol(c.pnl)}">${c.pnl!=null?U(c.pnl):'—'}</div><div class="pzs">${c.pnl!=null?[jnSign(c.pct,2)+'%',c.roe!=null?`증거금 ${jnSign(c.roe,1)}%`:'',c.r!=null?jnSign(c.r)+'R':''].filter(Boolean).join(' · '):'가격 불러오는 중'}</div>`+
+    `<div class="pzs">진입 ${pfmt(p.ap)} · 지금 ${c.px!=null?pfmt(c.px):'…'} · ${cU(p.sz)} USDT</div>`+
+    `<div class="poswarn ${S.h[0]} pzsay"><b>${S.h[1]}</b>${S.L.map(t=>`<span>${t}</span>`).join('')}</div>`;
+  $('pzMode').querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='day')===day));
+  // 가격 자리: 높은 가격부터
+  if(c.px!=null){const Q=[[c.px,'지금 가격','now'],[p.ap,'진입가','ent']];if(p.st!=null)Q.push([p.st,'손절가','dn']);if(p.tp!=null)Q.push([p.tp,'목표가','up']);if(c.liq!=null&&c.liq>0)Q.push([c.liq,'청산가 (대략)','liq']);
+    if(r.lv){r.lv.up.forEach((v,i)=>Q.push([v,i?'그다음 고점':'가까운 고점','lv']));r.lv.dn.forEach((v,i)=>Q.push([v,i?'그다음 저점':'가까운 저점','lv']))}
+    $('pzLad').innerHTML='<div class="pzl hd"><span>자리</span><span>가격</span><span>지금부터</span><span>그때 손익</span></div>'+Q.sort((a,b)=>b[0]-a[0]).map(([v,l,k])=>`<div class="pzl ${k}"><span>${l}</span><b>${pfmt(v)}</b><span>${k==='now'?'':jnSign((v-c.px)/c.px*100,2)+'%'}</span><span style="color:${k==='liq'?'var(--dn)':pzCol(r.at(v))}">${k==='liq'?'−'+cU(c.mar):k==='ent'?'0':jnSign(r.at(v),Math.abs(r.at(v))<100?1:0)}</span></div>`).join('')}
+  else $('pzLad').innerHTML='';
+  // 추세
+  const cell=v=>`<span style="color:${v?v===sg?'var(--up)':'var(--dn)':'var(--mute)'}">${v?v===sg?'내 편':'반대':'애매'}</span>`;
+  $('pzTr').innerHTML=(o.tr?`<div class="pzg hd"><span>봉</span><span>60봉 평균</span><span>매수·매도 힘</span><span>MACD</span><span>종합</span></div>`+o.tr.map(x=>`<div class="pzg"><span>${x.l}</span>${x.t?x.t.s.map(cell).join('')+cell(x.t.d).replace('<span','<span class="b"'):'<span class="no">자료 부족</span>'}</div>`).join(''):`<p class="btd">${o.err?'봉 자료를 못 받았어요. 잠시 뒤 다시 받아요.':'불러오는 중…'}</p>`)+
+    (o.rule?`<p class="poslab">${o.rule.day?'단타 기준선':`스윙 규칙의 정리 조건 (${o.rule.both?'둘 다 반대면 정리':'하나라도 반대면 정리'})`}</p>`+o.rule.rows.map(([l,b,t])=>pzRow(l,t,'',b?'var(--dn)':'var(--up)')).join(''):'')+
+    (p.jid&&posRule[p.id]?`<p class="poslab">이 신호의 규칙 거래</p><p class="btd" style="margin:2px 0${posRule[p.id].warn?';color:var(--warn)':''}">${jnEsc(posRule[p.id].txt)}</p>`:'');
+  // 손절·목표
+  let h='';const uR=A.seed*A.pct/100;
+  h+=c.loss!=null?pzRow('손절되면',U(r.at(p.st)-r.fee),`수수료 포함 · 시드의 ${(A.seed?Math.abs(r.at(p.st)-r.fee)/A.seed*100:0).toFixed(2)}%${uR>0?` · 1R은 ${cU(uR)} USDT`:''}`,pzCol(r.at(p.st)-r.fee)):pzRow('손절되면','손절가 없음','아래 고치기에서 적으면 계산돼요','var(--warn)');
+  if(p.tp!=null)h+=pzRow('목표가에 닿으면',U(r.at(p.tp)-r.fee),'수수료 포함',pzCol(r.at(p.tp)-r.fee));
+  if(r.rr!=null)h+=pzRow('여기서부터 손익비',`1 : ${r.rr.toFixed(2)}`,'지금 가격에서 손절까지 1을 걸고 목표까지 얻는 몫',r.rr<1?'var(--warn)':'');
+  if(o.atr&&c.px)h+=pzRow('하루 평균 움직임',`${(o.atr/c.px*100).toFixed(1)}% · ${cU(o.atr/p.ap*p.sz)} USDT`,p.st!=null&&!c.stHit?`최근 14일 · 손절까지는 이것의 ${(Math.abs(c.px-p.st)/o.atr).toFixed(1)}배`:'최근 14일');
+  h+=pzRow('증거금',`${cU(c.mar)} USDT`,A.seed?`시드 ${cU(A.seed)} USDT의 ${(c.mar/A.seed*100).toFixed(0)}%`:'');$('pzRisk').innerHTML=h;
+  // 진입 뒤 흐름
+  h='';if(c.px!=null){const R=v=>c.loss?` · ${jnSign(v/c.loss)}R`:'';
+    h+=pzRow('가장 좋았을 때',U(r.mfe),`${pfmt(r.best)}${R(r.mfe)}`,pzCol(r.mfe))+pzRow('가장 나빴을 때',r.mae<0?U(r.mae):'0 USDT',`${pfmt(r.bad)}${R(r.mae)}`,pzCol(r.mae));
+    if(r.fund!=null)h+=pzRow('낸·받은 펀딩비',U(r.fund),'진입 뒤 합계 · 지금 금액 기준 대략',pzCol(r.fund));
+    if(o.fr!=null){const f=-sg*o.fr*p.sz;h+=pzRow('다음 펀딩비',U(f),`${(o.fr*100).toFixed(4)}%${o.nf>Date.now()?` · ${fH((o.nf-Date.now())/3600000)} 뒤`:''}`,pzCol(f))}
+    h+=pzRow('본전 가격',pfmt(r.be),'수수료와 펀딩비까지 0이 되는 가격')+pzRow('지금 정리하면',U(r.net),'수수료·펀딩비 뺀 대략',pzCol(r.net))}
+  if(p.adds)h+='<p class="btd" style="margin:4px 0">물량을 추가한 포지션이라 지금 평단으로 다시 잰 값이에요.</p>';$('pzFlow').innerHTML=h;
+  const e=$('pzEt');if(document.activeElement!==e)e.value=new Date(r.et+KST*1000).toISOString().slice(0,16);
+  pzChart(p,r)}
+// 작은 봉 차트: 진입가(노랑)·손절(빨강)·목표(초록)·청산가(주황) 가로선. 차트 안에는 글자를 넣지 않고 아래 범례로 (Son 결정)
+function pzChart(p,r){const H=p&&r.o.H;if(!H||!H.length){if(pzC){pzC.remove();pzC=pzCS=null}pzKey='';$('pzChart').hidden=true;$('pzLg').hidden=true;return}
+  const o=r.o,key=[o.key,o.at,p.ap,p.st,p.tp,p.lev].join('|');if(key===pzKey&&pzC){const px=r.c.px,l=H[H.length-1];if(px!=null)pzCS.update({time:l.t,open:l.o,high:Math.max(l.h,px),low:Math.min(l.l,px),close:px});return}
+  const same=pzC&&pzKey.split('|').slice(0,4).join('|')===o.key;pzKey=key;$('pzChart').hidden=false;$('pzLg').hidden=false;if(pzC&&!same){pzC.remove();pzC=null}
+  if(!pzC){pzC=LightweightCharts.createChart($('pzChart'),AN_OPT());const x=H[H.length-1].c,pd=Math.min(8,Math.max(2,4-Math.floor(Math.log10(x))));pzCS=pzC.addCandlestickSeries({upColor:'#0ecb81',downColor:'#f6465d',borderVisible:false,wickUpColor:'#0ecb81',wickDownColor:'#f6465d',priceLineVisible:false,priceFormat:{type:'price',precision:x>=1000?1:pd,minMove:1/10**(x>=1000?1:pd)}});pzCS._l=[]}
+  pzCS.setData(H.map(b=>({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})));pzCS._l.forEach(l=>pzCS.removePriceLine(l));pzCS._l=[];
+  const L=[[p.ap,'#fcd535','진입'],[p.st,'#f6465d','손절'],[p.tp,'#0ecb81','목표'],[r.c.liq,'#ff9f43','청산가']].filter(x=>x[0]!=null&&x[0]>0),hi=Math.max(...H.map(b=>b.h)),lo=Math.min(...H.map(b=>b.l));
+  L.forEach(([v,col])=>pzCS._l.push(pzCS.createPriceLine({price:v,color:col,lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''})));
+  // 손절·목표는 봉에서 아주 멀지 않으면 화면에 들어오게
+  const near=L.filter(x=>x[2]!=='청산가'&&x[0]>lo-(hi-lo)&&x[0]<hi+(hi-lo)).map(x=>x[0]);pzCS.applyOptions({autoscaleInfoProvider:f=>{const a=f();if(a&&a.priceRange){a.priceRange.minValue=Math.min(a.priceRange.minValue,...near);a.priceRange.maxValue=Math.max(a.priceRange.maxValue,...near)}return a}});
+  const t0=r.et/1000+KST,i=H.findIndex(b=>b.t+PZ_IV[o.iv]>t0);pzCS.setMarkers(i>=0?[{time:H[i].t,position:r.sg>0?'belowBar':'aboveBar',color:'#fcd535',shape:r.sg>0?'arrowUp':'arrowDown',text:''}]:[]);
+  $('pzLg').innerHTML=L.map(([,col,t])=>`<span><i style="background:${col}"></i>${t}</span>`).join('')+`<span>${{'5m':'5분봉','15m':'15분봉','1h':'1시간봉','4h':'4시간봉','1d':'일봉'}[o.iv]} · 화살표가 진입한 때</span>`;
+  if(!same)pzC.timeScale().fitContent()}
+function pzTick(){if(pgCur!=='pgPos'||document.hidden)return;const p=pzCur();if(!p)return;posPrices().then(pzDraw);pzLoad(p);posRules().then(pzDraw)}
+function pzOpen(id,from){pzId=id||pzId;pzFrom=from||null;pgOpen('pgPos')}
+function pzShow(){pzDraw();pzTick();clearInterval(pzTm);pzTm=setInterval(pzTick,10e3)}
+function pzHide(){clearInterval(pzTm);pzTm=null;pzChart(null)}
+function pzBack(){if(pzFrom==='jn'){pzFrom=null;ptSet('pgJournal','pos');pgOpen('pgJournal')}}
+// 차트 화면: 보고 있는 종목에 들어간 포지션이 있으면 가격 아래에 한 줄. 누르면 분석
+function pzBar(){const b=$('pzBar');if(!b)return;const L=pos.filter(p=>p.sym===symbol),p=L[0],was=b.hidden;b.hidden=!p;if(p){const px=bars.length?bars[bars.length-1].c:posPx[p.sym],sg=p.d==='up'?1:-1,pc=px?sg*(px-p.ap)/p.ap*100:null;b.dataset.id=p.id;
+    const h=`<span>내 ${sg>0?'롱':'숏'}${L.length>1?` 외 ${L.length-1}개`:''} · 진입 ${pfmt(p.ap)}</span><b style="color:${pc==null?'':pzCol(pc)}">${pc!=null?jnSign(pc*p.sz/100,2)+' USDT ('+jnSign(pc,2)+'%)':'…'}</b><em>분석 ›</em>`;if(b._h!==h)b.innerHTML=b._h=h}
+  if(was!==b.hidden)chartFit()}
+function pzInit(){
+  $('pzBar').addEventListener('click',e=>pzOpen(e.currentTarget.dataset.id));setInterval(()=>{if(!document.hidden&&!homeOn)pzBar()},2000);pzBar();
+  $('posList').addEventListener('click',e=>{if(e.target.dataset.pan)pzOpen(e.target.closest('.posi').dataset.id,'jn')});
+  $('pgPos').querySelector('[data-close]').addEventListener('click',pzBack);
+  $('pzChips').addEventListener('click',e=>{const b=e.target.closest('[data-pz]');if(b){pzId=b.dataset.pz;pzDraw();pzTick()}});
+  $('pzMode').addEventListener('click',e=>{const b=e.target.closest('[data-m]'),p=pzCur();if(!b||!p)return;p.av=b.dataset.m==='day'?1:0;posSave();pzLoad(p);pzDraw()});
+  $('pzEt').addEventListener('change',e=>{const p=pzCur(),t=Date.parse(e.target.value+'Z')-KST*1000;if(!p)return;if(!(t>0)||t>Date.now()){e.target.blur();pzDraw();return toast('지금보다 앞선 시각을 적어 줘요')}p.et=t;posSave();pzLoad(p);pzDraw()});
+  $('pzGo').addEventListener('click',()=>{const p=pzCur();if(!p)return;pgOpen(null);homeOpen(false);if(!!p.day!==dayOn)setMode(!!p.day);setSymbol(p.sym);pzBar()});
+  const jr=()=>{const p=pzCur();posOpen=p?p.id:null;if(!p)posAdd=true;ptSet('pgJournal','pos');pgOpen('pgJournal');const w=p&&$('posList').querySelector(`[data-id="${p.id}"]`);if(w)w.scrollIntoView({block:'start'})};
+  $('pzEdit').addEventListener('click',jr);$('pzAdd').addEventListener('click',jr);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pzTick()});}
 function alarmPanel(){const box=$('alarmSyms');if(!box)return;box.replaceChildren();
   const list=[...new Set([...ALARM_SYMS,...alarmCfg.syms])];
   list.forEach(sym=>{const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.value=sym;i.checked=alarmCfg.syms.includes(sym);l.append(i,' '+nm(sym));box.append(l)});
@@ -2883,9 +3019,9 @@ function menuGo(el){if(!el)return;if($('chartWrap').classList.contains('fs'))set
 // 메뉴 페이지: 한 번에 하나만 열림, 휴대폰 뒤로 가기로 닫힘
 let pgCur=null;
 function pgOpen(id,fromPop){if(pgCur===id)return;const prev=pgCur;
-  if(prev){$(prev).hidden=true;pgCur=null;if(!fromPop)ovPop('pg');if(prev==='pgJournal'){clearInterval(posTm);posTm=null}if(prev==='pgMkt'||prev==='pgTrend'){if(prev==='pgTrend')whStop(true);clearTimeout(mkTm);mkTm=null}}
-  if(id){if($('chartWrap').classList.contains('fs'))setFs(false);const pg=$(id);pg.hidden=false;pg.scrollTop=0;pgCur=id;pgSub();ovPush('pg',()=>pgOpen(null,true));if(id==='pgTrend'){prepDraw(true);ciLoad();mktLoad()}if(id==='pgMkt')mktLoad();if(id==='pgJournal'){jnOpen=null;jnDraw();posDraw();posRun()}}
-  document.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-pressed',!!id&&b.dataset.go===({pgCalc:'calc',pgTrend:'trend',pgMkt:'mkt',pgTop:'top',pgAlarm:'alarm',pgJournal:'jn'})[id]));
+  if(prev){$(prev).hidden=true;pgCur=null;if(!fromPop)ovPop('pg');if(prev==='pgJournal'){clearInterval(posTm);posTm=null}if(prev==='pgPos')pzHide();if(prev==='pgMkt'||prev==='pgTrend'){if(prev==='pgTrend')whStop(true);clearTimeout(mkTm);mkTm=null}}
+  if(id){if($('chartWrap').classList.contains('fs'))setFs(false);const pg=$(id);pg.hidden=false;pg.scrollTop=0;pgCur=id;pgSub();ovPush('pg',()=>{pgOpen(null,true);if(id==='pgPos')pzBack()});if(id==='pgPos')pzShow();if(id==='pgTrend'){prepDraw(true);ciLoad();mktLoad()}if(id==='pgMkt')mktLoad();if(id==='pgJournal'){jnOpen=null;jnDraw();posDraw();posRun()}}
+  document.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-pressed',!!id&&b.dataset.go===({pgCalc:'calc',pgTrend:'trend',pgMkt:'mkt',pgTop:'top',pgAlarm:'alarm',pgJournal:'jn',pgPos:'jn'})[id]));
   document.body.classList.toggle('setOn',!!id||!$('setPage').hidden||!$('anPage').hidden)}
 function pgSub(){document.querySelectorAll('.pg .pgsub').forEach(el=>el.textContent=pgCur==='pgTop'?'바이낸스 선물 · 종목을 누르면 그 차트로 가요':`${(NAMES[base()]?NAMES[base()]+' ':'')+base()} · ${dayOn?'단타 15분봉':'스윙 일봉'} 기준`)}
 // 휴대폰 세로: 차트가 아래 탭 바 바로 위까지 남은 높이를 꽉 채움 (거래소 앱처럼)
@@ -3533,7 +3669,7 @@ function init(){
   dayUi();$('ivBar').addEventListener('click',e=>{const b=e.target.closest('[data-iv]');if(b)setIv(b.dataset.iv)});setInterval(sigPoll,15e3);
   try{adxOn=lsGet('btcAdx')!=='0';scpOn=lsGet('btcScp')!=='0'}catch(e){}$('scpBtn').setAttribute('aria-pressed',scpOn);adxLayout();scpLayout();$('mcAdd').addEventListener('click',()=>{mcPick='new';symOpen(true)});try{if(lsGet('btcSplit')==='1')sideSet(true)}catch(e){}alarmPanel();nearUi();$('nearOn').addEventListener('change',nearRead);$('nearPct').addEventListener('change',nearRead);volaUi();$('volaOn').addEventListener('change',volaRead);$('srvCopy').addEventListener('click',srvCopy);$('volaT').addEventListener('change',volaRead);$('alarmCfg').addEventListener('change',alarmCfgRead);$('alarmAdd').addEventListener('click',()=>{const v=String($('alarmIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;const sym=/USDT$/.test(v)?v:v+'USDT';if(!alarmCfg.syms.includes(sym))alarmCfg.syms.push(sym);$('alarmIn').value='';alarmSave();alarmPanel();alarmDraw()});$('alarmTest').addEventListener('click',alarmTestRun);try{if(lsGet('btcAlarm')==='1')alarmSet(true);else alarmDraw()}catch(e){}
   ivSetInit();cfgBuild();{let c=null;try{c=JSON.parse(lsGet('btcCfg')||'null');const a=JSON.parse(lsGet('btcAdxCfg')||'null');if(a&&!c)c={adxN:a.n,adxMin:a.min};if(c){if(c.dayMaD==null&&c.maD!=null)c.dayMaD=c.maD;if(c.dayAdxMin==null&&c.adxMin!=null)c.dayAdxMin=c.adxMin}}catch(e){}cfgApply(c||{},false);maUi()} // 예전 공통값은 15분 필터에도 그대로 이어받음
-  ['setBtn','setBtnTop'].forEach(id=>$(id).addEventListener('click',()=>cfgOpen(true)));menuInit();jnInit();sigInit();$('setClose').addEventListener('click',()=>cfgOpen(false));
+  ['setBtn','setBtnTop'].forEach(id=>$(id).addEventListener('click',()=>cfgOpen(true)));menuInit();jnInit();pzInit();sigInit();$('setClose').addEventListener('click',()=>cfgOpen(false));
   $('cfgReset').addEventListener('click',()=>{CFG.forEach(c=>{const e=$('cfg_'+c.k);if(e.closest('[data-tab]').dataset.tab===cfgCur){cfgPut(c,e,cfgDef(c));cfgFixed.delete(c.l)}});if(cfgCur==='day')$('maTog_day').checked=true;cfgSubUi();cfgMark();toast(`${cfgCur==='i'?'ADX':CFG_TABNM[cfgCur]} 값만 기본값으로 채웠어요 · 저장을 눌러야 반영돼요`)});$('cfgSave').addEventListener('click',cfgSave);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('setPage').hidden)cfgOpen(false)});
   chart.timeScale().subscribeVisibleLogicalRangeChange(()=>placeCd());
