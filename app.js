@@ -2125,7 +2125,7 @@ function posCrossLiq(p){let W=p.seed||alarmAcct().seed;const sg=p.d==='up'?1:-1;
   const v=p.ap*(1-sg*Math.max(0,W)/p.sz+sg*POS_MMR);return v>0?v:null}
 // 실시간 계산: 손익(USDT·%·R), 손절까지, 손절되면 잃는 돈, 청산가
 function posCalc(p){const px=posPx[p.sym],sg=p.d==='up'?1:-1,r1=posR1(p),lev=Math.max(1,p.lev||1),mar=p.sz/lev;
-  const o={px,mar,r1,loss:r1!=null?p.sz*r1/p.ap:null,liq:p.mm==='cross'?posCrossLiq(p):lev>1?p.ap*(1-sg/lev+sg*POS_MMR):null};
+  const o={px,mar,r1,loss:r1!=null?p.sz*r1/p.ap:null,liq:p.mm==='cross'?posCrossLiq(p):lev>1||sg<0?p.ap*(1-sg/lev+sg*POS_MMR):null};
   if(px!=null){o.pnl=sg*(px-p.ap)/p.ap*p.sz;o.pct=sg*(px-p.ap)/p.ap*100;o.roe=mar?o.pnl/mar*100:null;o.r=r1?sg*(px-p.ap)/r1:null;
     if(p.st!=null){o.stGap=sg*(px-p.st)/px*100;o.stHit=o.stGap<=0}
     if(p.tp!=null)o.tpHit=sg*(px-p.tp)>=0;if(o.liq!=null)o.liqGap=sg*(px-o.liq)/px*100}
@@ -2349,10 +2349,23 @@ function pzHide(){clearInterval(pzTm);pzTm=null;pzChart(null)}
 function pzBack(){if(pzFrom==='jn'){pzFrom=null;ptSet('pgJournal','pos');pgOpen('pgJournal')}}
 // 차트 화면: 보고 있는 종목에 들어간 포지션이 있으면 가격 아래에 한 줄. 누르면 분석
 function pzBar(){const b=$('pzBar');if(!b)return;const L=pos.filter(p=>p.sym===symbol),p=L[0],was=b.hidden;b.hidden=!p;if(p){const px=bars.length?bars[bars.length-1].c:posPx[p.sym],sg=p.d==='up'?1:-1,pc=px?sg*(px-p.ap)/p.ap*100:null;b.dataset.id=p.id;
-    const h=`<span>내 ${sg>0?'롱':'숏'}${L.length>1?` 외 ${L.length-1}개`:''} · 진입 ${pfmt(p.ap)}</span><b style="color:${pc==null?'':pzCol(pc)}">${pc!=null?jnSign(pc*p.sz/100,2)+' USDT ('+jnSign(pc,2)+'%)':'…'}</b><em>분석 ›</em>`;if(b._h!==h)b.innerHTML=b._h=h}
-  if(was!==b.hidden)chartFit()}
+    const h=`<div><span>내 ${sg>0?'롱':'숏'}${L.length>1?` 외 ${L.length-1}개`:''} · 진입 ${pfmt(p.ap)}</span><b style="color:${pc==null?'':pzCol(pc)}">${pc!=null?jnSign(pc*p.sz/100,2)+' USDT ('+jnSign(pc,2)+'%)':'…'}</b><em>분석 ›</em></div>${lqOn?lqRow(L,px):''}`;if(b._h!==h){const n=b.offsetHeight;b.innerHTML=b._h=h;if(!was&&b.offsetHeight!==n)chartFit()}}
+  if(was!==b.hidden)chartFit();lqDraw()}
+// 내 청산가: 메인 차트에 주황 점선과 가격 눈금(차트 안 글자는 없음, Son 결정), 가격 아래 '내 롱/숏' 줄에 가격과 거리. 모든 종목·봉이 같은 켜기 값을 씀
+// 크로스는 다른 포지션의 지금 손익에 따라 바뀌어서, 크로스가 있으면 차트를 보는 동안 15초마다 시세를 다시 받음
+let lqOn=true,lqL=[],lqK='',lqAt=0;try{lqOn=localStorage.getItem('btcLiq')!=='0'}catch(e){}
+const lqOf=()=>lqOn?pos.filter(p=>p.sym===symbol).map(p=>posCalc(p).liq).filter(v=>v>0):[];
+function lqRow(L,px){return L.map(p=>{const v=posCalc(p).liq,up=p.d==='up',g=v>0&&px?(up?px-v:v-px)/px*100:null;
+  return`<div class="lq"><span>${v>0?'<i></i>':''}${L.length>1?(up?'롱 ':'숏 '):''}청산가 (${mmT(p)})</span>${v>0?`<b>약 ${pfmt(v)}</b>${g==null?'':`<u${g<5?' class="dn"':''}>${g>0?`${g.toFixed(1)}% 남음`:'지났어요'}</u>`}`:'<b>없음</b>'}</div>`}).join('')}
+function lqDraw(){if(!candle)return;const V=lqOf(),k=V.join();if(k!==lqK){lqK=k;lqL.forEach(l=>candle.removePriceLine(l));
+    lqL=V.map(v=>candle.createPriceLine({price:v,color:'#ff5a00',lineWidth:2,lineStyle:2,axisLabelVisible:true,title:''}))}
+  if(lqOn&&Date.now()-lqAt>15e3&&pos.some(p=>p.sym===symbol&&p.mm==='cross')&&pos.length>1){lqAt=Date.now();posPrices().then(pzBar)}}
+// 자동 눈금: 청산가가 지금 보이는 가격 폭의 절반 안쪽이면 눈금을 넓혀 선이 보이게. 더 멀면 봉이 납작해지니 그대로 둠
+function lqScale(f){const a=f();if(!a||!a.priceRange)return a;const R=a.priceRange,lo=R.minValue,hi=R.maxValue,d=(hi-lo)/2;
+  lqOf().forEach(v=>{if(v>=lo-d&&v<=hi+d){R.minValue=Math.min(R.minValue,v);R.maxValue=Math.max(R.maxValue,v)}});return a}
+function lqSet(on){lqOn=on;try{localStorage.setItem('btcLiq',on?'1':'0')}catch(e){}$('lqBtn').setAttribute('aria-pressed',on);pzBar()}
 function pzInit(){
-  $('pzBar').addEventListener('click',e=>pzOpen(e.currentTarget.dataset.id));setInterval(()=>{if(!document.hidden&&!homeOn)pzBar()},2000);pzBar();
+  $('pzBar').addEventListener('click',e=>pzOpen(e.currentTarget.dataset.id));setInterval(()=>{if(!document.hidden&&!homeOn)pzBar()},2000);$('lqBtn').setAttribute('aria-pressed',lqOn);pzBar();
   $('posList').addEventListener('click',e=>{if(e.target.dataset.pan)pzOpen(e.target.closest('.posi').dataset.id,'jn')});
   $('pgPos').querySelector('[data-close]').addEventListener('click',pzBack);
   $('pzChips').addEventListener('click',e=>{const b=e.target.closest('[data-pz]');if(b){pzId=b.dataset.pz;pzDraw();pzTick()}});
@@ -2471,7 +2484,7 @@ const ivKey=()=>dayOn?'btcIvD':'btcIvS';
 function ivKeep(iv){try{lsSet('btcIv',iv);lsSet(ivKey(),iv)}catch(e){}}
 function ivOfMode(){let v=null;try{v=lsGet(ivKey())}catch(e){}return IVS.some(x=>x[0]===v)?v:modeIv()}
 function setMode(day){if(day===dayOn)return;allOff();dayOn=day;interval=ivOfMode();ivKeep(interval);alarmLast=null;setTimeout(()=>{alarmTick();alarmDraw()},0);try{lsSet('btcDay',dayOn?'1':'0')}catch(e){}dayUi();setSymbol(symbol)}
-function nav(a){if(a==='bt'){if($('chartWrap').classList.contains('fs'))setFs(false);anOpen(true);if(!lastData&&!$('btRun').disabled&&!$('btMsg').textContent)$('btMsg').textContent='설정을 고른 뒤 과거 데이터 분석을 눌러 주세요.';return}if(a==='alarm'){alarmSet(!alarmOn);return}if(a==='split'){sideSet(!splitOn);return}if(a==='adx'){adxOn=!adxOn;try{lsSet('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='scp'){scpOn=!scpOn;$('scpBtn').setAttribute('aria-pressed',scpOn);try{lsSet('btcScp',scpOn?'1':'0')}catch(e){}scpDraw(true);return}if(a==='ma30'){if(dayOn)maSet(!maOnD);return}if(a==='top'){if(pgCur==='pgTop'){pgOpen(null);return}topOn=true;$('topCfg').hidden=false;pgOpen('pgTop');topLoad(false);return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){myOn=!myOn;try{lsSet('btcMyOn',myOn?'1':'0')}catch(e){}myApply(false);return}if(a==='now')goLatest();if(a==='net'){netOn=!netOn;try{lsSet('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{lsSet('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='mw'){try{lsSet('btcMw',mwOn?'0':'1')}catch(e){}mwSet(!mwOn);return}if(a==='mpoc'){mpOn=!mpOn;$('mpBtn').setAttribute('aria-pressed',mpOn);try{lsSet('btcMpoc',mpOn?'1':'0')}catch(e){}mpDraw();mpLoad();return}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{lsSet('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
+function nav(a){if(a==='bt'){if($('chartWrap').classList.contains('fs'))setFs(false);anOpen(true);if(!lastData&&!$('btRun').disabled&&!$('btMsg').textContent)$('btMsg').textContent='설정을 고른 뒤 과거 데이터 분석을 눌러 주세요.';return}if(a==='alarm'){alarmSet(!alarmOn);return}if(a==='split'){sideSet(!splitOn);return}if(a==='adx'){adxOn=!adxOn;try{lsSet('btcAdx',adxOn?'1':'0')}catch(e){}adxLayout();adxDraw();return}if(a==='scp'){scpOn=!scpOn;$('scpBtn').setAttribute('aria-pressed',scpOn);try{lsSet('btcScp',scpOn?'1':'0')}catch(e){}scpDraw(true);return}if(a==='ma30'){if(dayOn)maSet(!maOnD);return}if(a==='top'){if(pgCur==='pgTop'){pgOpen(null);return}topOn=true;$('topCfg').hidden=false;pgOpen('pgTop');topLoad(false);return}if(a==='fs'){setFs(!$('chartWrap').classList.contains('fs'));return}if(a==='ma'){myOn=!myOn;try{lsSet('btcMyOn',myOn?'1':'0')}catch(e){}myApply(false);return}if(a==='now')goLatest();if(a==='net'){netOn=!netOn;try{lsSet('btcNet',netOn?'1':'0')}catch(e){}netReq&&netReq()}if(a==='hm'){hmOn=!hmOn;$('hmBtn').setAttribute('aria-pressed',hmOn);try{lsSet('btcHm',hmOn?'1':'0')}catch(e){}hmReq&&hmReq();vpSchedule()}if(a==='mw'){try{lsSet('btcMw',mwOn?'0':'1')}catch(e){}mwSet(!mwOn);return}if(a==='liq'){lqSet(!lqOn);return}if(a==='mpoc'){mpOn=!mpOn;$('mpBtn').setAttribute('aria-pressed',mpOn);try{lsSet('btcMpoc',mpOn?'1':'0')}catch(e){}mpDraw();mpLoad();return}if(a==='vp'){vpOn=!vpOn;$('vpBtn').setAttribute('aria-pressed',vpOn);if(!vpOn)vpStatus(0);try{lsSet('btcVp',vpOn?'1':'0')}catch(e){}vpReq&&vpReq();vpSchedule()}}
 // 캔들별 최대 거래 가격(POC): 4시간봉 하나를 5분봉 48개로 쪼개 가격 구간(24칸)마다 거래량을 나눠 담고, 가장 많은 칸에 가로선
 const VP_BINS=24,VP_MIN_SPACING=3,VP_MAX=150,VP_LOOK=30,VP_BACK=300;
 // 직전 30봉(5일) 중 가장 큰 거래량보다 더 크게 터진 캔들만 표시
@@ -3360,7 +3373,7 @@ function setSymbol(v){if(allV){if(allV.go)allV.go=false;else allOff()}scaleSync(
   btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];sbars=[];daily=[];vpMap=new Map();sigVp=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);anClear();anTabs();optDraw();$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석'; // 결과를 지웠으니 탭도 '설정'으로 (안 그러면 빈 성적 탭만 남음)
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';
   // 앞 종목·모드의 신호가 새로 계산될 때까지(또는 신호 봉을 못 받았을 때) 남지 않게 모두 지움: 차트의 진입가·손절 가로선, 신호 봉 POC, 상태·점수 카드
-  lastA=lastAn=sigCtx=null;plines.forEach(p=>candle.removePriceLine(p));plines=[];['nowSum','psSum'].forEach(id=>{$(id).textContent='계산 중…';$(id).style.color='var(--mute)'});['nowRows','psRows'].forEach(id=>$(id).replaceChildren());
+  lastA=lastAn=sigCtx=null;plines.forEach(p=>candle.removePriceLine(p));plines=[];lqDraw();['nowSum','psSum'].forEach(id=>{$(id).textContent='계산 중…';$(id).style.color='var(--mute)'});['nowRows','psRows'].forEach(id=>$(id).replaceChildren());
   $('psL').textContent='롱 —';$('psS').textContent='숏 —';$('psBL').style.width=$('psBS').style.width='0%';calc();
   $('px').textContent='—';$('chg').textContent='';mwStop();mwKey='';mwHot=new Set();mwPaint={};mwS&&mwS.setData([]);candle.setData([]);candle.setMarkers([]);$('ohlc').innerHTML='';stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);mpS&&mpS.setData([]);taDraw();['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   if(topList.length)topDraw();
@@ -4000,7 +4013,7 @@ function init(){
   $('btCopy').addEventListener('click',copySummary);
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});$('tfTools').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)});['indTog','alarmTog'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)}));
   $('modeTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m==='day')});
-  candle=chart.addCandlestickSeries({upColor:'#9aa3ad',downColor:'#535b67',borderVisible:false,wickUpColor:'#9aa3ad',wickDownColor:'#535b67'});
+  candle=chart.addCandlestickSeries({autoscaleInfoProvider:lqScale,upColor:'#9aa3ad',downColor:'#535b67',borderVisible:false,wickUpColor:'#9aa3ad',wickDownColor:'#535b67'});
   mwInit();taInit();candle.attachPrimitive(netPrim);candle.attachPrimitive(hmPrim);candle.attachPrimitive(vpPrim);candle.attachPrimitive(sigPrim);
   try{hmOn=lsGet('btcHm')==='1';netOn=lsGet('btcNet')==='1'}catch(e){}taSync();
   {let c=null;try{c=JSON.parse(lsGet('btcNetCfg')||'null')}catch(e){}netApply(c||NET_DEF,false)}
