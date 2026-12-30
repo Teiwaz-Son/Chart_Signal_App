@@ -870,7 +870,7 @@ function calcStop(S){
   $('cNote').textContent=`손절가는 손실이 시드의 ${+p.toFixed(2)}%가 되는 가격이에요. 배율은 시드를 전부 증거금으로 쓸 때 필요한 최소 정수 배율이고, 배율을 바꿔도 수량이 같으면 손절가와 잃는 돈은 그대로예요. 청산가는 유지증거금 ${LIQ_M*100}%로 어림한 값이라 거래소와 조금 달라요. 수수료(왕복 0.1%)는 빼지 않은 금액이에요. ${cm} 수량은 종목마다 따로 기억해요.`;
 }
 function calc(){
-  if(!$('calcCard'))return;calcModeUI();const S=calcSrc(),out=$('cOut');
+  if(!$('calcCard'))return;pcSoon();calcModeUI();const S=calcSrc(),out=$('cOut');
   if(!S){$('cSrc').textContent='시세를 불러오면 지금 가격으로 채워져요.';out.replaceChildren();$('cNote').textContent='';return}
   if(S.key!==cKey){cKey=S.key;['cEn','cR','cSt','dir'].forEach(k=>delete cMan[k])}
   if(!cMan.dir)cDirV=S.d;
@@ -903,7 +903,7 @@ function calc(){
 }
 // 손절가·배율 화면이 열려 있고 진입가가 현재가를 따라갈 때만, 시세가 바뀌면 1초에 한 번까지 다시 계산
 let cTick=0;
-function calcSoon(){if(cTick||cModeV!=='stop'||cMan.cEn||$('pgCalc').hidden)return;cTick=setTimeout(()=>{cTick=0;calc()},1000)}
+function calcSoon(){pcSoon();if(cTick||cModeV!=='stop'||cMan.cEn||$('pgCalc').hidden)return;cTick=setTimeout(()=>{cTick=0;calc()},1000)}
 function calcInit(){
   calcAcct(false);
   ['cEn','cR','cSt'].forEach(id=>$(id).addEventListener('input',()=>{if(String($(id).value).trim())cMan[id]=1;else delete cMan[id];if(id!=='cSt'&&!String($('cSt').value).trim())delete cMan.cSt;calc()}));
@@ -1755,11 +1755,13 @@ function alPopDraw(){const x=alQ[alI];if(!x)return;const e=x.e,v=alView(x),el=$(
   $('alPopHd').innerHTML=e?`<span class="ic">${HOME_IC.has(b)?`<img src="icons/coins/${b.toLowerCase()}.svg" alt="">`:jnEsc(b[0])}</span><span class="w"><b>${jnEsc(NAMES[b]||b)}</b><small>${jnEsc(e.mode)}, ${alAgo(e)}</small></span>`:'<span class="w"><b>알람</b></span>';
   $('alPopBd').innerHTML=`<h2>${jnEsc(v.h)}</h2>${v.c.length?`<dl>${v.c.map(([k,q,u])=>`<div><dt>${k}</dt><dd>${jnEsc(q)}${u?`<i>${u}</i>`:''}</dd></div>`).join('')}</dl>`:''}${v.n?`<p>${jnEsc(v.n)}</p>`:''}${v.m.length?`<ul id="alPopMore" hidden>${v.m.map(l=>`<li>${jnEsc(l)}</li>`).join('')}</ul>`:''}`;
   $('alPopBd').scrollTop=0;$('alPopNav').hidden=n<2;$('alPopN').textContent=`${alI+1} / ${n}`;$('alPopPrev').disabled=!alI;$('alPopNext').disabled=alI===n-1;
-  $('alPopDet').hidden=!v.m.length;$('alPopDet').textContent='자세히';$('alPopDet').setAttribute('aria-expanded','false');$('alPopGo').hidden=!x.go;$('alPopFt').hidden=!x.go&&!v.m.length}
+  $('alPopDet').hidden=!v.m.length;$('alPopDet').textContent='자세히';$('alPopDet').setAttribute('aria-expanded','false');$('alPopGo').hidden=!x.go;$('alPopPre').hidden=!x.go||!e||e.kind!=='in';$('alPopFt').hidden=!x.go&&!v.m.length}
 function alPopInit(){const el=$('alPop');if(!el)return;const mv=k=>{alHold();alI=Math.max(0,Math.min(alQ.length-1,alI+k));alPopDraw()};
   $('alPopX').addEventListener('click',alClose);$('alPopPrev').addEventListener('click',()=>mv(-1));$('alPopNext').addEventListener('click',()=>mv(1));
   $('alPopDet').addEventListener('click',()=>{alHold();const m=$('alPopMore'),b=$('alPopDet');m.hidden=!m.hidden;b.textContent=m.hidden?'자세히':'간단히';b.setAttribute('aria-expanded',String(!m.hidden))});
   $('alPopGo').addEventListener('click',()=>{const g=alQ[alI]&&alQ[alI].go;alClose();if(g)alarmGo(g.sym,g.day)});
+  // 진입 신호는 바로 들어가지 말고 확인부터: 그 신호의 방향·손절가를 채워서 엶
+  $('alPopPre').addEventListener('click',()=>{const x=alQ[alI],g=x&&x.go,e=x&&x.e;alClose();if(!g||!e)return;alarmGo(g.sym,g.day);pcOpen({d:e.d,St:e.stop,jid:jnKey(g.sym,g.day,e.t,e.d,e.k)})});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el.hidden)alClose()})}
 async function alarmNotify(title,body,tag,d,go,ev){
   alPopAdd({title,body,go:go||null,e:ev||null});
@@ -2303,6 +2305,122 @@ function posInit(){const box=$('posList');if(!box)return;
     if(t.dataset.pdel){if(!t._arm){t._arm=1;t.textContent='한 번 더 누르면 지워요';setTimeout(()=>{t._arm=0;t.textContent='기록 없이 지우기'},4000);return}
       pos=pos.filter(z=>z!==p);delete posRule[p.id];posOpen=null;posSave();posDraw()}});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)posTick()})}
+// ── 진입 전 확인: 계산기 페이지의 둘째 탭 ──
+// 들어가기 전에 볼 7가지. 손절가·물량·손익비·멈출 기준은 숫자로 판정하고, 흐름·자리·시장 상황은 읽고 직접 '확인'을 눌러야 함.
+// 손절가나 물량이 비면 맨 위에 빨간 경고가 뜨고 보유 중에 기록되지 않음. 롱/숏 점수는 일부러 안 씀(방향을 맞히지 못함). 매매 규칙·알람은 건드리지 않음
+const PC_RISK=1,PC_MAX=2,PC_TOL=0.1,PC_RR=2,PC_NEAR=0.5,PC_KEEP=30*60e3,PC_COOL=60; // 권장 손실 %, 넘으면 빨강 %, 봐주는 폭 % (계산기는 수수료를 안 빼서 1%로 맞춰도 조금 넘음), 손익비, '근처'로 보는 거리(일봉 ATR 배수), 확인 표시가 남는 시간, 손실 뒤 쉬는 분
+let pc={sym:'',day:null,d:'up',ck:{},jid:null},pcM={sym:'',at:0},pcMBusy=false,pcTm=0,pcArm=0;
+const pcOn=()=>pgCur==='pgCalc'&&$('pgCalc').dataset.pt==='pre';
+const pcFloor=q=>{if(!(q>0))return 0;const k=10**(Math.floor(Math.log10(q))-2);return +(Math.floor(q/k+1e-9)*k).toPrecision(3)}; // 권장 물량은 내림 (올림하면 한도를 살짝 넘음)
+function pcSoon(){if(!pcTm&&pcOn())pcTm=setTimeout(()=>{pcTm=0;pcDraw()},1000)}
+// 종목·매매 방식이 바뀌면 적어 둔 값과 확인 표시를 비움 (다른 종목의 손절가가 남지 않게)
+function pcReset(o={}){pc={sym:symbol,day:dayOn,d:lastA&&lastA.state==='down'?'down':'up',ck:{},jid:null,...o};pcArm=0;
+  ['En','St','Tp','Qty'].forEach(k=>{$('pc'+k).value=o[k]!=null&&isFinite(o[k])?String(o[k]):''})}
+// o: {d, En, St, Tp, Qty, jid} — 계산기나 알람에서 값을 넘겨받아 엶
+function pcOpen(o){pcReset(o);ptSet('pgCalc','pre');pgOpen('pgCalc');pcDraw()}
+async function pcLoad(){if(pcMBusy||(pcM.sym===symbol&&Date.now()-pcM.at<60000))return;pcMBusy=true;const sym=symbol,q='symbol='+sym;
+  const [pi,oi,tk]=await Promise.all([mkJ('/fapi/v1/premiumIndex?'+q),mkJ(`/futures/data/openInterestHist?${q}&period=1h&limit=25`),mkJ('/fapi/v1/ticker/24hr?'+q)]);
+  pcMBusy=false;pcM={sym,at:Date.now(),pi,tk,oi:Array.isArray(oi)&&oi.length>1?oi:null};if(pcOn())pcDraw()}
+// 1. 큰 흐름: 닫힌 일봉의 50일·200일 평균 (새 종목은 20일·60일)
+function pcFlow(up,px){const c=daily.map(b=>b.c),n=c.length-1,[a,b]=c.length>=200?[50,200]:[20,60];if(c.length<b)return{k:'warn',v:'알 수 없음',t:`일봉이 ${c.length}개뿐이라 큰 흐름을 볼 수 없어요.`};
+  const m1=smaFast(c,a)[n],m2=smaFast(c,b)[n],g=(px-m2)/m2*100,d=px>m2&&m1>m2?1:px<m2&&m1<m2?-1:0,s=`${b}일 평균보다 ${Math.abs(g).toFixed(1)}% ${g>=0?'위':'아래'}`,W=up?'롱':'숏';
+  if(!d)return{k:'warn',v:'엇갈림',t:`${s}. 방향이 뚜렷하지 않아요. 안 보이면 쉬어도 돼요.`};
+  return(d>0)===up?{k:'ok',v:d>0?'오름세':'내림세',t:`${s}. ${W}과 같은 방향이에요.`}:{k:'warn',v:d>0?'오름세':'내림세',t:`${s}. ${W}은 큰 흐름을 거스르는 방향이에요.`}}
+// 2. 자리: 최근 200일의 꺾인 고점·저점 중 가장 가까운 위·아래
+function pcLevels(px){const b=daily.slice(-200),L=[],k=3;for(let i=k;i<b.length-k;i++){let h=1,l=1;for(let j=i-k;j<=i+k;j++){if(b[j].h>b[i].h)h=0;if(b[j].l<b[i].l)l=0}if(h)L.push(b[i].h);if(l)L.push(b[i].l)}
+  const A=L.filter(v=>v>px*1.0005),B=L.filter(v=>v<px*0.9995);return{up:A.sort((x,y)=>x-y),dn:B.sort((x,y)=>y-x),atr:pzAtr(daily)}}
+function pcSpot(up,px,V){if(!V.atr)return{k:'warn',v:'알 수 없음',t:'일봉이 모자라 전 고점·저점을 못 찾았어요.'};
+  const f=(v,l)=>v==null?`${l} 없음(최근 200일)`:`${l} ${pfmt(v)} (${v>px?'+':'−'}${Math.abs((v-px)/px*100).toFixed(1)}%)`,s=`${f(V.up[0],'위')} · ${f(V.dn[0],'아래')}`,near=v=>v!=null&&Math.abs(v-px)<=V.atr*PC_NEAR,ah=up?V.up[0]:V.dn[0],bk=up?V.dn[0]:V.up[0];
+  if(near(ah))return{k:'warn',v:'막히는 자리',t:`${s}. 바로 ${up?'위':'아래'}에 많은 사람이 보는 가격이 있어요.`};
+  if(near(bk))return{k:'ok',v:'기댈 자리',t:`${s}. 바로 ${up?'아래':'위'} 가격이 깨지면 틀린 걸로 볼 수 있어요.`};
+  return{k:'warn',v:'중간 자리',t:`${s}. 기댈 가격이 멀어서 손절이 넓어지기 쉬워요.`}}
+// 6. 시장 상황: 24시간 안 경제 발표 · 펀딩비 · 거래대금 · 미결제약정
+function pcMkt(up){const w=[],o=[],H=typeof evHot==='function'?evHot():null;
+  if(H&&H.length){const e=H[0],s=(e.t0||e.t)-Date.now()/1000;w.push(`${EV_INFO[e.k].n} ${s<=0?'발표 직후이거나 진행 중':evLeft(s)}`)}else if(H)o.push('24시간 안 큰 발표 없음');
+  const M=pcM.sym===symbol?pcM:null;
+  if(M&&M.pi&&M.pi.lastFundingRate!=null){const f=+M.pi.lastFundingRate,t=`펀딩비 ${(f*100).toFixed(4)}%`;if(up&&f>FR_LONG)w.push(t+' (롱이 몰림)');else if(!up&&f<FR_SHORT)w.push(t+' (숏이 몰림)');else o.push(t)}
+  if(M&&M.tk&&+M.tk.quoteVolume){const W=daily.slice(-30),a=W.reduce((x,b)=>x+b.v*b.c,0)/(W.length||1),r=a?+M.tk.quoteVolume/a:0;if(r)(r<0.5?w:o).push(`거래대금 30일 평균의 ${r.toFixed(1)}배`)}
+  if(M&&M.oi){const a=+M.oi[0].sumOpenInterestValue,b=+M.oi[M.oi.length-1].sumOpenInterestValue;if(a>0)o.push(`미결제약정 24시간 ${b>=a?'+':'−'}${Math.abs((b-a)/a*100).toFixed(1)}%`)}
+  const no=!M?'선물 자료를 불러오는 중이에요.':!M.pi&&!M.tk&&!M.oi?'선물 자료를 못 받았어요.':'';
+  return{k:w.length||no?'warn':'ok',v:w.length?'조심':no?'일부만 확인':'특별한 것 없음',t:[...w,...o].join(' · ')+(no?`${w.length||o.length?'. ':''}${no}`:'')}}
+// 7. 멈출 기준: 일지에 적은 청산 기록으로 오늘(한국 시각) 손실과 방금 손실을 봄. 기록이 없으면 직접 확인
+function pcHalt(loss){const A=alarmAcct(),uR=A.seed*A.pct/100,lim=Math.max(0,+posCfg.lim||0)*uR,T=posToday(),now=Date.now(),R=jn.filter(x=>x.s==='in'&&x.pnl!=null&&x.cl&&now-x.cl<7*86400e3),wk=R.reduce((q,x)=>q+x.pnl,0);
+  const s=T.n?`오늘 ${jnSign(T.pnl,2)} USDT`:'오늘 청산 기록 없음',s2=`${s} · 7일 ${R.length?jnSign(wk,2)+' USDT':'기록 없음'}${lim?` · 하루 한도 −${cU(lim)}`:''}`;
+  if(lim&&T.pnl<=-lim)return{k:'bad',v:'오늘은 멈추기',t:`${s2}. 정한 만큼 잃었어요.`,why:'오늘 정한 손실 한도를 넘었어요'};
+  const last=R.filter(x=>x.pnl<0).sort((a,b)=>b.cl-a.cl)[0],m=last?Math.floor((now-last.cl)/60000):1e9;
+  if(m<PC_COOL)return{k:'warn',v:'방금 손실',t:`${m<1?'방금':m+'분 전에'} 손실로 정리했어요. 바로 만회하려는 진입인지 생각해 봐요.`,man:1};
+  if(lim&&loss>0&&T.pnl-loss<=-lim)return{k:'warn',v:'한도 가까움',t:`${s2}. 이번에 손절되면 하루 한도를 넘어요.`,man:1};
+  if(!lim)return{k:'warn',v:'한도 없음',t:`${s2}. 일지 > 보유 중에서 하루 손실 한도를 정해요.`,man:1};
+  return R.length?{k:'ok',v:'한도 안',t:s2+'.'}:{k:'ok',v:'직접 확인',t:`${s2}. 일지에 청산을 적어야 자동으로 셀 수 있어요.`,man:1}}
+// 입력값으로 7가지를 모두 판정
+function pcCalc(){const up=pc.d==='up',sg=up?1:-1,lp=bars.length?bars[bars.length-1].c:NaN,man=cNum('pcEn')>0,en=man?cNum('pcEn'):lp,seed=cNum('pcSeed'),st=cNum('pcSt'),tp=cNum('pcTp'),q=cNum('pcQty'),W=up?'롱':'숏';
+  const o={up,sg,en,man,seed,st,tp,q,I:[]};if(!(en>0))return o;
+  const has=st>0,okSt=has&&sg*(en-st)>0,sd=okSt?Math.abs(en-st)/en:NaN,okQ=q>0,okSd=seed>0,sz=okQ?q*en:NaN,loss=okSt&&okQ?sz*(sd+FEE):NaN,lp1=okSd?loss/seed*100:NaN,V=pcLevels(en),ba=pzAtr(SB().slice(0,-1)),eff=okQ&&okSd?sz/seed:NaN,lev=eff>0?Math.max(1,Math.ceil(eff-1e-9)):NaN;
+  Object.assign(o,{okSt,sz,loss,lev});
+  // 칸 아래 제안: 손절 = 신호 봉 ATR×1.5 밖, 물량 = 손절돼도 시드의 1%, 목표 = 가는 쪽 다음 전 고점·저점
+  o.hSt=ba?en-sg*1.5*ba:null;o.hQ=okSt&&okSd?pcFloor(seed*PC_RISK/100/(en*(sd+FEE))):null;o.hTp=V.atr?(up?V.up:V.dn).find(v=>Math.abs(v-en)>V.atr*PC_NEAR)??null:null;
+  const add=(id,n,r)=>o.I.push({id,n,...r});
+  add('flow','큰 흐름',{...pcFlow(up,en),man:1});
+  add('spot','자리',{...pcSpot(up,en,V),man:1});
+  add('stop','손절가',!has?{k:'bad',v:'안 정함',t:'틀렸다고 인정할 가격부터 정해요.',why:'손절가를 정하지 않았어요'}
+    :!okSt?{k:'bad',v:'반대쪽',t:`${W} 손절가는 진입가보다 ${up?'낮아야':'높아야'} 해요.`,why:'손절가가 진입가의 반대쪽에 있어요'}
+    :lev>1&&sd>=1/lev-LIQ_M?{k:'bad',v:'청산이 먼저',t:`${lev}배가 필요한 물량이라 손절가에 닿기 전에 강제 청산될 수 있어요.`,why:'손절보다 강제 청산이 먼저예요'}
+    :ba&&sd*en<ba?{k:'warn',v:`${up?'−':'+'}${(sd*100).toFixed(2)}%`,t:`${dayOn?'15분봉':'일봉'} 하나의 평소 움직임(${(ba/en*100).toFixed(2)}%)보다 좁아요. 흔들림에도 손절될 수 있어요.`}
+    :{k:'ok',v:`${up?'−':'+'}${(sd*100).toFixed(2)}%`,t:'들어가면 거래소에도 손절 주문을 같이 걸어요.'});
+  add('size','물량',!okQ?{k:'bad',v:'안 정함',t:`손절돼도 시드의 ${PC_RISK}%만 잃게 정해요.`,why:'물량을 정하지 않았어요'}
+    :!okSd?{k:'bad',v:'시드 없음',t:'시드를 적어야 몇 %를 거는지 알 수 있어요.',why:'시드를 적지 않았어요'}
+    :!okSt?{k:'bad',v:'계산 못 함',t:'손절가가 있어야 잃을 돈을 알 수 있어요.'}
+    :{k:lp1>PC_MAX+PC_TOL||lev>LEV_MAX?'bad':lp1>PC_RISK+PC_TOL?'warn':'ok',v:`시드의 ${lp1.toFixed(2)}%`,t:`손절되면 −${cU(loss)} USDT (수수료 포함) · 필요한 배율 ${lev}배.${lp1>PC_RISK+PC_TOL?` ${PC_RISK}%로 줄이면 ${cQ(o.hQ)} ${base()}예요.`:''}`,why:lev>LEV_MAX?'거래소 최대 배율을 넘는 물량이에요':`한 번에 시드의 ${lp1.toFixed(1)}%를 잃을 수 있어요`});
+  {const okTp=tp>0&&sg*(tp-en)>0,rr=okTp&&okSt?(Math.abs(tp-en)/en-FEE)/(sd+FEE):NaN;
+    add('rr','손익비',!(tp>0)?{k:'warn',v:'안 정함',t:'목표가를 적으면 잃을 돈의 몇 배를 벌 자리인지 나와요.'}
+      :!okTp?{k:'bad',v:'반대쪽',t:`${W} 목표가는 진입가보다 ${up?'높아야':'낮아야'} 해요.`,why:'목표가가 진입가의 반대쪽에 있어요'}
+      :!okSt?{k:'warn',v:'계산 못 함',t:'손절가가 있어야 계산돼요.'}
+      :{k:rr<1?'bad':rr<PC_RR-0.005?'warn':'ok',v:`${rr.toFixed(1)}배`,t:`잃을 돈 1에 벌 돈 ${rr.toFixed(1)} (수수료 뺌).${rr<PC_RR-0.005?` ${PC_RR}배는 되는 자리가 좋아요.`:''}`,why:'벌 돈이 잃을 돈보다 적은 자리예요'})}
+  add('mkt','시장 상황',{...pcMkt(up),man:1});
+  add('halt','멈출 기준',pcHalt(loss));
+  const now=Date.now();o.I.forEach(x=>{x.done=!x.man||now-(pc.ck[x.id]||0)<PC_KEEP});
+  o.block=!okSt||!okQ||!okSd;o.bad=o.I.filter(x=>x.k==='bad');o.warn=o.I.filter(x=>x.k==='warn');o.left=o.I.filter(x=>!x.done);return o}
+function pcSay(o){const no=o.I.find(x=>x.id==='stop').v==='안 정함',nq=!(o.q>0);
+  if(no||nq)return['dn',`${no&&nq?'손절가와 물량을':no?'손절가를':'물량을'} 먼저 정해요`,'얼마를 잃을지 모르는 상태예요. 아직 들어가지 마세요.'];
+  if(o.bad.length)return['dn','아직 들어가지 마세요',o.bad.filter(x=>x.why).map(x=>x.why).join(' · ')+'.'];
+  if(o.left.length)return['warn',`${o.left.length}가지를 더 확인해요`,o.left.map(x=>x.n).join(' · ')];
+  const s=`틀리면 ${cU(o.loss)} USDT를 잃어요. 신호가 맞는다는 뜻은 아니에요.`;
+  return o.warn.length?['warn',`다 봤어요 · 걸리는 점 ${o.warn.length}가지`,`${o.warn.map(x=>x.n).join(' · ')}. ${s}`]:['up','7가지를 모두 확인했어요',s]}
+const PC_IC={ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',warn:'<path d="M12 5v9M12 18.5v.01"/>',bad:'<path d="M7 7l10 10M17 7L7 17"/>',wait:'<circle cx="12" cy="12" r="8" stroke-width="2"/>'},PC_KN={wait:'확인 전',ok:'괜찮음',warn:'주의',bad:'위험'};
+let pcHtml='';
+function pcDraw(){if(!pcOn())return;if(pc.sym!==symbol||pc.day!==dayOn)pcReset();pcLoad();
+  const se=$('pcSeed');if(document.activeElement!==se&&!se.dataset.bad)se.value=$('cSeed').value;$('pcQtyU').textContent=base();
+  $('pcDir').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===pc.d));
+  const o=pcCalc(),say=$('pcSay'),lp=bars.length?bars[bars.length-1].c:null;$('pcEn').placeholder=lp!=null?fmt(lp):'';$('pcEnS').textContent=o.man?'직접 넣은 값':'지금 가격을 따라가요';$('pcRec').disabled=!o.I.length;
+  if(!o.I.length){say.className='pcsay';say.textContent='시세를 불러오는 중이에요…';$('pcList').replaceChildren();pcHtml='';['pcHSt','pcHQ','pcHTp'].forEach(i=>$(i).hidden=true);return}
+  const [c,h,t]=pcSay(o),sh=`<b>${jnEsc(h)}</b><span>${jnEsc(t)}</span>`;say.className='pcsay pk-'+c;if(say.dataset.h!==sh){say.dataset.h=sh;say.innerHTML=sh}
+  const hint=(id,v,l)=>{const b=$(id);b.hidden=!(v>0);if(v>0){b.dataset.v=v;b.textContent=l}};
+  hint('pcHSt',o.hSt!=null?+o.hSt.toFixed(PD):0,o.hSt!=null?`제안 ${fmt(o.hSt)}`:'');hint('pcHQ',o.hQ,o.hQ?`${PC_RISK}%만 잃기 ${cQ(o.hQ)}`:'');hint('pcHTp',o.hTp!=null?+o.hTp.toFixed(PD):0,o.hTp!=null?`전 ${o.up?'고점':'저점'} ${fmt(o.hTp)}`:'');
+  const kOf=x=>x.k==='ok'&&!x.done?'wait':x.k,L=o.I.map((x,i)=>`<li class="pk-${kOf(x)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${PC_KN[kOf(x)]}">${PC_IC[kOf(x)]}</svg><div><b>${i+1}. ${x.n}<em>${jnEsc(x.v)}</em></b><span>${jnEsc(x.t)}</span></div>${x.man?`<button type="button" class="btn2" data-ck="${x.id}" aria-pressed="${x.done}" aria-label="${x.n} ${x.done?'확인함':'확인'}">${x.done?'확인함':'확인'}</button>`:''}</li>`).join('');
+  if(L!==pcHtml){const f=document.activeElement&&document.activeElement.dataset.ck;pcHtml=L;$('pcList').innerHTML=L;if(f){const b=$('pcList').querySelector(`[data-ck="${f}"]`);b&&b.focus()}}
+  if(pcArm&&Date.now()-pcArm>6000)pcArm=0;$('pcRec').textContent=pcArm?'그래도 기록하기':'들어갔으면 보유 중에 기록'}
+// 보유 중에 기록: 손절가·물량이 없으면 막고, 다른 위험이나 안 본 항목이 있으면 한 번 더 눌러야 함
+function pcRecord(){const o=pcCalc();if(!o.I.length)return;
+  if(o.block){const id=!o.okSt?'pcSt':!(o.q>0)?'pcQty':'pcSeed';toast(id==='pcSt'?'손절가를 먼저 정해요':id==='pcQty'?'물량을 먼저 정해요':'시드를 적어요');$(id).focus();return}
+  if((o.bad.length||o.left.length)&&!pcArm){pcArm=Date.now();toast(o.bad.length?'빨간 항목이 남아 있어요. 이미 들어갔다면 한 번 더 눌러요':'안 본 항목이 있어요. 이미 들어갔다면 한 번 더 눌러요');pcDraw();setTimeout(pcSoon,6000);return}
+  // 알람에서 왔으면 그 신호의 기록과 이어서, 일지에서 다시 '진입함'을 누를 필요가 없게
+  const x=pc.jid&&jn.find(z=>z.id===pc.jid&&z.sym===symbol&&z.d===pc.d&&z.xp==null&&!pos.some(p=>p.jid===z.id)),tp=o.tp>0?o.tp:null;
+  const p={id:'p'+Date.now(),sym:symbol,d:pc.d,day:x?x.day:dayOn,k:x?x.k||'':'',ap:+o.en.toPrecision(10),q:o.q,seed:o.seed,mm:posCfg.mm||'iso',st:o.st,tp,levA:true,lev:1,at:Date.now(),jid:x?x.id:null,memo:null};
+  posFix(p);pos.unshift(p);posSave();if(x){x.s='in';x.rec=Date.now();jnSave()}
+  pcReset();ptSet('pgJournal','pos');pgOpen('pgJournal');toast('보유 중에 기록했어요 · 실제 체결가와 다르면 수정해요')}
+function pcInit(){ptBuild('pgCalc',[['calc','계산기'],['pre','진입 전 확인']]);
+  $('pgCalc').querySelector('.ptabs').addEventListener('click',()=>pcDraw());
+  ['pcEn','pcSt','pcTp','pcQty'].forEach(id=>$(id).addEventListener('input',()=>{pcArm=0;pcDraw()}));
+  $('pcSeed').addEventListener('input',()=>{const v=cNum('pcSeed');if(v>0){delete $('pcSeed').dataset.bad;seedPut(v)}else $('pcSeed').dataset.bad=1;pcArm=0;pcDraw()});
+  $('pcDir').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b||b.dataset.d===pc.d)return;pc.d=b.dataset.d;pc.ck={};pc.jid=null;pcArm=0;$('pcSt').value=$('pcTp').value='';pcDraw()}); // 방향이 바뀌면 손절·목표가도 다시
+  [['pcHSt','pcSt'],['pcHQ','pcQty'],['pcHTp','pcTp']].forEach(([a,b])=>$(a).addEventListener('click',()=>{$(b).value=$(a).dataset.v;pcArm=0;pcDraw()}));
+  $('pcList').addEventListener('click',e=>{const b=e.target.closest('[data-ck]');if(!b)return;const k=b.dataset.ck;pc.ck[k]=b.getAttribute('aria-pressed')==='true'?0:Date.now();pcDraw()});
+  $('pcRec').addEventListener('click',pcRecord);
+  // 계산기 값 그대로 넘기기 (진입가는 직접 넣은 것만, 손절가는 계산된 값)
+  $('cPre').addEventListener('click',()=>{const en=cNum('cEn'),q=cNum('cQty'),seed=cNum('cSeed'),p=cNum('cLoss'),up=cDirV==='up',o={d:cDirV};if(cMan.cEn&&en>0)o.En=en;
+    if(cModeV==='stop'){if(q>0){o.Qty=q;if(en>0&&seed>0&&p>0){const X=stopLev(seed,q,en,p,up);if(X.sd<0.99)o.St=+X.st.toFixed(PD)}}}else if(cMan.cSt&&cNum('cSt')>0)o.St=cNum('cSt');
+    pcOpen(o)})}
+
 // ── 내 포지션 분석: 일지 '보유 중'에 적은 포지션 하나를 자세히 보는 페이지 ──
 // 손익 · 지금 상태 한 줄 · 가격 자리(손절·목표·청산가·가까운 고점/저점) · 봉별 추세가 내 방향과 같은지 · 규칙의 정리 조건 · 진입 뒤 흐름 · 비용
 // 추세·정리 조건은 닫힌 봉만 봄. 손익은 바이낸스 선물 표시 가격으로 10초마다. 참고용이고 매매 규칙·알람은 건드리지 않음
@@ -3418,7 +3536,7 @@ function menuGo(el){if(!el)return;if($('chartWrap').classList.contains('fs'))set
 let pgCur=null;
 function pgOpen(id,fromPop){if(pgCur===id)return;const prev=pgCur;
   if(prev){$(prev).hidden=true;pgCur=null;if(!fromPop)ovPop('pg');if(prev==='pgJournal'){clearInterval(posTm);posTm=null}if(prev==='pgPos')pzHide();if(prev==='pgMkt'||prev==='pgTrend'){if(prev==='pgTrend')whStop(true);clearTimeout(mkTm);mkTm=null}}
-  if(id){if($('chartWrap').classList.contains('fs'))setFs(false);const pg=$(id);pg.hidden=false;pg.scrollTop=0;pgCur=id;pgSub();ovPush('pg',()=>{pgOpen(null,true);if(id==='pgPos')pzBack()});if(id==='pgPos')pzShow();if(id==='pgTrend'){prepDraw(true);ciLoad();mktLoad()}if(id==='pgMkt')mktLoad();if(id==='pgJournal'){jnOpen=null;jnDraw();posDraw();posRun()}}
+  if(id){if($('chartWrap').classList.contains('fs'))setFs(false);const pg=$(id);pg.hidden=false;pg.scrollTop=0;pgCur=id;pgSub();ovPush('pg',()=>{pgOpen(null,true);if(id==='pgPos')pzBack()});if(id==='pgPos')pzShow();if(id==='pgTrend'){prepDraw(true);ciLoad();mktLoad()}if(id==='pgMkt')mktLoad();if(id==='pgCalc')pcDraw();if(id==='pgJournal'){jnOpen=null;jnDraw();posDraw();posRun()}}
   document.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-pressed',!!id&&b.dataset.go===({pgCalc:'calc',pgTrend:'trend',pgMkt:'mkt',pgTop:'top',pgAlarm:'alarm',pgJournal:'jn',pgPos:'jn'})[id]));
   document.body.classList.toggle('setOn',!!id||!$('setPage').hidden||!$('anPage').hidden);setTimeout(mwTick,0)}
 function pgSub(){document.querySelectorAll('.pg .pgsub').forEach(el=>el.textContent=pgCur==='pgTop'?'바이낸스 선물 · 종목을 누르면 그 차트로 가요':`${(NAMES[base()]?NAMES[base()]+' ':'')+base()} · ${dayOn?'단타 15분봉':'스윙 일봉'} 기준`)}
@@ -3431,7 +3549,7 @@ function menuInit(){
   addEventListener('resize',chartFit);if('ResizeObserver' in window){const ro=new ResizeObserver(()=>requestAnimationFrame(chartFit));['ind','taPanes','stick'].forEach(id=>$(id)&&ro.observe($(id)));ro.observe(document.querySelector('header.pxhead'))}setTimeout(chartFit,0);
   $('menuBar').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
     if(g!=='an'&&!$('anPage').hidden)$('anClose').click();
-    if(g==='an'){pgOpen(null);nav('bt')}else if(g==='calc')pgOpen('pgCalc');else if(g==='trend')pgOpen('pgTrend');else if(g==='mkt')pgOpen('pgMkt');else if(g==='alarm')pgOpen('pgAlarm');else if(g==='jn')pgOpen('pgJournal');else if(g==='top')nav('top')});
+    if(g==='an'){pgOpen(null);nav('bt')}else if(g==='calc'){if(pgCur!=='pgCalc')ptSet('pgCalc','calc');pgOpen('pgCalc')}else if(g==='trend')pgOpen('pgTrend');else if(g==='mkt')pgOpen('pgMkt');else if(g==='alarm')pgOpen('pgAlarm');else if(g==='jn')pgOpen('pgJournal');else if(g==='top')nav('top')});
   document.querySelectorAll('.pg').forEach(pg=>{pg.querySelector('[data-close]').addEventListener('click',()=>pgOpen(null))});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pgCur&&$('setPage').hidden&&$('symPage').hidden)pgOpen(null)});
   $('pgTop').addEventListener('click',e=>{if(e.target.closest('.toprow:not(.tophead)'))setTimeout(()=>pgOpen(null),0)}); // Top10에서 종목을 고르면 차트로
@@ -4086,7 +4204,7 @@ function init(){
   foldPages();slimInit();try{const per=lsGet('btcCompPer');if(per)$('compPer').value=per;const f=lsGet('btcCompFrom');if(f)$('compFrom').value=f;const ck=lsGet('btcCompKind');if(ck==='simple'||ck==='comp')$('compKind').value=ck;const t=lsGet('btcCompTo');if(t)$('compTo').value=t}catch(e){}
   ['compPer','compFrom','compTo','compKind'].forEach(id=>$(id).addEventListener('change',compTable));
   $('compPct').addEventListener('input',()=>{riskSet('a',$('compPct').value);compTable()});$('compSeed').addEventListener('input',compTable);$('compLev').addEventListener('input',compTable);$('compSize').addEventListener('input',compTable);$('compMode').addEventListener('change',compTable);compUi();
-  calcInit();
+  calcInit();pcInit();
   $('btSave').addEventListener('click',saveData);
   $('btCopy').addEventListener('click',copySummary);
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)nav(b.dataset.a)});$('tfTools').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)});['indTog','alarmTog'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)nav(b.dataset.a)}));
