@@ -1944,7 +1944,7 @@ function prepDraw(force){if($('pgTrend').hidden)return;const now=Date.now();
     if(x.fresh&&!x.stop&&x.sc!=null&&x.go&&x.miss.length){const n=document.createElement('div');n.className='prepck soft';n.innerHTML='<span></span>';n.firstChild.textContent=`확정까지 남은 조건: ${x.miss.join(', ')}`;n.firstChild.style.color='var(--up)';w.append(n)}
     if(!x.fresh){const q=x.past,why=q.sc!=null&&q.sc<DAY_SC?`${q.sc}점으로 ${DAY_SC}점이 안 돼서${q.miss.length?` (${q.miss.join(', ')} 안 맞음)`:''}`:q.miss&&q.miss.length&&q.sc==null?`${q.miss.join(', ')} 조건이 안 맞아서`:q.blk?`${q.blk.replace(/(이?라) (숏|롱) 안 함$/,'')} 때문에`:'';
       note(q.in?`${fmtT(q.t)} 봉에서 이미 진입했던 돌파예요`:`${fmtT(q.t)} 봉이 ${fmt(q.p)}에 마감하며 넘었지만 ${why?why+' ':''}신호가 안 났어요`,'warn');
-      note(`신호는 처음 넘는 봉에서만 나요. ${up?'아래로':'위로'} 돌아왔다가 다시 ${up?'넘을':'내려갈'} 때 조건도 같이 맞아야 해요`)}
+      note(`${q.in?'':'지금부터 남은 조건이 다 맞아도 이번에는 신호가 안 나요. '}가격이 ${up?'아래로':'위로'} 돌아왔다가 다시 ${up?'넘는':'내려가는'} 봉에서 조건도 같이 맞아야 해요`)}
     const wOf=c=>DAY_W[c.id==='m30'?'side':c.id]||0,all=[{id:'buf'},...x.checks],wt=all.reduce((a,c)=>a+wOf(c),0),raw=all.map(c=>wt?wOf(c)/wt*100:0),al=raw.map(Math.floor); // 배점: 합이 100이 되게 큰 나머지부터 1점씩
     {let left=wt?100-al.reduce((a,b)=>a+b,0):0;raw.map((v,i)=>[v-al[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0){al[i]++;left--}})}
     const pts=(c,ok)=>{const v=al[all.indexOf(c)]??0;return ` · ${ok?v:0}/${v}점`};
