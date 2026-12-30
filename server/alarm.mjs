@@ -10,8 +10,9 @@ const SEEN_F = process.env.SEEN_FILE || path.join(ROOT, '.alarm-seen.json');
 const DRY = process.env.DRY === '1';
 const MOCK = process.env.MOCK_KLINES || ''; // 테스트용: 이 폴더의 CSV로 시세 흉내
 const SPOT = 'https://data-api.binance.vision/api/v3/klines';
-const OKX = 'https://www.okx.com/api/v5/market/candles';
+const OKX = 'https://www.okx.com/api/v5/market/'; // candles = 최근 1,440개, history-candles = 그 앞까지
 const used = new Set(); // 지금 검사 중인 신호에 쓴 대체 시세: 'okx'(OKX 선물) · 'spot'(OKX도 안 돼서 현물) · 'swing'(스윙용 전체 일봉은 늘 현물)
+const src15 = new Map(); // 종목별 15분봉을 받은 곳: 'fut' · 'okx' · 'spot'
 let okxCount = 0, spotCount = 0;
 
 let seen = {};
@@ -21,16 +22,20 @@ for (const k in seen) if (nowS - seen[k] > 3 * 86400) delete seen[k];
 
 async function klinesFetch(route, url) {
   if (MOCK) return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(mockKlines(url)) });
-  try {
+  // 단타 15분봉은 여러 번에 나눠 받으므로, 한 종목은 처음 받은 곳에서 끝까지 받음 (거래소가 섞이면 없는 신호가 생길 수 있음)
+  const qp = new URL(url).searchParams, k15 = qp.get('interval') === '15m' ? qp.get('symbol') : null, from = k15 && src15.get(k15);
+  if (!from || from === 'fut') try {
     const r = await route.fetch({ timeout: 15000 });
-    if (r.ok()) return route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } });
+    if (r.ok()) { if (k15) src15.set(k15, 'fut'); return route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } }); }
   } catch (e) {}
+  if (from === 'fut') return route.abort();
   // 미국 서버에서는 바이낸스 선물 API가 막혀 있음. 앱 차트는 선물 시세라서 OKX 선물로 대신하고, 그것도 안 되면 현물로
-  const o = await okxKlines(url);
-  if (o) { used.add('okx'); okxCount++; return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) }); }
+  const o = from === 'spot' ? null : await okxKlines(url);
+  if (o) { if (k15) src15.set(k15, 'okx'); used.add('okx'); okxCount++; return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) }); }
+  if (from === 'okx') return route.abort();
+  if (k15) src15.set(k15, 'spot');
   // 앱 화면이 따로 받는 봉(1시간봉·주봉 등)은 신호와 상관없어 알림 문구에 반영하지 않음
-  const q = new URL(url).searchParams;
-  if (q.get('interval') === '1d' && +q.get('limit') > 300) used.add('swing'); else if (okxCan(q)) used.add('spot');
+  if (qp.get('interval') === '1d' && +qp.get('limit') > 500) used.add('swing'); else if (okxCan(qp)) used.add('spot');
   spotCount++;
   const u = new URL(url), s = new URL(SPOT);
   u.searchParams.forEach((v, k) => s.searchParams.set(k, v));
@@ -39,36 +44,37 @@ async function klinesFetch(route, url) {
     return route.fulfill({ status: r.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: await r.text() });
   } catch (e) { return route.abort(); }
 }
-// OKX 무기한 선물 봉을 바이낸스 모양으로. 최근 봉만 줌 (15분봉 1000개, 일봉 300개까지)
+// OKX 무기한 선물 봉을 바이낸스 모양으로. 15분봉은 앞쪽 봉(endTime)과 새 봉(startTime)도, 일봉은 최근 500개까지 줌
 // 스윙용 전체 일봉은 선물 시작일부터 필요한데 OKX는 그만큼 없어서 null → 현물을 씀 (앱의 FUT0 참고)
 const OKX_BAR = { '15m': '15m', '1d': '1Dutc' };
 const sleep = ms => new Promise(z => setTimeout(z, ms));
 let okxNext = 0;
-async function okxGet(q) {
+async function okxGet(q, old) {
   for (let k = 0; k < 4; k++) {
-    // 요청 한도(2초에 40번)를 넘지 않게 간격을 둠
-    const at = Math.max(Date.now(), okxNext); okxNext = at + 80; await sleep(at - Date.now());
+    // 요청 한도(history-candles 2초에 20번)를 넘지 않게 간격을 둠
+    const at = Math.max(Date.now(), okxNext); okxNext = at + 110; await sleep(at - Date.now());
     try {
-      const r = await fetch(`${OKX}?${q}`, { signal: AbortSignal.timeout(15000) });
+      const r = await fetch(`${OKX}${old ? 'history-candles' : 'candles'}?${q}`, { signal: AbortSignal.timeout(15000) });
       if (r.ok) { const j = await r.json(); if (j.code === '0') return j.data; if (j.code === '51001') return null; } // 51001 = OKX에 없는 종목
     } catch (e) {}
     await sleep(500 * (k + 1));
   }
   return null;
 }
-const okxCan = p => !!OKX_BAR[p.get('interval')] && (p.get('symbol') || '').endsWith('USDT') && !p.has('startTime') && !p.has('endTime') && !(p.get('interval') === '1d' && +p.get('limit') > 300);
+const okxCan = p => !!OKX_BAR[p.get('interval')] && (p.get('symbol') || '').endsWith('USDT') && (p.get('interval') === '15m' || !p.has('startTime') && !p.has('endTime') && !(+p.get('limit') > 500));
 async function okxKlines(url) {
-  const p = new URL(url).searchParams, sym = p.get('symbol') || '', iv = p.get('interval'), lim = +p.get('limit') || 500;
+  const p = new URL(url).searchParams, sym = p.get('symbol') || '', iv = p.get('interval'), lim = +p.get('limit') || 500, end = +p.get('endTime') || 0, st = +p.get('startTime') || 0;
   if (!okxCan(p)) return null;
-  const rows = new Map(); let after = '';
+  const rows = new Map(); let after = end ? `&after=${end + 1}` : '';
   while (rows.size < lim) {
-    const d = await okxGet(`instId=${sym.slice(0, -4)}-USDT-SWAP&bar=${OKX_BAR[iv]}&limit=300${after}`);
+    const d = await okxGet(`instId=${sym.slice(0, -4)}-USDT-SWAP&bar=${OKX_BAR[iv]}&limit=300${after}`, end > 0);
     if (!d) return null;
     for (const x of d) rows.set(+x[0], [+x[0], x[1], x[2], x[3], x[4], x[6], +x[0] + IV[iv] - 1]); // x[6] = 코인 수량 거래량 (x[5]는 계약 수)
-    if (d.length < 300) break;
+    if (d.length < 300 || +d[d.length - 1][0] <= st) break;
     after = `&after=${d[d.length - 1][0]}`;
   }
-  return rows.size ? [...rows.values()].sort((a, b) => a[0] - b[0]).slice(-lim) : null;
+  const out = [...rows.values()].filter(x => x[0] >= st).sort((a, b) => a[0] - b[0]);
+  return out.length || end || st ? (st ? out.slice(0, lim) : out.slice(-lim)) : null;
 }
 const IV = { '15m': 900e3, '4h': 14400e3, '1d': 86400e3, '1h': 3600e3 };
 const mcache = {};

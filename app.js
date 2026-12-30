@@ -21,7 +21,8 @@ const ivSec=iv=>(IVS.find(x=>x[0]===iv)||[0,0,14400])[2],ivNm=iv=>(IVS.find(x=>x
 const bEnd=(t,iv=interval)=>{if(iv!=='1M')return t+ivSec(iv);const d=new Date((t-KST)*1000);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)/1000+KST}; // 봉이 끝나는 시각
 const modeIv=()=>dayOn?'15m':'1d',sameIv=()=>dayOn&&interval==='15m'; // 스윙은 트릭스·450일선 때문에 일봉을 상장 때부터 따로 받아 씀 (일봉 차트에서도)
 let sbars=[],sigVp=new Map(); // 신호 봉 (차트 봉과 같으면 bars를 그대로 씀)
-const SB=()=>sameIv()?bars:sbars;
+// 15분 차트의 단타도 차트에 보이는 봉 앞의 예전 신호 봉(sbars)을 이어서 계산: 약 10일 넘게 든 거래를 잊지 않게. 아직 못 받았으면 빈 값 (틀린 신호를 보이지 않음)
+const SB=()=>{if(!sameIv())return sbars;if(!bars.length||!sbars.length)return [];const j=leT(sbars,bars[0].t-1);return j>=0?sbars.slice(0,j+1).concat(bars):bars};
 const leT=(arr,t)=>{let lo=0,hi=arr.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(arr[m].t<=t){r=m;lo=m+1}else hi=m-1}return r};
 const dispOf=t=>{const j=leT(bars,bEnd(t,modeIv())-1);return j>=0?bars[j].t:null}; // 신호 봉 → 그 봉이 마감된 순간이 들어 있는 차트 봉
 
@@ -288,7 +289,7 @@ const CFG=[
   {k:'swSx',t:'r',b:1,auto:1,g:FS,l:'숏은 트릭스 롱 신호만 나도 청산',x:'위 칸(둘 다일 때만 청산)이 켜져 있을 때만 써요. 켜면 숏은 이평선 위 마감을 안 기다리고 트릭스 롱 신호가 난 봉에서 바로 청산해서, 롱 진입이 그만큼 안 늦어져요. 롱 청산은 그대로 둘 다예요. 비트코인만 확인해서 비트코인만 기본으로 켜져 있어요',d:-1,set:v=>SW_SX=v>0},
   {k:'swEl',t:'r',b:1,auto:1,disp:1,g:FS,l:'먼저 롱 참고 신호',x:'트릭스가 아직 숏 쪽일 때, 일봉 종가가 최근 90일 저점에서 아래 % 위로 처음 올라온 봉에 연한 파란색 작은 화살표를 표시해요. 그 저점이 깨지면 손절로 봐요. 손절가와 지금 상태는 종목 분석 > 포지션 분석의 신호 준비 상태에 나와요. 비트코인은 2018년부터 끝난 9번 중 3번만 이익이고 질 때 평균 17% 손실이라 작은 물량용이에요. 참고용이라 진입·청산·알람·과거 데이터 분석에는 안 써요. 비트코인만 기본으로 켜져 있어요',d:-1,set:v=>SW_EL=v>0},
   {k:'swPb',t:'r',b:1,auto:1,disp:1,g:FS,l:'되돌림 확인 화살표',x:'스윙 포지션을 들고 있고 트릭스도 같은 방향일 때, 되돌림이 끝난 듯한 봉에 작은 화살표를 표시해요. 롱은 최저 종가에서 일봉 ATR의 3배 오른 봉, 숏은 최고 종가에서 3배 내린 봉이에요. 참고용이라 진입·청산·알람·과거 데이터 분석에는 안 써요. 비트코인만 확인해서 비트코인만 기본으로 켜져 있어요',d:-1,set:v=>SW_PB=v>0},
-  {k:'rE180',t:'r',b:1,g:RG.e,l:'이평선 돌파 (롱·숏)',x:'종가가 기준 이평(180봉)을 넘고 아래 선진입 점수가 기준 이상이면 진입 (100점이면 0.3% 돌파와 켜 둔 필터를 모두 채울 때만). 반대로 0.3% 넘게 벗어나면 청산 (고정 손절 없음). 승률 약 30%, 큰 추세에서 크게 버는 방식',d:1,set:v=>R_E180=!!v},
+  {k:'rE180',t:'r',b:1,g:RG.e,l:'이평선 돌파 (롱·숏)',x:'종가가 기준 이평(180봉)을 넘고 아래 선진입 점수가 기준 이상이면 진입 (100점이면 0.3% 돌파와 켜 둔 필터를 모두 채울 때만). 반대로 0.3% 넘게 벗어나면 청산 (손절 규칙은 아래 손절 묶음에서). 승률 약 30%, 큰 추세에서 크게 버는 방식',d:1,set:v=>R_E180=!!v},
   {k:'rEarly',t:'r',b:1,g:RG.e,l:'선진입 (점수로 먼저 들어가기)',x:'켜면 아래 점수 기준(기본 90점)에 닿을 때 먼저 들어가요. 끄면 모든 조건을 채운 확정 신호(100점)에만 들어가요. 백테스트·신호·알림·알람 서버가 모두 따라요. BTC 15분봉: 켜면 176회 +921R 낙폭 31R, 끄면 115회 +844R 낙폭 19R',d:1,set:v=>{R_EARLY=!!v;DAY_SC=R_EARLY?DAY_SCV:100}},
   {k:'rEvb',t:'r',b:1,g:RG.e,l:'변동성 돌파 (롱만)',x:'15분봉 종가가 오늘 시가 + 어제 일봉 폭 × 0.5를 넘으면 롱 (오전 9시부터 16시간 안). 손절은 진입가 − 어제 폭 × 0.75, 다음날 오전 9시 일봉 마감 때 청산. 승률 약 54%',d:0,set:v=>R_EVB=!!v},
   {k:'rEbo',t:'r',b:1,g:RG.e,l:'신고가 돌파롱',x:'15분봉 종가가 직전 8일 최고가를 넘고 거래량이 20봉 평균의 1.5배 이상이면 롱. 전날 일봉 종가가 50일선 위일 때만. 손절 1R, 종가가 직전 4일 최저가를 깨고 거래량이 1.5배 이상이면 청산. 180선 단타와 따로 들고, 위 필터는 안 받아요. BTC 백테스트(2024년까지로 고르고 2025년 이후로 확인): 2025년 이후 49회 +71R 낙폭 15R, 승률 14%. 단타와 같이 쓰면 2025년 이후 +385R → +457R. 복리 계산에서는 단타 증거금의 50%로 들어가요',d:1,set:v=>R_EBO=!!v},
@@ -1133,7 +1134,7 @@ function nowCard(a,B){
 // 여덟 가지를 롱 쪽(+)·숏 쪽(−)·애매(반씩)로 보고 무게만큼 나눔. 롱 + 숏 = 100. 진입 신호 조건과는 따로인 참고 점수
 function posScore(B){const box=$('psRows'),sum=$('psSum');if(!box||!sum)return;box.replaceChildren();
   const bar=(l)=>{$('psL').textContent=l==null?'롱 —':`롱 ${l}`;$('psS').textContent=l==null?'숏 —':`숏 ${100-l}`;$('psBL').style.width=(l==null?0:l)+'%';$('psBS').style.width=(l==null?0:100-l)+'%'};
-  const n=B.length-1;$('psSub').textContent='봉이 닫힐 때마다 갱신';
+  const n=B.length-1;$('psSub').textContent='봉이 닫힐 때마다 갱신';$('psNote').hidden=!dayOn;
   if(n<220){sum.textContent='데이터 부족';sum.style.color='var(--mute)';bar(null);return}
   const c=B.map(b=>b.c),lp=c[n],N=dayOn?DAY_N:SW_MA,ma=smaFast(c,N),m=ma[n],mOld=ma[Math.max(0,n-16)];
   const D=adxDi(B,ADX_N,ADX_S),ad=D.ad[n],pd=D.p[n],md=D.q[n],tx=trixOf(c,TRIX_N)[n];
@@ -1715,6 +1716,18 @@ const alarmSave=()=>{try{lsSet('btcAlarmCfg',JSON.stringify(alarmCfg));lsSet('bt
 const nm=s=>{const b=s.replace(/USDT$/,'');return (NAMES[b]||b)+' '+b};
 const pfmt=x=>x.toLocaleString('en-US',{maximumSignificantDigits:x>=1000?7:5});
 async function klinesOf(sym,iv,limit){for(let k=0;k<3;k++){try{const r=await fetch(`${KL.futures[0]}?symbol=${sym}&interval=${iv}&limit=${limit}`);if(r.ok)return await r.json()}catch(e){}await new Promise(z=>setTimeout(z,1500*(k+1)))}return null}
+// 단타 신호를 계산하는 15분봉 (바이낸스 원본 모양, 만들어지는 봉 포함): 최근 6000개(약 62일). 차트·알람·신호 임박·보유 중 규칙·홈 화면이 모두 이 함수의 봉을 씀
+// 1000개(약 10일)로 계산하면 그 전에 들어간 거래를 잊어서, 보유 중에 진입 알람이 또 오고 청산 알람은 안 옴 (BTC 2021~2026.12 확인: 6000개면 전체 역사로 계산한 것과 같음)
+// 종목별로 기억해 두고 새 봉만 받음. 예전 봉을 다 못 받으면 null (모자란 봉으로 틀린 신호를 내지 않음)
+const DAY_H=6000,DAY_DD=500,dayHC={},dayHP={};
+function dayK(sym,mk='futures',tries=3){const key=sym+'|'+mk;if(dayHP[key])return dayHP[key];
+  const go=async()=>{let H=dayHC[key];
+    if(H){const d=await klinesR(`&startTime=${H[H.length-1][0]}`,'15m',tries,sym,mk);if(!d)return null;
+      if(d.length&&d.length<1000&&d[0][0]===H[H.length-1][0]){H=H.slice(0,-1).concat(d);return dayHC[key]=H.length>DAY_H+1000?H.slice(-DAY_H):H}}
+    const d=await klinesR('','15m',tries,sym,mk);if(!d||!d.length)return null;const M=new Map();
+    if(d.length>=1000){const R=await Promise.all(Array.from({length:DAY_H/1000-1},(_,i)=>klinesR(`&endTime=${d[0][0]-1-i*1000*DAY_IV*1000}`,'15m',tries,sym,mk)));if(R.some(x=>!x))return null;R.reverse().forEach(x=>x.forEach(b=>M.set(b[0],b)))}
+    d.forEach(b=>M.set(b[0],b));return dayHC[key]=[...M.values()].sort((x,y)=>x[0]-y[0])};
+  return dayHP[key]=go().finally(()=>{delete dayHP[key]})}
 function alarmBeep(){if(!alarmCfg.sound)return;try{alarmCtx=alarmCtx||new (window.AudioContext||window.webkitAudioContext)();const t0=alarmCtx.currentTime;
   [0,0.22].forEach((d,j)=>{const o=alarmCtx.createOscillator(),g=alarmCtx.createGain();o.frequency.value=j?1175:880;o.connect(g);g.connect(alarmCtx.destination);g.gain.setValueAtTime(0.0001,t0+d);g.gain.exponentialRampToValueAtTime(0.25,t0+d+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+d+0.18);o.start(t0+d);o.stop(t0+d+0.2)})}catch(e){}}
 const alarmIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1811,7 +1824,7 @@ function alarmInBody(sym,day,mode,e){const D=alarmDetail(sym,day,mode,e),A=D.acc
   if(D.loss!=null)L.push(`손절되면 −${f(D.loss)} USDT (시드의 ${(D.loss/A.seed*100).toFixed(2)}%)`);
   return L.join('\n')}
 async function scanOne(sym,day,exit,back){ // 한 종목의 최근 닫힌 봉 신호 (back초 이내 봉까지)
-  const [k,dd]=await Promise.all([day?klinesOf(sym,'15m',1000):swingK(sym,'futures'),klinesOf(sym,'1d',300)]);if(!k||!dd||k.length<300)return [];
+  const [k,dd]=await Promise.all([day?dayK(sym):swingK(sym,'futures'),klinesOf(sym,'1d',day?DAY_DD:300)]);if(!k||!dd||k.length<300)return [];
   const now=Date.now(),B=k.filter(x=>x[6]<now).map(toBar),D=dd.filter(x=>x[6]<now).map(toBar);if(B.length<300)return [];
   const g={symbol,daily};let a;symCfgUse(sym);try{ // 알림 문구·손절 주문도 그 종목 설정값으로
   try{symbol=sym;daily=D;a=day?dayAnalyse(B):analyse(B)}catch(e){a=null}finally{symbol=g.symbol;daily=g.daily}
@@ -1826,7 +1839,7 @@ async function scanOne(sym,day,exit,back){ // 한 종목의 최근 닫힌 봉 �
 window.chartScan=scanOne;
 // 신호 준비 상태: 한 종목의 15분봉(만들어지는 봉 포함)으로 진입 조건을 계산
 async function prepOne(sym){
-  const [k,dd]=await Promise.all([klinesOf(sym,'15m',1000),klinesOf(sym,'1d',300)]);if(!k||!dd||k.length<300)return null;
+  const [k,dd]=await Promise.all([dayK(sym),klinesOf(sym,'1d',DAY_DD)]);if(!k||!dd||k.length<300)return null;
   const now=Date.now(),B=k.map(toBar),D=dd.filter(x=>x[6]<now).map(toBar);if(k[k.length-1][6]<now)return null; // 만들어지는 봉이 없으면 건너뜀
   const g={symbol,daily};let a=null;
   try{symbol=sym;daily=D;a=dayAnalyse(B,{live:true})}catch(e){a=null}finally{symbol=g.symbol;daily=g.daily}
@@ -1849,7 +1862,7 @@ async function nearScan(){if(!alarmOn||!dayOn||!nearCfg.on||nearBusy)return;near
   }finally{nearBusy=false;nearSave();alarmSave();alarmDraw()}}
 // 변동성 알람: 15분 변동성 (BTC 맞춤) 점수가 기준(기본 90)을 위로 넘은 봉에서 알림. 방향은 알려 주지 않음.
 // 다시 알리려면 점수가 기준−10 아래로 내려갔다 와야 함. 백테스트(BTC 2019~2026): 90 넘을 때 하루 1번꼴, 다음 1시간 큰 움직임(상위 10%) 확률 36% (평소 10%), 움직임 1.55배. 봉 밀기·2017~19·코인 7개도 같음
-async function volaOne(sym,T,back){const k=await klinesOf(sym,'15m',1000);if(!k||k.length<700||typeof TA==='undefined'||!TA.byId('cvolx'))return [];
+async function volaOne(sym,T,back){const k=await dayK(sym);if(!k||k.length<700||typeof TA==='undefined'||!TA.byId('cvolx'))return [];
   const now=Date.now(),B=k.filter(x=>x[6]<now).map(toBar);if(B.length<700)return [];
   let s;try{s=TA.calc(TA.byId('cvolx'),B,{},{tz:0}).plots[0].d.map(v=>v&&typeof v==='object'?v.v:null)}catch(e){return []}
   const n=B.length,t0=B[n-1].t-(back||0),ev=[];let arm=true;
@@ -2211,7 +2224,7 @@ async function posPrices(){if(!pos.length)return;try{const r=await fetch('https:
     j.forEach(x=>{if(need.has(x.symbol))posPx[x.symbol]=+x.markPrice});posPxAt=Date.now()}catch(e){
     for(const s of new Set(pos.map(p=>p.sym))){try{const r=await fetch(`https://fapi.binance.com/fapi/v1/ticker/price?symbol=${s}`);if(r.ok){const j=await r.json();posPx[s]=+j.price;posPxAt=Date.now()}}catch(e){}}}}
 // 규칙 상태: 일지 신호에서 온 포지션은 그 종목을 지금 설정으로 다시 분석해서 같은 거래가 규칙상 어떤지 봄 (1분마다)
-async function posRuleOne(p){const x=jn.find(z=>z.id===p.jid);if(!x)return null;const [k,dd]=await Promise.all([x.day?klinesOf(x.sym,'15m',1000):swingK(x.sym,'futures'),klinesOf(x.sym,'1d',300)]);if(!k||!dd)return null;
+async function posRuleOne(p){const x=jn.find(z=>z.id===p.jid);if(!x)return null;const [k,dd]=await Promise.all([x.day?dayK(x.sym):swingK(x.sym,'futures'),klinesOf(x.sym,'1d',x.day?DAY_DD:300)]);if(!k||!dd)return null;
   const now=Date.now(),B=k.filter(q=>q[6]<now).map(toBar),D=dd.filter(q=>q[6]<now).map(toBar);if(B.length<300)return null;
   const g={symbol,daily};let out=null;symCfgUse(x.sym);try{let a=null;
     try{symbol=x.sym;daily=D;a=x.day?dayAnalyse(B):analyse(B)}catch(e){a=null}finally{symbol=g.symbol;daily=g.daily}
@@ -2755,7 +2768,7 @@ const sigPrim={
     })}})}]}
 };
 async function sigLoad(){
-  if(sigBusy||!lastA)return;const sb=SB(),M=sameIv()?vpMap:sigVp,need=lastA.trades.map(x=>sb[leT(sb,x.t)]).filter(b=>b&&!M.has(b.t));
+  if(sigBusy||!lastA)return;const sb=SB(),M=sameIv()?vpMap:sigVp,need=lastA.trades.filter(x=>x.t>=bars[0].t).map(x=>sb[leT(sb,x.t)]).filter(b=>b&&!M.has(b.t));
   if(need.length){sigBusy=true;try{await vpFetch(need.slice(-80),modeIv())}finally{sigBusy=false}}
   sigReq&&sigReq();sigCard();
 }
@@ -2767,7 +2780,7 @@ const ruleOf=()=>{const AX=`ADX${ADX_N===14&&ADX_S===14?'':'('+ADX_N+','+ADX_S+'
 const dayRule=(AX,ML,B,cs)=>{const ss=symStrat(),e=R_E180,b=R_EBO;R_E180=e&&ss.e180;R_EBO=b&&ss.ebo;try{return dayRule0(AX,ML,B,cs)}finally{R_E180=e;R_EBO=b}};
 const dayRule0=(AX,ML,B,cs)=>{const E=[R_E180&&`종가가 ${DAY_N}선을 ${B}% 넘게 돌파하면 진입${DAY_SC<100?` (${DAY_SC}점부터 선진입)`:' (선진입 끔)'}`,R_EVB&&`변동성 돌파 롱 (시가 + 어제 폭×${VB_K} 넘으면, 오전 9시부터 ${VB_WIN}시간 안)`,R_EBO&&`${BO_D}일 신고가 돌파 롱 (거래량 ${VOL_K}배${BO_MA?`, 일봉 ${BO_MA}일선 위`:''}${BO_DEV?`, ${ML}에서 위로 ${+(BO_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀`:''}, 단타와 따로 · 손절 ${BO_SL}R · ${BO_X}일 저가 이탈 청산 · 증거금 단타의 ${BO_SZ}%)`].filter(Boolean);
   const F=[R_FADX&&(AX+(chopMaxNow()>0?` 또는 CHOP(${CHOP_N}) ${chopMaxNow()} 이하`:'')),maOnD&&`일봉 ${ML} 위 롱만·아래 숏만${R_FDEV&&(DAY_SIDE_L||DAY_SIDE_S||DAY_FAR_L)?` (${[DAY_SIDE_L<0&&`롱은 아래 ${+(-DAY_SIDE_L*100).toFixed(1)}% 이상도`,DAY_FAR_L>0&&`롱은 아래 ${+(DAY_FAR_L*100).toFixed(1)}% 이상도`,DAY_SIDE_S>0&&`숏은 위 ${+(DAY_SIDE_S*100).toFixed(1)}% 이상도`].filter(Boolean).join(' · ')})`:''}`,R_FDEV&&DAY_DEV>0&&`${ML}에서 ${+(DAY_DEV*100).toFixed(1)}% 넘게 멀면 건너뜀${DAY_DEV_RL>0||DAY_DEV_RS>0?` (다시 허용: ${[DAY_DEV_RL>0&&`롱 ${+(DAY_DEV_RL*100).toFixed(1)}%`,DAY_DEV_RS>0&&`숏 ${+(DAY_DEV_RS*100).toFixed(1)}%`].filter(Boolean).join(' · ')} 이상)`:''}`,R_FDI&&'DI 방향 맞을 때만',R_FTRIX&&`TRIX(${dayTrixN()}) 0 위 롱만·아래 숏만${dayTrixN()!==TRIX_N?' ('+base()+' 기본값)':''}`,R_FVOL&&`돌파 봉 거래량 20봉 평균 ${VOL_K}배 이상`,R_FS100&&`숏은 일봉 ${S100_N}일선 아래에서만`,R_E180&&SV_P>0&&`180선 숏은 일봉 변동성이 1년 중 상위 ${Math.round(100-SV_P*100)}%면 건너뜀`,R_E180&&VX_S>0&&`180선 숏은 15분 변동성 (BTC 맞춤) ${VX_S}점 미만이면 건너뜀`,R_E180&&VX_L>0&&`180선 롱은 1시간 변동성 (BTC 맞춤) ${VX_L}점 넘으면 건너뜀`].filter(Boolean);
-  const X=[R_E180&&`종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산 (고정 손절 없음)`,R_EVB&&`변동성 돌파는 손절 진입가 − 어제 폭×${VB_SL}${VB_MAX>0?` (최대 ${+(VB_MAX*100).toFixed(1)}%)`:''} · 다음날 오전 9시 일봉 마감 때 청산`,R_XSTOP&&R_E180&&`180선 거래 고정 손절 ${HS_K}R`,R_XHOLD&&R_E180&&`반대 DI가 진입 봉 순방향 DI를 넘기 전엔 손절 보류 (비상 ${HOLD_E}R)`,R_XHR&&R_E180&&`진입 봉 고가(숏은 저가) 돌파 뒤 되돌릴 때 DI 차이 ${HR_GAP} 미만이면 청산`,R_XAV&&R_E180&&`ADX ${AV_T} 넘고 ${AV_D} 꺾이면 최대 수익(${AV_MIN}R 이상)의 ${Math.round(AV_F*100)}%${AV_R2>0?` · ${AV_R2}R 이상 ${Math.round(AV_F2*100)}%`:''}${AV_R3>0?` · ${AV_R3}R 이상 ${Math.round(AV_F3*100)}%`:''} 지키기`,R_MADD&&`수익 ${PYR_R}R마다 ${PYR_SZ}배 추가 진입 (최대 ${PYR_MAX}번)`].filter(Boolean);
+  const X=[R_E180&&`종가가 ${DAY_N}선을 반대로 ${B}% 넘게 벗어나면 청산${R_XSTOP?'':' (고정 손절 없음)'}`,R_EVB&&`변동성 돌파는 손절 진입가 − 어제 폭×${VB_SL}${VB_MAX>0?` (최대 ${+(VB_MAX*100).toFixed(1)}%)`:''} · 다음날 오전 9시 일봉 마감 때 청산`,R_XSTOP&&R_E180&&`180선 거래 고정 손절 ${HS_K}R`,R_XHOLD&&R_E180&&`반대 DI가 진입 봉 순방향 DI를 넘기 전엔 손절 보류 (비상 ${HOLD_E}R)`,R_XHR&&R_E180&&`진입 봉 고가(숏은 저가) 돌파 뒤 되돌릴 때 DI 차이 ${HR_GAP} 미만이면 청산`,R_XAV&&R_E180&&`ADX ${AV_T} 넘고 ${AV_D} 꺾이면 최대 수익(${AV_MIN}R 이상)의 ${Math.round(AV_F*100)}%${AV_R2>0?` · ${AV_R2}R 이상 ${Math.round(AV_F2*100)}%`:''}${AV_R3>0?` · ${AV_R3}R 이상 ${Math.round(AV_F3*100)}%`:''} 지키기`,R_MADD&&`수익 ${PYR_R}R마다 ${PYR_SZ}배 추가 진입 (최대 ${PYR_MAX}번)`].filter(Boolean);
   return ['단타 15분봉',E.join(' 또는 ')||'진입 규칙 없음',...F,...X,R_E180&&'1R = 15분봉 ATR×1.5',R_EVB&&'변동성 돌파 1R = 손절 폭'].filter(Boolean).join(' · ')+cs};
 const st0Of=x=>x.st0!==undefined?x.st0:x.stl?Object.values(x.stl)[0]:x.st,fSt=v=>v==null?'없음':fmt(v); // 진입 때 손절선 (스윙에서 450일선 반대쪽으로 들어갔으면 없음)
 function rOf(x){const risk=x.r0||Math.abs(x.en-x.st),s=x.d==='up'?1:-1;let r=s*(x.exit-x.en)/risk-x.en*FEE/risk;
@@ -3313,15 +3326,12 @@ async function topLoad(force){
   topBusy=false;$('topRe').disabled=false;
 }
 
-// 신호 봉 불러오기 (차트 시간대가 모드 봉과 다를 때만). 마감 안 된 마지막 봉도 포함 (분석은 마감 봉만 씀)
-async function loadSig(pages){if(!dayOn){const k=await swingK(symbol,market);return k?k.map(toBar):[]}
-  let all=[],end='';
-  for(let k=0;k<pages;k++){const d=await klinesR(end,modeIv(),3);if(!d||!d.length)break;all=d.map(toBar).filter(b=>!all.length||b.t<all[0].t).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}
-  return all}
+// 신호 봉 불러오기 (15분 차트의 단타에선 차트보다 앞쪽 봉으로 씀). 마감 안 된 마지막 봉도 포함 (분석은 마감 봉만 씀)
+async function loadSig(){const k=await(dayOn?dayK(symbol,market):swingK(symbol,market));return k?k.map(toBar):[]}
 // 신호 봉 새로 받기: 따로 쓸 때 15초마다. 새 봉이 생기면(= 신호 봉 하나가 마감) 다시 계산
 let sigPollBusy=false;
-async function sigPoll(){if(sameIv()||!bars.length||sigPollBusy)return;sigPollBusy=true;const my=token;
-  try{if(!sbars.length){const s=await loadSig(ivSec(interval)>ivSec(modeIv())?3:1);if(my===token&&s&&s.length){sbars=s;render();head()}return} // 처음에 신호 봉을 못 받았으면 다시 받음
+async function sigPoll(){if((sameIv()&&sbars.length)||!bars.length||sigPollBusy)return;sigPollBusy=true;const my=token;
+  try{if(!sbars.length){const s=await loadSig();if(my===token&&s&&s.length){sbars=s;render();head()}return} // 처음에 신호 봉을 못 받았으면 다시 받음
     const d=await klines(`&startTime=${(sbars[sbars.length-1].t-KST)*1000}`,modeIv());if(my!==token||!d||!d.length)return;
     const nb=d.map(toBar),n0=sbars.length;sbars=sbars.filter(b=>b.t<nb[0].t).concat(nb);if(sbars.length!==n0)render()}finally{sigPollBusy=false}}
 function ivUi(){const box=$('ivBar');if(!box)return;
@@ -3368,8 +3378,7 @@ function homeTick(){if(!homeOn||document.hidden)return;if(homeN++%5===0){if(pos.
 async function homePrices(){try{const r=await fetch('https://fapi.binance.com/fapi/v1/ticker/price');if(!r.ok)return;const s=new Set(homeSyms());(await r.json()).forEach(x=>{if(s.has(x.symbol))homePx[x.symbol]=+x.price});homeDraw()}catch(e){}}
 // 분석 결과에서 화면에 쓸 것만: 지금 신호, 작은 선에 그릴 가격 (스윙 최근 1년 · 단타 최근 2일)
 const homeSum=(a,B,day)=>({T:a?a.trades.filter(x=>!x.res).map(x=>({d:x.d,en:x.en})).pop()||null:null,few:!a,P:B.slice(day?-192:-365).map(b=>b.c)});
-async function homeOne(sym,day){const k15=async()=>{let all=[],end='';for(let k=0;k<3;k++){const d=await klinesR(end,'15m',2,sym,'futures');if(!d)return null;if(!d.length)break;all=d.concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}return all};
-  const [k,dd]=await Promise.all([day?k15():swingK(sym,'futures',2),klinesR('','1d',2,sym,'futures')]);if(!k||!dd)return null;
+async function homeOne(sym,day){const [k,dd]=await Promise.all([day?dayK(sym,'futures',2):swingK(sym,'futures',2),klinesR('','1d',2,sym,'futures')]);if(!k||!dd)return null;
   const now=Date.now(),B=k.filter(x=>x[6]<now).map(toBar),D=dd.filter(x=>x[6]<now).map(toBar),g={symbol,daily};let a=null;
   if(B.length>=80){symCfgUse(sym);try{symbol=sym;daily=D;a=day?dayAnalyse(B):analyse(B)}finally{symbol=g.symbol;daily=g.daily;symCfgUse(viewSym)}} // 알람 검사와 같은 방식: 그 종목 설정으로 계산하고 바로 되돌림
   return homeSum(a,B,day)}
@@ -3468,7 +3477,7 @@ async function load(){
   if(my!==token)return;
   if(!data){const f=await klines('',interval,'spot');if(my!==token)return;if(f&&f.length){market='spot';data=f}}
   showMarket();
-  const [dd,wk,sg]=await Promise.all([loadDaily(dyPages()),loadWeekly(),sameIv()?null:loadSig(ivSec(interval)>ivSec(modeIv())?3:1)]);
+  const [dd,wk,sg]=await Promise.all([loadDaily(dyPages()),loadWeekly(),loadSig()]);
   if(my!==token)return;
   daily=dd;weekly=wk;sbars=sg||[];
   if(!data){$('msg').textContent=`${symbol} 시세를 불러오지 못했어요. 종목 이름이 맞는지, 인터넷이 연결됐는지 확인해 주세요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.`;setLive('off','연결 안 됨');if(allV)allFail();return}
