@@ -3683,10 +3683,10 @@ function dayPre(){if(interval!=='1d'||!bars.length)return null;const H=swC[symbo
   const t0=bars[0].t;if(DP.src!==H||DP.t0!==t0){DP.src=H;DP.t0=t0;DP.B=H.map(toBar).filter(b=>b.t<t0)}return DP.B}
 // 스윙 모드의 일봉 차트에서는 스윙이 보조지표 값으로 계산한 교차(lastA.sw.crosses)를 화살표로 그대로 그림. 노란 점과 화살표가 따로 계산돼 어긋날 수 없게
 const trixSw=()=>!dayOn&&interval==='1d';
-// 단기가 TRIX_LN을 넘으면(최대 3600) 3중 EMA에 봉이 2만 개 넘게 필요해 차트에 봉을 늘리지 않고, 긴 이평선처럼 예전 종가만 따로 받아(lhLoad) 앞에 붙임. 일봉은 전체 자료를 이미 쓰므로 제외
-const TRIX_LN=500,trixReq=p=>Math.ceil(p.n*6+p.g*2.5),trixLong=p=>p.n>TRIX_LN&&interval!=='1d';
+// 단기(최대 3600)나 시그널(최대 9999)이 TRIX_LN을 넘으면 봉이 2만 개 넘게 필요할 수 있어 차트에 봉을 늘리지 않고, 긴 이평선처럼 예전 종가만 따로 받아(lhLoad) 앞에 붙임. 일봉은 전체 자료를 이미 쓰므로 제외
+const TRIX_LN=500,trixReq=p=>Math.ceil(p.n*6+p.g*2.5),trixBig=p=>p.n>TRIX_LN||p.g>TRIX_LN,trixLong=p=>trixBig(p)&&interval!=='1d';
 const TRIX_SHORT='봉 부족 · 값 부정확';
-const trixDayNote=(p,have)=>p.n>TRIX_LN&&have<trixReq(p)?TRIX_SHORT:'';
+const trixDayNote=(p,have)=>trixBig(p)&&have<trixReq(p)?TRIX_SHORT:'';
 const trixWait=(have,w)=>LH.err&&!lhBusy?'예전 봉을 못 받았어요 · 잠시 뒤 다시 시도':`예전 봉 받는 중 ${Math.min(99,Math.floor(have/Math.min(lhMax(),w)*100))}%`;
 function trixCalc(x,p,ctx){
   if(trixSw()){const A=sbars.length?sbars.filter(b=>b.t<bars[0].t):null,B=A?A.concat(bars):bars,k=B.length-bars.length,r=TA.calc(x,B,p,ctx),X=lastA&&lastA.sw,at=new Map(bars.map((b,i)=>[b.t,i]));
@@ -3886,7 +3886,7 @@ function taListDraw(){const el=$('taList');if(!el||!window.TA)return;const q=$('
     const g=document.createElement('button');g.type='button';g.className='btn2 tagear';g.dataset.gear=x.id;g.textContent='⚙';g.title='설정값';g.setAttribute('aria-expanded',taEdit===x.id);g.disabled=!x.pane&&!x.p.length;if(g.disabled)g.title='바꿀 설정값이 없어요';
     row.append(lb,g);el.append(row);
     if(x.pane){if(taEdit===x.id){const box=document.createElement('div'),n=document.createElement('p');box.className='taown';n.className='live';n.textContent=x.note;box.append(n,$(x.pane));el.append(box)}return}
-    if(taEdit===x.id&&x.p.length){const p=st?st.p:taDef(x),box=document.createElement('div');box.className='taedit';if(x.id==='trix'){const n=document.createElement('p');n.className='live';n.textContent=interval==='1d'?'이 값이 스윙 신호에도 쓰여요. 스윙은 일봉에서 이 지표의 매수·매도 화살표를 신호로 써요. 지표를 꺼도 신호는 이 값으로 계속 나와요. 단기이동평균을 500보다 크게 하면 일봉 수가 모자라 스윙 신호가 거의 안 나오거나 부정확해요.':`이 값은 ${ivNm(interval)}봉 차트에만 쓰여요. 스윙 신호는 일봉에서 정한 값(지금 ${SW_N} / ${SW_G})을 써요.`;box.append(n)}
+    if(taEdit===x.id&&x.p.length){const p=st?st.p:taDef(x),box=document.createElement('div');box.className='taedit';if(x.id==='trix'){const n=document.createElement('p');n.className='live';n.textContent=interval==='1d'?'이 값이 스윙 신호에도 쓰여요. 스윙은 일봉에서 이 지표의 매수·매도 화살표를 신호로 써요. 지표를 꺼도 신호는 이 값으로 계속 나와요. 단기이동평균이나 Signal을 500보다 크게 하면 일봉 수가 모자라 스윙 신호가 거의 안 나오거나 부정확해요.':`이 값은 ${ivNm(interval)}봉 차트에만 쓰여요. 스윙 신호는 일봉에서 정한 값(지금 ${SW_N} / ${SW_G})을 써요.`;box.append(n)}
       if(TA_ML.has(x.id))taLines(box,x,st||taNew(x,false));
       else x.p.forEach(q=>{const l=document.createElement('label');l.textContent=q.l+' ';const i=document.createElement('input');i.inputMode='decimal';i.value=p[q.k];i.dataset.pk=q.k;i.dataset.id=x.id;l.append(i);box.append(l)});
       const r=document.createElement('button');r.type='button';r.className='btn2';r.dataset.def=x.id;r.textContent='기본값';box.append(r);tfBox(box,x);el.append(box)}});
