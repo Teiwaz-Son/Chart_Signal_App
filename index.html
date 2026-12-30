@@ -131,7 +131,7 @@ h1{font-size:13px;line-height:1.3;margin:0 0 6px 2px;font-weight:400;color:var(-
 #alPopBd dl{display:flex;gap:16px;margin:12px 0 0}#alPopBd dl div{flex:1 1 auto}#alPopBd dt{font-size:14px;line-height:1.5;font-weight:500;color:var(--sub)}#alPopBd dd{margin:0;font-size:18px;line-height:1.4;font-weight:700;letter-spacing:-.02em;white-space:nowrap}#alPopBd dd i{font-style:normal;font-size:13px;font-weight:600;color:var(--sub);margin-left:3px}
 #alPopBd p{margin:12px 0 0;font-size:15px;line-height:1.55;font-weight:500;color:#d3d8e0;white-space:pre-line}
 #alPopBd ul{list-style:none;margin:16px 0 0;padding:12px 0 0;border-top:1px solid #3a4150}#alPopBd li{font-size:14px;line-height:1.5;font-weight:500;color:#d3d8e0;padding:3px 0}
-#alPopFt{display:flex;gap:10px;margin-top:18px;flex:none}#alPopFt button{flex:1;height:50px;border-radius:14px;font-size:16px;font-weight:700;background:#3a4150}#alPopFt #alPopGo{flex:2;background:var(--brand);color:#15181e}#alPopFt button:active{opacity:.85}
+#alPopFt{display:flex;gap:10px;margin-top:18px;flex:none}#alPopFt button{flex:1;height:50px;border-radius:14px;font-size:16px;font-weight:700;background:#3a4150}#alPopFt #alPopGo{flex:2;background:var(--brand);color:#15181e}#alPopFt:has(#alPopPre:not([hidden])) #alPopGo{flex:1;background:#3a4150;color:inherit}#alPopFt #alPopPre{flex:1.5;background:var(--brand);color:#15181e}#alPopFt button{white-space:nowrap;padding:0 6px}#alPopFt button:active{opacity:.85}
 .log li.alin{border-left:3px solid var(--c);padding-left:6px}
 .log li .aldet{grid-column:1/-1;font-size:12px;color:var(--mute);line-height:1.4}
 .log li .aldet.ssl{color:var(--ink)} /* 같은 종류 신호의 과거 성적 */
@@ -615,6 +615,16 @@ body.homeOn{overflow:hidden}
 #calcCard .cout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 12px}
 #calcCard .cout .row>span:first-child{max-width:none}#calcCard .cout .row.wide{grid-column:1/-1}#calcCard .cout .row{flex-direction:column;justify-content:flex-start;gap:0;padding:4px 0;font-size:13px;color:var(--mute)}
 #calcCard .cout .row>span:last-child{color:var(--ink);font-size:14px;text-align:left}#calcCard .cout .row small{text-align:left}#calcCard .cout{margin-top:8px}
+/* 진입 전 확인 */
+.pcgo{width:100%;min-height:44px;margin:10px 0 8px;font-weight:700;background:var(--brand);color:#0b0e11}
+.pcsay{border-radius:10px;padding:10px 12px;background:var(--in);font-size:13px;line-height:1.45}.pcsay b{display:block;font-size:17px;line-height:1.35}.pcsay span{display:block;margin-top:2px}
+.pcsay.pk-dn{background:rgba(246,70,93,.16)}.pcsay.pk-dn b{color:var(--dn)}.pcsay.pk-warn{background:rgba(240,185,11,.13)}.pcsay.pk-warn b{color:var(--warn)}.pcsay.pk-up{background:rgba(14,203,129,.13)}.pcsay.pk-up b{color:var(--up)}
+.pcin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;margin-top:12px}.pcin .pcw{grid-column:1/-1}
+.pcin .crow{flex-direction:column;align-items:stretch;gap:3px;padding:0}.pcin .crow>span:last-child{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}.pcin .crow input{flex:1;width:auto;margin:0}.pcin .seg{align-self:stretch}.pcin .seg button{flex:1;min-height:36px}
+.pcin>div>small{display:block;font-size:12px;color:var(--mute);padding:5px 0}.pch{font:inherit;font-size:13px;color:var(--brand);background:none;border:0;padding:4px 0;min-height:32px;text-align:left;cursor:pointer;font-variant-numeric:tabular-nums}
+#pcList{list-style:none;margin:10px 0 0;padding:0}#pcList li{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line)}#pcList svg{flex:none;margin-top:1px;color:var(--mute)}#pcList .pk-ok svg{color:var(--up)}#pcList .pk-warn svg{color:var(--warn)}#pcList .pk-bad svg{color:var(--dn)}
+#pcList li>div{flex:1}#pcList b{display:flex;justify-content:space-between;gap:8px;font-size:15px}#pcList em{font-style:normal;font-weight:600;font-size:14px;color:var(--mute);text-align:right}#pcList .pk-bad em{color:var(--dn)}#pcList .pk-warn em{color:var(--warn)}#pcList .pk-ok em{color:var(--up)}
+#pcList li>div>span{display:block;font-size:13px;line-height:1.45;color:var(--mute);font-variant-numeric:tabular-nums}#pcList .btn2{flex:none;align-self:center;min-height:38px;padding:0 12px;font-size:13px;font-weight:700}#pcList .btn2[aria-pressed=true]{background:none;color:var(--mute);font-weight:500}
 /* 종목 분석: 카드 하나뿐인 탭(최근 신호)은 탭 이름이 곧 제목이라 접기 제목을 숨기고 늘 펼침. 포지션 분석은 카드마다 접기 제목 */
 #pgTrend .pgcard.solo>.cfgsech{display:none}#pgTrend .pgcard.solo.fold>.cfgsecb{display:block}#pgTrend .pgcard.solo>.cfgsecb{padding-top:10px}
 .cihead{display:flex;align-items:center;gap:10px}.cihead>div{flex:1;min-width:0}.cihead b{font-size:20px}.cihead small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
@@ -847,9 +857,9 @@ body.homeOn{overflow:hidden}
 </div>
 <div id="pgCalc" class="anpage pg" hidden role="dialog" aria-modal="true" aria-labelledby="pgCalcT">
   <div class="anbox">
-    <div class="sethead anhead"><b id="pgCalcT">진입 물량·손절 계산기</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button></div>
+    <div class="sethead anhead"><b id="pgCalcT">계산기</b><span class="sp"></span><button class="btn2 helpbtn" type="button" aria-pressed="false" title="화면의 긴 설명 글 보이기·숨기기">설명</button></div>
     <p class="live pgsub"></p>
-      <div class="card" id="calcCard">
+      <div class="card" id="calcCard" data-ptab="calc">
         <p class="btd" id="cSrc" style="margin:0 0 6px">—</p>
         <div class="cin">
         <div class="crow"><span>방향</span><div class="seg" id="cDir" role="group" aria-label="방향"><button type="button" data-d="up" aria-pressed="true">롱</button><button type="button" data-d="down" aria-pressed="false">숏</button></div></div>
@@ -863,9 +873,24 @@ body.homeOn{overflow:hidden}
         <label class="crow" for="cPct"><span>1R에 거는 돈<small>계좌의 %</small><small id="cPctTag"></small></span><span><input id="cPct" inputmode="decimal"> %</span></label>
         </div>
         <div class="cout" id="cOut"></div>
+        <button class="btn2 pcgo" id="cPre" type="button">이 값으로 진입 전 확인</button>
         <p class="btd help" id="cNote" style="margin:8px 0"></p>
         <button class="btn2" id="cReset" type="button" style="width:100%">지금 신호·분석 설정으로 다시 채우기</button>
         <button class="btn2" id="cMode" type="button" style="width:100%;min-height:40px;margin-top:8px"></button>
+      </div>
+      <div class="card" id="pcCard" data-ptab="pre">
+        <div id="pcSay" class="pcsay" role="status"></div>
+        <div class="pcin">
+        <div class="crow pcw"><span>방향</span><div class="seg" id="pcDir" role="group" aria-label="방향"><button type="button" data-d="up">롱</button><button type="button" data-d="down">숏</button></div></div>
+        <div><label class="crow" for="pcEn"><span>진입가</span><span><input id="pcEn" inputmode="decimal"> USDT</span></label><small id="pcEnS"></small></div>
+        <div><label class="crow" for="pcSt"><span>손절가</span><span><input id="pcSt" inputmode="decimal" placeholder="꼭 정하기"> USDT</span></label><button type="button" class="pch" id="pcHSt" hidden></button></div>
+        <div><label class="crow" for="pcQty"><span>물량</span><span><input id="pcQty" inputmode="decimal" placeholder="꼭 정하기"> <span id="pcQtyU"></span></span></label><button type="button" class="pch" id="pcHQ" hidden></button></div>
+        <div><label class="crow" for="pcTp"><span>목표가</span><span><input id="pcTp" inputmode="decimal"> USDT</span></label><button type="button" class="pch" id="pcHTp" hidden></button></div>
+        <div class="pcw"><label class="crow" for="pcSeed"><span>시드</span><span><input id="pcSeed" inputmode="decimal"> USDT</span></label></div>
+        </div>
+        <ol id="pcList"></ol>
+        <button class="btn2 pcgo" id="pcRec" type="button"></button>
+        <p class="btd help" style="margin:10px 0 0">흐름 · 자리 · 시장 상황은 읽고 <b>확인</b>을 눌러요. 확인 표시는 30분 뒤나 종목·방향을 바꾸면 지워져요. 나머지는 적은 숫자로 판정해요. 큰 흐름은 닫힌 일봉의 50일·200일 평균, 자리는 최근 200일의 꺾인 고점·저점, 손절 제안은 신호 봉 평균 움직임(ATR)의 1.5배 밖이에요. 물량은 손절될 때 시드의 1%까지가 초록, 2%를 넘으면 빨강이에요. 멈출 기준은 일지에 적은 청산 기록과 하루 손실 한도로 봐요. 모두 초록이어도 가격이 맞게 간다는 뜻은 아니에요.</p>
       </div>
     <div class="pgfoot"><button class="btn2 closebtn" data-close type="button">닫기</button></div>
   </div>
@@ -1080,7 +1105,7 @@ body.homeOn{overflow:hidden}
     <div id="alPopNav" hidden><button type="button" id="alPopPrev" aria-label="이전 알람"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="alPopN"></span><button type="button" id="alPopNext" aria-label="다음 알람"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
     <button type="button" id="alPopX" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="alPopBd"></div>
-  <div id="alPopFt"><button type="button" id="alPopDet" aria-expanded="false">자세히</button><button type="button" id="alPopGo">차트 보기</button></div>
+  <div id="alPopFt"><button type="button" id="alPopDet" aria-expanded="false">자세히</button><button type="button" id="alPopGo">차트 보기</button><button type="button" id="alPopPre" hidden>진입 전 확인</button></div>
 </section>
 <div class="wrap">
   <div class="stick" id="stick">
@@ -1148,7 +1173,7 @@ body.homeOn{overflow:hidden}
 </main>
 <nav class="botnav" id="menuBar" aria-label="메뉴">
   <button type="button" data-go="an" title="과거 데이터로 지금 규칙의 성적 계산"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>데이터 분석</span></button>
-  <button type="button" data-go="calc" title="진입 물량·손절 계산기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6.5h8v3H8zM8.5 13.5h.01M12 13.5h.01M15.5 13.5h.01M8.5 17h.01M12 17h.01M15.5 17h.01"/></svg><span>계산기</span></button>
+  <button type="button" data-go="calc" title="진입 물량·손절 계산기, 진입 전 확인"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6.5h8v3H8zM8.5 13.5h.01M12 13.5h.01M15.5 13.5h.01M8.5 17h.01M12 17h.01M15.5 17h.01"/></svg><span>계산기</span></button>
   <button type="button" data-go="trend" title="종목 정보·롱/숏 점수·최근 신호"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>종목 분석</span></button>
   <button type="button" data-go="mkt" title="시장 전체 흐름·경제 일정"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>시황 분석</span></button>
   <button type="button" data-go="top" title="바이낸스 선물에서 지금 추세가 가장 강한 10종목"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>Top10</span></button>
@@ -1160,7 +1185,7 @@ body.homeOn{overflow:hidden}
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=10"></script>
 <script src="taopt.js?v=1"></script>
-<script src="app.js?v=199"></script>
+<script src="app.js?v=201"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
