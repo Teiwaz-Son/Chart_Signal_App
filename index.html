@@ -340,6 +340,9 @@ body.setOn{overflow:hidden}
 .toprow{display:grid;grid-template-columns:1.6em minmax(3.5em,1fr) 4.2em 2.6em 5.6em;white-space:nowrap;gap:6px;align-items:center;width:100%;font:inherit;font-size:14px;color:var(--ink);background:none;border:0;border-top:1px solid var(--hair);padding:9px 2px;text-align:right;cursor:pointer;font-variant-numeric:tabular-nums}
 .tophead{cursor:default;color:var(--mute);font-size:12px;border-top:0;padding:4px 2px}
 .tophead span:nth-child(2){text-align:left}
+.hotrow{grid-template-columns:1.4em minmax(0,1fr) auto!important;padding:10px 2px;align-items:start}
+.hotrow>span:nth-child(2){text-align:left;min-width:0}.hotrow b small{font-weight:400;color:var(--mute);margin-left:6px}.hotrow>span:last-child small{display:block;color:var(--mute);font-size:12px;margin-top:3px}
+.hotwhy{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.hotwhy i{font-style:normal;font-size:12px;background:var(--in);border-radius:5px;padding:2px 6px}
 .toprow:active{background:var(--in)}
 .toprow[aria-pressed=true]{background:#20252c}
 @media(max-width:420px){.toprow{font-size:13px;gap:4px;grid-template-columns:1.4em minmax(3em,1fr) 3.8em 2.4em 5.2em}}
@@ -917,7 +920,13 @@ body.homeOn{overflow:hidden}
   <div class="anbox">
     <div class="sethead anhead"><b id="pgTopT">실시간 Top10</b></div>
     <p class="live pgsub"></p>
-      <div id="topCfg" class="netcfg">
+      <div id="hotCfg" class="netcfg" data-ptab="hot">
+        <div class="np"><b>평소와 달라진 종목</b> <span id="hotInfo" class="live"></span> <button class="btn2" id="hotRe" type="button">새로고침</button></div>
+        <div id="hotList"></div>
+        <p class="btd" style="margin:10px 0 0">사라는 뜻이 아니에요. 이미 크게 움직인 뒤일 수 있으니 차트와 신호를 따로 확인하세요.</p>
+        <p class="btd" style="margin:6px 0 0">아래 중 2가지 이상인 코인을 골라요: 24시간 거래량이 30일 평균의 2배 이상 · 가격 움직임이 평소의 2배 이상(3% 넘을 때) · 미결제약정이 하루 새 15% 이상 변함 · 펀딩비가 ±0.05% 이상 · 코인게코 검색 상위. 상장한 지 일주일이 안 된 코인은 빠져요.</p>
+      </div>
+      <div id="topCfg" class="netcfg" data-ptab="tr">
         <div class="np"><b>추세 강한 종목 TOP 10</b> <span id="topInfo" class="live"></span> <button class="btn2" id="topRe">새로고침</button></div>
         <div id="topList"></div>
       </div>
@@ -1181,7 +1190,7 @@ body.homeOn{overflow:hidden}
   <button type="button" data-go="calc" title="진입 물량·손절 계산기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6.5h8v3H8zM8.5 13.5h.01M12 13.5h.01M15.5 13.5h.01M8.5 17h.01M12 17h.01M15.5 17h.01"/></svg><span>계산기</span></button>
   <button type="button" data-go="trend" title="종목 정보·롱/숏 점수·최근 신호"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>종목 분석</span></button>
   <button type="button" data-go="mkt" title="시장 전체 흐름·경제 일정"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>시황 분석</span></button>
-  <button type="button" data-go="top" title="바이낸스 선물에서 지금 추세가 가장 강한 10종목"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>Top10</span></button>
+  <button type="button" data-go="top" title="바이낸스 선물에서 지금 주목받는 종목 · 추세가 강한 종목"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>Top10</span></button>
   <button type="button" data-go="jn" title="진입 신호마다 실제로 들어갔는지 기록"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h11l3 3v14H5z"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg><span>일지</span></button>
   <button type="button" id="setBtn" title="필터·보조지표·이평선·알람 설정, 종목별 따로 저장"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>설정</span><i class="dotn" id="setDot" hidden></i></button>
 </nav>
@@ -1189,7 +1198,7 @@ body.homeOn{overflow:hidden}
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=11"></script>
 <script src="taopt.js?v=1"></script>
-<script src="app.js?v=209"></script>
+<script src="app.js?v=210"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
