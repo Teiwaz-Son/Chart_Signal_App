@@ -591,6 +591,18 @@ body.homeOn{overflow:hidden}
 .homeK .ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#3a4150;font-size:17px;font-weight:700}.homeK img{width:40px;height:40px;display:block}
 .homeK b{display:block;font-size:16px;line-height:1.4;font-weight:650;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.homeK small{display:block;font-size:13px;line-height:1.4;font-weight:500;color:#9aa3b2}.homeK .v{text-align:right}.homeK svg{display:block;width:72px;height:34px}
 .homeNo{padding:14px var(--pr) 14px var(--pl);font-size:15px;color:var(--sub)}
+.homeIn[hidden]{display:none}.homeI{display:grid!important;place-items:center;width:44px;height:44px;flex:none}
+.hsH{display:flex;align-items:center;padding:0 calc(var(--pr) - 11px) 0 calc(var(--pl) - 12px)}.hsH h1{flex:1;margin:0;color:inherit;font-size:22px;font-weight:750;letter-spacing:-.02em}
+.homeIn .hsC{display:block;box-sizing:border-box;width:calc(100% - var(--pl) - var(--pr));margin:10px var(--pr) 0 var(--pl);padding:16px;border-radius:18px;background:#252a34}.homeIn .hsC:active{background:#2d333f}
+.hsT,.homeIn .hsE{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center}
+.hsT .ic,.hsE .ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#3a4150;font-size:17px;font-weight:700}.hsT img,.hsE img{width:40px;height:40px;display:block}
+.hsT b,.hsE b{display:block;font-size:17px;line-height:1.4;font-weight:650;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hsC small,.hsE small{display:block;font-size:13px;line-height:1.45;font-weight:500;color:var(--sub)}.hsT .v{text-align:right}
+#homeSig i{font-style:normal;font-weight:700}#homeSig i.up{color:var(--up)}#homeSig i.down{color:var(--dn)}
+.hsW{display:flex;justify-content:space-between;gap:12px;margin-top:14px;font-size:15px;font-weight:600}.hsW em{font-style:normal;white-space:nowrap;color:var(--sub)}.hsC.new .hsW em{color:var(--brand)}
+.hsP{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;font-size:15px;font-weight:600}
+.homeIn .hsE{width:100%;min-height:64px;padding:0 var(--pr) 0 var(--pl)}.hsE>b{font-size:16px}
+.hsN{display:flex;flex-wrap:wrap;gap:8px;padding:8px var(--pr) 0 var(--pl)}.homeIn .hsN button{min-height:40px;padding:0 14px;border-radius:20px;background:#252a34;font-size:14px;font-weight:600;color:#d5dae3}
+.homeIn #hsGo{display:block;box-sizing:border-box;width:calc(100% - var(--pl) - var(--pr));min-height:52px;margin:28px var(--pr) 0 var(--pl);border-radius:14px;background:var(--brand);color:#15181e;font-size:16px;font-weight:700;text-align:center}
 #homeBtn{display:none;min-width:36px;margin-left:-6px}.topbar .albtn{margin-right:-8px}.anhead .albtn{margin:0 -8px 0 auto}.albtn[aria-pressed=true]{color:var(--brand)}
 @media(min-width:901px){#homePage{padding-top:64px;padding-bottom:24px}}
 @media (orientation:landscape) and (max-height:520px){#homePage{padding-bottom:16px}}
@@ -1140,13 +1152,18 @@ body.homeOn{overflow:hidden}
 </div>
 
 <main id="homePage" aria-label="홈">
-  <div class="homeIn">
+  <div class="homeIn" id="homeMain">
     <div class="homeTop"><button type="button" id="homePosBox"><small>내 포지션</small><span id="homePos" class="none">없음</span><span id="homePosS"></span></button>
       <button type="button" class="homeI" id="homeSym" aria-label="종목 찾기" title="종목 찾기"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.2 16.2 21 21"/></svg></button><button type="button" class="homeI albtn" title="신호 알람 기록"></button></div>
     <button type="button" id="homeEvBox" hidden></button>
     <div class="homeM"><button type="button" id="homeSw"><span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/></svg><svg viewBox="0 0 8 14" width="8" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></span><b>스윙</b><em></em></button><button type="button" id="homeDay"><span><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></svg><svg viewBox="0 0 8 14" width="8" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></span><b>단타</b><em></em></button></div>
     <div class="homeW"><b>관심 종목</b><small id="homeMd"></small></div>
     <div id="homeList"></div>
+  </div>
+  <div class="homeIn" id="homeSig" hidden>
+    <div class="hsH"><button type="button" class="homeI" id="hsBack" aria-label="홈으로 돌아가기" title="뒤로"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="hsTi"></h1><button type="button" class="homeI albtn" title="신호 알람 기록"></button></div>
+    <div id="hsList"></div>
+    <button type="button" id="hsGo"></button>
   </div>
 </main>
 <nav class="botnav" id="menuBar" aria-label="메뉴">
@@ -1163,7 +1180,7 @@ body.homeOn{overflow:hidden}
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=11"></script>
 <script src="taopt.js?v=1"></script>
-<script src="app.js?v=204"></script>
+<script src="app.js?v=206"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
