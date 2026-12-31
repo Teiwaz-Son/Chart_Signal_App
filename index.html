@@ -688,6 +688,9 @@ body.homeOn{overflow:hidden}
       <p class="btd help" style="margin:8px 0 0">분석한 뒤에 바꿔도 아래 결과가 바로 다시 계산돼요. 고른 값은 기기에 저장돼요.</p>
     </div>
     <div data-ptab="set res eq td wl tr yr opt"><button id="btRun" class="btn" style="margin-top:12px">과거 데이터 분석</button> <span id="btMsg" class="live"></span></div>
+    <details id="stBox" data-ptab="set" style="margin-top:14px"><summary id="stSum" style="cursor:pointer;font-size:13px;color:var(--mute);padding:9px 0">저장한 과거 데이터 확인 중…</summary>
+      <table id="stTab" class="tab"></table><p class="btd" style="margin-top:10px">종목별 (봉·펀딩비)</p><table id="stSym" class="tab"></table>
+      <p class="btd" style="margin-top:8px">지나간 데이터는 폰에 저장해 두고 새것만 받아요. 어림값이라 폰 설정에 나오는 용량과 조금 다를 수 있어요.</p></details>
     <div id="save" class="saverow" data-ptab="set" hidden>
       <button id="btSave" class="btn2">데이터 파일로 저장</button>
       <button id="btCopy" class="btn2">결과 글로 복사</button>
@@ -1208,7 +1211,7 @@ body.homeOn{overflow:hidden}
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=11"></script>
 <script src="taopt.js?v=1"></script>
-<script src="app.js?v=214"></script>
+<script src="app.js?v=215"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
