@@ -598,6 +598,8 @@ body.homeOn{overflow:hidden}
 .homeIn .homeK{display:grid;width:100%;grid-template-columns:40px minmax(0,1fr) 72px 88px;gap:12px;align-items:center;min-height:74px;padding:0 var(--pr) 0 var(--pl)}.homeK:active{background:#1e222b!important}
 .homeK .ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#3a4150;font-size:17px;font-weight:700}.homeK img{width:40px;height:40px;display:block}
 .homeK b{display:block;font-size:16px;line-height:1.4;font-weight:650;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.homeK small{display:block;font-size:13px;line-height:1.4;font-weight:500;color:#9aa3b2}.homeK .v{text-align:right}.homeK svg{display:block;width:72px;height:34px}
+.homeIn .homeK.ed{grid-template-columns:40px minmax(0,1fr) auto}.homeK.ed:active{background:none!important}.homeIn .homeK .del{min-height:44px;padding:0 16px;border-radius:12px;background:#3a2027;color:#ffb3ba;font-size:15px;font-weight:650}.homeIn .homeK .del:active{background:#4c2a33}
+#hsFavH{display:flex;justify-content:space-between;gap:12px;padding:12px var(--pr) 4px var(--pl)}#hsFavH[hidden],#hsFavH [hidden]{display:none}.homeIn #hsFavH button{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;background:#252a34;font-size:15px;font-weight:650}.homeIn #hsFavH button:active{background:#2d333f}.homeIn #hsDel[aria-pressed=true]{background:var(--brand);color:#15181e}
 .homeNo{padding:14px var(--pr) 14px var(--pl);font-size:15px;color:var(--sub)}
 .homeIn[hidden]{display:none}.homeI{display:grid!important;place-items:center;width:44px;height:44px;flex:none}
 .hsH{display:flex;align-items:center;padding:0 calc(var(--pr) - 11px) 0 calc(var(--pl) - 12px)}.hsH h1{flex:1;margin:0;color:inherit;font-size:22px;font-weight:750;letter-spacing:-.02em}
@@ -1188,6 +1190,7 @@ body.homeOn{overflow:hidden}
     <div class="hsH"><button type="button" class="homeI" id="hsBack" aria-label="홈으로 돌아가기" title="뒤로"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="hsTi"></h1><button type="button" class="homeI albtn" title="신호 알람 기록"></button></div>
     <button type="button" id="homePosBox"><span><b>내 포지션</b><small id="homePosS"></small></span><span id="homePos" class="none">없음</span><svg viewBox="0 0 8 14" width="8" height="14" fill="none" stroke="#aab1be" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></button>
     <div class="hsTabs" role="tablist"><button type="button" role="tab" data-t="sig" aria-selected="true">신호</button><button type="button" role="tab" data-t="fav" aria-selected="false">관심 종목</button></div>
+    <div id="hsFavH" hidden><button type="button" id="hsAdd"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>종목 추가</button><button type="button" id="hsDel" aria-pressed="false">삭제</button></div>
     <div id="hsList" role="tabpanel"></div>
   </div>
 </main>
@@ -1205,7 +1208,7 @@ body.homeOn{overflow:hidden}
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=11"></script>
 <script src="taopt.js?v=1"></script>
-<script src="app.js?v=212"></script>
+<script src="app.js?v=214"></script>
 <script src="econ.js?v=1"></script>
 
 </html>

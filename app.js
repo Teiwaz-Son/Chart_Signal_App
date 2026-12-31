@@ -3353,8 +3353,22 @@ async function ssCalc(sym,day){const mk=sym===symbol?market:'futures';
   if(a)ssSave(sym,day,a.trades,data[0].t,data[data.length-1].t,sig)}
 function ssDone(sym,day){try{if(sym===symbol&&day===dayOn)vfChip()}catch(e){}try{if(sigCtx&&sym===symbol&&day===dayOn)sigLog(sigCtx.a,sigCtx.B)}catch(e){}try{alarmDraw()}catch(e){}try{jnDraw()}catch(e){}}
 // 단타 전체 기간 봉 (상장 때부터, 1000봉씩). 과거 데이터 분석과 뒤에서 도는 성적 계산이 같은 봉을 따로 두 번 받아 바이낸스 한도에 걸리던 것을 막으려고, 같은 종목은 한 번만 받아 함께 씀
-// 끊기면 받은 데까지 btHalf에 두고 다음에 이어받음. see: 화면에 보여 줄 때 {n: 받은 봉 수, t: 가장 오래된 봉, wait}. gone: 더 필요 없으면 true (뒤에서 도는 계산은 없음)
+// 끊기면 받은 데까지 btHalf와 기기에 두고 다음에 이어받음. see: 화면에 보여 줄 때 {n: 받은 봉 수, t: 가장 오래된 봉, wait}. gone: 더 필요 없으면 true (뒤에서 도는 계산은 없음)
 // 결과 {all,ok,old}: ok=전부 받음, old=예전 봉은 있지만 새 봉을 못 받음
+// 마감된 과거 봉은 안 바뀌므로 기기(IndexedDB)에 저장 → 앱을 껐다 켜도 새 봉만 받음 (Son 요청). 최근에 쓴 BD_MAX종목까지, 비트코인 약 16MB
+// m: {at,n,done} (done=false면 도중에 끊긴 것), b: 봉 숫자 8개씩. 저장이 안 되는 기기에서는 전처럼 매번 받음
+const BD_MAX=6,BD_F=['t','o','h','l','c','v','qv','bv'],bdN={};
+const bdTx=(mode,f)=>new Promise(ok=>{try{const q=indexedDB.open('btcBars',1);q.onupgradeneeded=()=>{q.result.createObjectStore('m');q.result.createObjectStore('b')};q.onerror=q.onblocked=()=>ok(null);
+  q.onsuccess=()=>{const D=q.result;try{const tx=D.transaction(['m','b'],mode),g=f(tx.objectStore('m'),tx.objectStore('b')),end=v=>{D.close();ok(v)};tx.oncomplete=()=>end(g);tx.onerror=tx.onabort=()=>end(null)}catch(e){D.close();ok(null)}}}catch(e){ok(null)}});
+async function bdLoad(key){const g=await bdTx('readonly',(m,b)=>({m:m.get(key),b:b.get(key)}));if(!g)return null;const M=g.m.result,A=g.b.result;
+  if(!M||!(A instanceof Float64Array)||!A.length||A.length!==M.n*8)return null;
+  const L=new Array(M.n);for(let i=0,j=0;i<M.n;i++,j+=8){const x={};for(let k=0;k<8;k++)x[BD_F[k]]=A[j+k];if(!(x.c>0)||(i&&x.t<=L[i-1].t))return null;L[i]=x}
+  bdN[key]=M.n;bdTx('readwrite',m=>{m.put({...M,at:Date.now()},key)});return{L,done:M.done}}
+async function bdSave(key,L,done){if(!L.length)return;const A=new Float64Array(L.length*8);L.forEach((x,i)=>BD_F.forEach((f,k)=>A[i*8+k]=x[f]));
+  const r=await bdTx('readwrite',(m,b)=>{m.put({at:Date.now(),n:L.length,done},key);b.put(A,key);
+    const V=m.getAll(),K=m.getAllKeys();K.onsuccess=()=>K.result.map((k,i)=>[k,V.result[i].at]).sort((a,b)=>b[1]-a[1]).slice(BD_MAX).forEach(x=>{m.delete(x[0]);b.delete(x[0]);delete bdN[x[0]]});return true});
+  if(r)bdN[key]=L.length}
+const bdDel=key=>{delete bdN[key];return bdTx('readwrite',(m,b)=>{m.delete(key);b.delete(key)})};
 const btJob={},btFg=()=>Object.values(btJob).some(J=>J.fg&&J.u.some(g=>!g()));let btHalf={};
 function btBars(sym,mk,iv,gone,see){const key=sym+'|'+mk+'|'+iv;let J=btJob[key];
   if(!J){J=btJob[key]={u:[],fg:0,st:{n:0,t:0,wait:false}};J.p=Promise.resolve().then(()=>btGet(J,sym,mk,iv,key)).finally(()=>{delete btJob[key]})}
@@ -3365,20 +3379,27 @@ async function btGet(J,sym,mk,iv,key){
   const page=async(q,m=4)=>{for(let k=0;k<m&&live();k++){if(k){st.wait=true;for(let i=0;i<40&&live();i++)await new Promise(z=>setTimeout(z,500))}
       await bnGate(()=>J.fg?2200:1700,live);if(!live())break;const d=await klinesR(q,iv,3,sym,mk);st.wait=false;if(d)return d}return null};
   const see=a=>{st.n=a.length;st.t=a.length?a[0].t:0};
-  let all=btCache[key],fresh=false;
+  let all=btCache[key],fresh=false,chk=false;
+  if(!all&&!btHalf[key]){const D=await bdLoad(key);if(D){if(D.done){all=D.L;chk=true;if(J.fg||!Object.keys(btCache).length)btCache={[key]:all}}else btHalf={[key]:D.L}}}
   if(!all){let P=[];const h=btHalf[key]||[];fresh=!h.length; // 봉 묶음을 모아 두었다가 마지막에 한 번만 이어 붙임
     let n=h.length,t0=n?h[0].t:0,end=n?`&endTime=${(t0-KST)*1000-1}`:'',fail=false;st.n=n;st.t=t0;
     for(let k=0;k<400;k++){const d=await page(end);if(!d){fail=true;break}if(!d.length)break;
       const B=d.map(toBar);P.push(B);n+=B.length;st.n=n;st.t=B[0].t;end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}
     all=P.reverse().flat().concat(h);
-    if(fail){if(all.length)btHalf={[key]:all};return{all,ok:false}}
+    if(fail){if(all.length){btHalf={[key]:all};if(all.length>h.length)bdSave(key,fresh?all.slice(0,-1):all,false)}return{all,ok:false}}
     delete btHalf[key];if(!all.length)return{all,ok:true};
-    if(J.fg||!Object.keys(btCache).length)btCache={[key]:all}} // 한 종목만 보관 (메모리 절약). 뒤에서 받은 것은 비어 있을 때만
+    if(J.fg||!Object.keys(btCache).length)btCache={[key]:all};
+    if(fresh)bdSave(key,all.slice(0,-1),true)} // 메모리에는 한 종목만 보관. 뒤에서 받은 것은 비어 있을 때만
   see(all);if(fresh)return{all,ok:true};
   // 마지막 봉부터 지금까지만 새로 받기
   let s0=(all[all.length-1].t-KST)*1000,N=all.slice(0,-1);
-  for(let k=0;k<400;k++){const d=await page(`&startTime=${s0}`,2);if(!d)return{all,ok:true,old:true};if(!d.length)break;N=N.concat(d.map(toBar));s0=d[d.length-1][0]+1;if(d.length<1000)break}
-  if(btCache[key])btCache[key]=N;return{all:N,ok:true}}
+  for(let k=0;k<400;k++){const d=await page(`&startTime=${s0}`,2);if(!d)return{all,ok:true,old:true};if(!d.length)break;
+    // 저장한 마지막 봉이 바이낸스의 같은 봉과 다르면 저장본을 믿지 않고 처음부터 다시 받음
+    if(chk){chk=false;const a=toBar(d[0]),z=all[all.length-1];if(BD_F.some(f=>a[f]!==z[f])){await bdDel(key);delete btCache[key];return btGet(J,sym,mk,iv,key)}}
+    N=N.concat(d.map(toBar));s0=d[d.length-1][0]+1;if(d.length<1000)break}
+  if(btCache[key])btCache[key]=N;
+  if(N.length-1-(bdN[key]||0)>=1000||!bdN[key])bdSave(key,N.slice(0,-1),true); // 새 봉이 1000개(약 10일) 쌓일 때마다 다시 저장. 그 전까지는 어차피 한 번에 받음
+  return{all:N,ok:true}}
 async function backtest(){
   const btn=$('btRun'),msg=$('btMsg');btn.disabled=true;
   const my=++btTok,sym=symbol,dm=dayOn,btIv=modeIv(),btNm=dm?'15분봉':'일봉';
@@ -3527,18 +3548,18 @@ function symStratSet(){const s=symbol,ss=symStrat(),v={e180:$('symE180').checked
 function profUi(){symStratUi()}
 // ── 홈: 앱을 열면 먼저 보이는 화면. 스윙/단타 버튼과 하루 안의 경제 일정만.
 // 버튼을 누르면 그 모드 화면(hsOpen)이 열림: 내 포지션 손익 + 신호 / 관심 종목(즐겨찾기 ☆) 탭. 거기서 종목을 누르면 그 모드 차트로
-const HOME_MAX=8,HOME_IC=new Set(['BTC','ETH','SOL','XRP','BNB','DOGE','ADA','AVAX','LINK','DOT','LTC','TRX','BCH']);
+const HOME_MAX=20,HOME_FAST=8,HOME_IC=new Set(['BTC','ETH','SOL','XRP','BNB','DOGE','ADA','AVAX','LINK','DOT','LTC','TRX','BCH']);
 let homeOn=false,homeTm=null,homeN=0,homeBusy=false,homePx={};const homeRes=new Map(); // homeRes: '종목|모드' → {key,sum} 또는 {key,err:시각}
 const homeSyms=()=>[...new Set(symFav)].slice(0,HOME_MAX);
-const hsSyms=()=>[...new Set([...homeSyms(),...alarmCfg.syms])]; // 신호 목록에서 보는 종목: 관심 종목 앞 8개 + 알람 감시 종목
-let hsDay=null,hsTab='sig',hsHtml=''; // 열려 있는 신호 목록: null 닫힘 · false 스윙 · true 단타
+const hsSyms=()=>[...new Set([...homeSyms(),...alarmCfg.syms])]; // 신호 목록에서 보는 종목: 관심 종목 앞 20개 + 알람 감시 종목
+let hsDay=null,hsTab='sig',hsHtml='',hsEdit=false,homeSlowT=0; // 열려 있는 신호 목록: null 닫힘 · false 스윙 · true 단타
 // 봉이 새로 닫히거나 그 종목 설정이 바뀌면 달라지는 값
 const homeKey=(sym,day)=>[Math.floor((Date.now()/1000-8)/(day?900:86400)),...['btcCfg','btcAdxCfg','btcMa30','btcMa30d'].map(k=>lsGetIv(k,sym,'1d')),lsGet('btcSymStrat'),lsGet('btcSymChop'),lsGetIv('btcTa',sym,'1d')].join('|');
 function homeOpen(on,fromPop){if(on===homeOn)return;homeOn=on;$('homePage').hidden=!on;document.body.classList.toggle('homeOn',on);clearInterval(homeTm);homeTm=null;
   if(on){if(!fromPop)ovPop('chart');if(hsDay==null)$('homePage').scrollTop=0;homeN=0;homeTick();homeTm=setInterval(homeTick,2000)}
   else{ovPush('chart',()=>homeOpen(true,true));setTimeout(chartFit,0)}navUi();setTimeout(mwTick,0)}
 function homeTick(){if(!homeOn||document.hidden)return;if(homeN++%5===0){if(pos.length)posPrices().then(homeDraw);homePrices()}homeDraw();homeScan()}
-async function homePrices(){try{const r=await fetch('https://fapi.binance.com/fapi/v1/ticker/price');if(!r.ok)return;const s=new Set(hsSyms());(await r.json()).forEach(x=>{if(s.has(x.symbol))homePx[x.symbol]=+x.price});homeDraw()}catch(e){}}
+async function homePrices(){try{const r=await fetch('https://fapi.binance.com/fapi/v1/ticker/price');if(!r.ok)return;const s=new Set([...symFav,...hsSyms()]);(await r.json()).forEach(x=>{if(s.has(x.symbol))homePx[x.symbol]=+x.price});homeDraw()}catch(e){}}
 // 분석 결과에서 화면에 쓸 것만: 지금 신호(T), 아직 안 끝난 신호 모두(O), 얼마 전 끝난 신호(E), 작은 선에 그릴 가격 (스윙 최근 1년 · 단타 최근 2일)
 const homeSum=(a,B,day)=>({T:a?a.trades.filter(x=>!x.res).map(x=>({d:x.d,en:x.en})).pop()||null:null,few:!a,
   O:a?a.trades.filter(x=>!x.res).map(x=>({d:x.d,en:x.en,t:x.t,st:x.st,k:!day?'':x.k==='vb'?'변동성 돌파':x.k==='bo'?BO_D+'일 돌파':x.full?'확정 진입':x.cf?'선진입, 확정됨':'선진입'})):[],
@@ -3547,10 +3568,12 @@ async function homeOne(sym,day){const [k,dd]=await Promise.all([day?dayK(sym,'fu
   const now=Date.now(),B=k.filter(x=>x[6]<now).map(toBar),D=dd.filter(x=>x[6]<now).map(toBar),g={symbol,daily};let a=null;
   if(B.length>=80){symCfgUse(sym);try{symbol=sym;daily=D;a=day?dayAnalyse(B):analyse(B)}finally{symbol=g.symbol;daily=g.daily;symCfgUse(viewSym)}} // 알람 검사와 같은 방식: 그 종목 설정으로 계산하고 바로 되돌림
   return homeSum(a,B,day)}
-// 한 번에 하나씩, 지금 모드 목록부터. 차트 시세를 먼저 받게 기다렸다가 시작
+// 한 번에 하나씩, 지금 모드 목록부터 (보는 모드나 관심 종목이 바뀌면 다음 것부터 바로 따름). 차트 시세를 먼저 받게 기다렸다가 시작
+// 처음 보는 종목은 예전 봉까지 받아 요청이 많으므로, 9번째 관심 종목부터는 3초에 하나씩 (바이낸스 요청 한도)
+function homeNext(){for(const day of hsDay??dayOn?[true,false]:[false,true])for(const sym of hsSyms()){const id=sym+'|'+day,key=homeKey(sym,day),o=homeRes.get(id);if(!o||o.key!==key||(!o.sum&&Date.now()-o.err>=30e3))return{sym,day,id,key,o}}return null}
 async function homeScan(){if(homeBusy||(!bars.length&&liveKind!=='off'))return;homeBusy=true;
-  try{for(const day of hsDay??dayOn?[true,false]:[false,true])for(const sym of hsSyms()){if(!homeOn||document.hidden)return;
-      const id=sym+'|'+day,key=homeKey(sym,day),o=homeRes.get(id);if(o&&o.key===key&&(o.sum||Date.now()-o.err<30e3))continue;
+  try{for(let q;homeOn&&!document.hidden&&(q=homeNext());){const {sym,day,id,key,o}=q;
+      if(homeSyms().indexOf(sym)>=HOME_FAST&&!(day?dayHC:swC)[sym+'|futures']){if(Date.now()-homeSlowT<3e3){await new Promise(z=>setTimeout(z,500));continue}homeSlowT=Date.now()}
       let sum=null;try{sum=await homeOne(sym,day)}catch(e){}
       homeRes.set(id,sum?{key,sum}:{key,err:Date.now(),old:o&&(o.sum||o.old)});homeDraw()}}finally{homeBusy=false}}
 // 차트에 열려 있는 종목·모드는 차트가 계산한 결과를 그대로 (두 화면이 다르게 보이지 않게)
@@ -3559,9 +3582,11 @@ const homeIc=b=>`<span class="ic">${HOME_IC.has(b)?`<img src="icons/coins/${b.to
 const homeGet=(sym,day)=>{if(sym===symbol&&day===dayOn&&lastAn&&SB().length)return{sum:homeSum(lastAn,SB(),day)};const o=homeRes.get(sym+'|'+day);return o?{sum:o.sum||o.old,err:!!o.err}:null};
 function homeSpark(P,c){const n=Math.max(1,Math.floor(P.length/60)),Q=P.filter((v,i)=>i%n===0||i===P.length-1);if(Q.length<2)return '';const lo=Math.min(...Q),hi=Math.max(...Q),L=Q.map((v,i)=>[2+i/(Q.length-1)*66,30-(v-lo)/(hi-lo||1)*26].map(z=>z.toFixed(1))),e=L[L.length-1];
   return `<svg viewBox="0 0 72 34" fill="none" aria-hidden="true"><polyline points="${L.map(z=>z.join()).join(' ')}" stroke="${c}" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${e[0]}" cy="${e[1]}" r="2.6" fill="${c}"/></svg>`}
-function homeRow(sym){const b=sym.replace(/USDT$/,''),r=homeGet(sym,hsDay),s=r&&r.sum,T=s&&s.T,px=homePx1(sym,s);
+function homeRow(sym){const b=sym.replace(/USDT$/,'');
+  if(hsEdit)return `<div class="homeK ed">${homeIc(b)}<span><b>${jnEsc(NAMES[b]||b)}</b><small>${jnEsc(b)}</small></span><button type="button" class="del" data-del="${jnEsc(sym)}" aria-label="${jnEsc(NAMES[b]||b)} 삭제">삭제</button></div>`;
+  const r=homeGet(sym,hsDay),s=r&&r.sum,T=s&&s.T,px=homePx1(sym,s);
   const m=T&&px!=null?(T.d==='up'?1:-1)*(px-T.en)/T.en*100:null,col=m==null?'#7f8898':m>=0?'#2fd39a':'#ff6b78';
-  const v=m!=null?jnSign(m,2)+'%':!s?(r&&r.err?'못 불러옴':'…'):s.few?'자료 부족':'대기';
+  const v=m!=null?jnSign(m,2)+'%':!s?(r&&r.err?'못 불러옴':hsSyms().includes(sym)?'…':'—'):s.few?'자료 부족':'대기';
   return `<button type="button" class="homeK" data-s="${jnEsc(sym)}">${homeIc(b)}<span><b>${jnEsc(NAMES[b]||b)}</b><small>${px==null?'…':pfmt(px)}</small></span><span>${s?homeSpark(s.P,col):''}</span><span class="v"><b style="color:${m==null?'#9aa3b2':col}">${v}</b>${T?`<small>${T.d==='up'?'롱':'숏'} 신호</small>`:''}</span></button>`}
 // ── 신호 목록: 홈에서 스윙·단타를 누르면. 방금 난 신호와 전에 나서 이어지는 신호를 나눠 보여 줌. 시각은 신호가 확정된 때(봉 마감)
 const HS_NEW=day=>day?3600:86400,HS_END=day=>day?86400:30*86400; // 새 신호로 볼 시간 · 끝난 신호를 보여 줄 시간 (단타 / 스윙)
@@ -3570,13 +3595,15 @@ const hsAt=(t,day)=>{const d=new Date(t*1000),y=d.getUTCFullYear(),D=`${y!==new 
 const hsPct=(d,en,p)=>(d==='up'?1:-1)*(p-en)/en*100,hsCol=m=>m==null?'#9aa3b2':m>=0?'#2fd39a':'#ff6b78';
 function hsOpen(day,fromPop){if(day===hsDay)return;const was=hsDay;hsDay=day;const on=day!=null;$('homeMain').hidden=on;$('homeSig').hidden=!on;$('homePage').scrollTop=0;
   if(on){if(was==null)ovPush('sig',()=>hsOpen(null,true));hsTabSet('sig');homeScan()}else if(!fromPop)ovPop('sig')}
-function hsTabSet(t){hsTab=t;document.querySelectorAll('.hsTabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));homeDraw()}
+function hsTabSet(t){hsTab=t;hsEdit=false;document.querySelectorAll('.hsTabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));homeDraw()}
 // 내 포지션 한 줄: 일지에 적은 포지션 전부의 손익 합 (모드와 상관없이 같음). 누르면 일지
 function hsPos(){const e=$('homePos'),P=pos.map(posCalc).filter(c=>c.pnl!=null),sum=P.reduce((q,c)=>q+c.pnl,0);e.classList.toggle('none',!pos.length);
   e.textContent=!pos.length?'없음':P.length?jnSign(sum,2)+' USDT':'…';e.style.color=!P.length?'':sum>=0?'var(--up)':'var(--dn)';
   $('homePosS').textContent=!pos.length?'일지에 적으면 손익이 보여요':`${pos.length}개${P.length?'':' · 가격 불러오는 중'}`}
 function hsDraw(){hsPos();$('hsTi').textContent=hsDay?'단타':'스윙';
-  const h=hsTab==='fav'?homeSyms().map(homeRow).join('')||'<p class="homeNo">홈의 돋보기로 종목을 찾아 ☆를 누르면 여기에 모여요.</p>':hsSigHtml();if(h!==hsHtml){hsHtml=h;$('hsList').innerHTML=h}}
+  const fav=hsTab==='fav',L=[...new Set(symFav)];if(!L.length)hsEdit=false;
+  $('hsFavH').hidden=!fav;$('hsDel').hidden=!L.length;$('hsDel').textContent=hsEdit?'완료':'삭제';$('hsDel').setAttribute('aria-pressed',hsEdit);
+  const h=fav?L.map(homeRow).join('')+(L.length>HOME_MAX&&!hsEdit?`<p class="homeNo">신호는 앞에서 ${HOME_MAX}개까지만 확인해요.</p>`:'')||'<p class="homeNo">종목 추가를 눌러 관심 종목을 넣어 보세요.</p>':hsSigHtml();if(h!==hsHtml){hsHtml=h;$('hsList').innerHTML=h}}
 function hsSigHtml(){const day=hsDay,bar=day?900:86400,now=Date.now()/1000+KST,S=hsSyms(),R=S.map(sym=>({sym,b:sym.replace(/USDT$/,''),r:homeGet(sym,day)})),nm=x=>jnEsc(NAMES[x.b]||x.b),mode=day?'단타':'스윙';
   const age=t=>Math.max(0,now-t-bar),O=R.flatMap(x=>x.r&&x.r.sum?x.r.sum.O.map(q=>({...x,q,px:homePx1(x.sym,x.r.sum)})):[]).sort((a,b)=>b.q.t-a.q.t);
   const E=R.flatMap(x=>x.r&&x.r.sum?x.r.sum.E.filter(q=>age(q.xt)<HS_END(day)).map(q=>({...x,q})):[]).sort((a,b)=>b.q.xt-a.q.xt);
@@ -3587,7 +3614,7 @@ function hsSigHtml(){const day=hsDay,bar=day?900:86400,now=Date.now()/1000+KST,S
       `<span class="hsP">${[['신호 가격',pfmt(q.en)],['지금 가격',px==null?'…':pfmt(px)],['손절가',q.st==null?'없음':pfmt(q.st)]].map(([k,v])=>`<span><small>${k}</small>${v}</span>`).join('')}</span></button>`};
   const sec=(t,d,h)=>h?`<div class="homeW"><b>${t}</b><small>${d}</small></div>${h}`:'';
   const N=O.filter(x=>age(x.q.t)<=HS_NEW(day)),K=O.filter(x=>age(x.q.t)>HS_NEW(day));
-  let h=left?`<p class="homeNo">종목 확인 중 ${S.length-left} / ${S.length}</p>`:!S.length?'<p class="homeNo">홈의 돋보기로 종목을 찾아 ☆를 누르면 신호를 확인해요.</p>':!O.length&&!bad.length?`<p class="homeNo">지금 ${mode} 신호가 난 종목이 없어요.</p>`:'';
+  let h=left?`<p class="homeNo">종목 확인 중 ${S.length-left} / ${S.length}</p>`:!S.length?'<p class="homeNo">관심 종목 탭에서 종목을 추가하면 신호를 확인해요.</p>':!O.length&&!bad.length?`<p class="homeNo">지금 ${mode} 신호가 난 종목이 없어요.</p>`:'';
   h+=sec('새 신호',day?'최근 1시간':'최근 하루',N.map(card).join(''))+sec('이어지는 신호','전에 난 신호, 새 진입 아님',K.map(card).join(''));
   h+=sec('끝난 신호',day?'최근 하루':'최근 30일',E.map(x=>{const m=hsPct(x.q.d,x.q.en,x.q.ex);return `<button type="button" class="hsE" data-s="${jnEsc(x.sym)}">${homeIc(x.b)}<span><b>${nm(x)}</b><small><i class="${x.q.d}">${x.q.d==='up'?'롱':'숏'}</i> ${hsAt(x.q.xt,day)}에 끝남</small></span><b style="color:${hsCol(m)}">${jnSign(m,2)}%</b></button>`}).join(''));
   const chips=L=>`<div class="hsN">${L.map(x=>`<button type="button" data-s="${jnEsc(x.sym)}">${nm(x)}</button>`).join('')}</div>`;
@@ -3602,7 +3629,8 @@ function homeDraw(){if(!homeOn)return;if(hsDay!=null)return hsDraw();
   if(n)eb.replaceChildren(...[EV_INFO[n.k].n.replace(/\s*\(.*\)/,'')+(hot.length>1?` 외 ${hot.length-1}개`:''),n.t0&&n.t0<=now&&n.t>now?'진행 중':evLeft((n.t0||n.t)-now)].map(t=>{const x=document.createElement('span');x.textContent=t;return x}))}
 function homeInit(skip){
   [['homeSw',false],['homeDay',true]].forEach(([id,day])=>$(id).addEventListener('click',()=>hsOpen(day)));
-  $('hsBack').addEventListener('click',()=>hsOpen(null));$('hsList').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)hsGo(b.dataset.s)});
+  $('hsBack').addEventListener('click',()=>hsOpen(null));$('hsAdd').addEventListener('click',()=>{hsEdit=false;homeDraw();symAdd=true;symOpen(true)});$('hsDel').addEventListener('click',()=>{hsEdit=!hsEdit;homeDraw()});
+  $('hsList').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d){favFlip(d.dataset.del);return}const b=e.target.closest('[data-s]');if(b)hsGo(b.dataset.s)});
   document.querySelectorAll('.hsTabs button').forEach(b=>b.addEventListener('click',()=>hsTabSet(b.dataset.t)));
   $('homeSym').addEventListener('click',()=>symOpen(true));$('homeBtn').addEventListener('click',()=>{homeOpen(true);hsOpen(null)});
   $('homePosBox').addEventListener('click',()=>{ptSet('pgJournal','pos',true);pgOpen('pgJournal')});$('homeEvBox').addEventListener('click',()=>pgOpen('pgMkt'));
@@ -3806,34 +3834,37 @@ async function allLoad(my){const V=allV,live=()=>my===token&&allV===V;
 
 // 종목 고르기 시트: 검색 · 즐겨찾기(★) · 최근 본 종목 · 바이낸스 선물 전체(거래량 순)와 현재가·24시간 등락
 const FAV_DEF=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT'];
-let symFav=FAV_DEF.slice(),symRec=[],symTk=null,symTkAt=0,symTab='fav';
+let symFav=FAV_DEF.slice(),symRec=[],symTk=null,symTkAt=0,symTab='fav',symAdd=false; // symAdd: 관심 종목 화면의 '종목 추가'로 연 상태. 종목을 누르면 차트로 가지 않고 넣고 뺌
 try{const f=JSON.parse(lsGet('btcFav')||'null');if(Array.isArray(f))symFav=f.filter(x=>typeof x==='string');const r=JSON.parse(lsGet('btcRecent')||'null');if(Array.isArray(r))symRec=r.filter(x=>typeof x==='string').slice(0,8)}catch(e){}
 function symRecent(v){symRec=[v,...symRec.filter(x=>x!==v)].slice(0,8);try{lsSet('btcRecent',JSON.stringify(symRec))}catch(e){}}
+// 관심 종목 넣기·빼기 (종목 검색의 ☆와 홈의 관심 종목 탭이 함께 씀)
+function favFlip(s){const on=!symFav.includes(s),b=s.replace(/USDT$/,'');symFav=on?[...symFav,s]:symFav.filter(x=>x!==s);try{lsSet('btcFav',JSON.stringify(symFav))}catch(e){}
+  if(!homeOn)return;if(hsDay!=null)toast(`${NAMES[b]||b} ${on?'추가했어요':'삭제했어요'}${!on&&alarmCfg.syms.includes(s)?' · 알람 종목이라 신호에는 계속 나와요':''}`);homeDraw();if(on){homePrices();homeScan()}}
 async function symTickers(){if(symTk&&Date.now()-symTkAt<30e3)return;
   try{const r=await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr');if(!r.ok)throw 0;const now=Date.now(),m=new Map();
     (await r.json()).forEach(x=>{if(/^[A-Z0-9]+USDT$/.test(x.symbol)&&now-x.closeTime<3600e3)m.set(x.symbol,{p:+x.lastPrice,c:+x.priceChangePercent,v:+x.quoteVolume})});
     if(m.size){symTk=m;symTkAt=now}}catch(e){if(!symTk)$('symInfo').textContent='가격 목록을 못 불러왔어요. 이름으로 검색하면 바로 열 수 있어요'}}
 const pxFmt=p=>p>=1000?p.toLocaleString('en-US',{maximumFractionDigits:2}):p>=100?p.toFixed(2):p>=10?p.toFixed(3):p>=1?p.toFixed(4):p.toPrecision(4);
-function symDraw(){const el=$('symList'),q=$('symQ').value.trim().toUpperCase(),qn=$('symQ').value.trim();el.replaceChildren();
+function symDraw(){const tab=symAdd?'all':symTab,el=$('symList'),q=$('symQ').value.trim().toUpperCase(),qn=$('symQ').value.trim();el.replaceChildren();
   document.querySelectorAll('#symTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===symTab));
   let list;
   if(q){const all=new Set([...(symTk?symTk.keys():[]),...symFav,...symRec]);
     list=[...all].filter(s=>{const b=s.replace(/USDT$/,'');return b.includes(q.replace(/USDT$/,''))||(NAMES[b]||'').includes(qn)});
     const b0=q.replace(/[^A-Z0-9]/g,'').replace(/USDT$/,'');
     list.sort((a,b)=>{const A=a.replace(/USDT$/,''),B=b.replace(/USDT$/,'');return (B===b0)-(A===b0)||(B.startsWith(b0))-(A.startsWith(b0))||((symTk&&symTk.get(b)||{}).v||0)-((symTk&&symTk.get(a)||{}).v||0)});
-    if(b0&&!list.includes(b0+'USDT'))list.push(b0+'USDT')} // 목록에 없어도 직접 열기 (현물에만 있는 코인 등)
-  else if(symTab==='fav')list=[...symFav,...symRec.filter(x=>!symFav.includes(x))];
+    if(b0&&!list.includes(b0+'USDT')&&!(symAdd&&symTk))list.push(b0+'USDT')} // 목록에 없어도 직접 열기 (현물에만 있는 코인 등)
+  else if(tab==='fav')list=[...symFav,...symRec.filter(x=>!symFav.includes(x))];
   else list=symTk?[...symTk.entries()].sort((a,b)=>b[1].v-a[1].v).map(x=>x[0]):[];
   list.slice(0,150).forEach(s=>{const b=s.replace(/USDT$/,''),t=symTk&&symTk.get(s),row=document.createElement('div');row.className='symrow'+(s===symbol?' cur':'');
     const st=document.createElement('button');st.className='star';st.dataset.fav=s;const fv=symFav.includes(s);st.setAttribute('aria-pressed',fv);st.setAttribute('aria-label',fv?'즐겨찾기 빼기':'즐겨찾기 넣기');st.textContent=fv?'★':'☆';
     const go=document.createElement('button');go.className='go';go.dataset.s=s;
-    const nm=document.createElement('span');nm.className='nm';const bb=document.createElement('b');bb.textContent=b;const sm=document.createElement('small');sm.textContent=NAMES[b]||(t?'선물':(q?'목록에 없음 · 눌러서 열기':''));nm.append(bb,sm);
+    const nm=document.createElement('span');nm.className='nm';const bb=document.createElement('b');bb.textContent=b;const sm=document.createElement('small');sm.textContent=NAMES[b]||(t?'선물':(q?(symAdd?'':'목록에 없음 · 눌러서 열기'):''));nm.append(bb,sm);
     const px=document.createElement('span');px.className='px';px.textContent=t?pxFmt(t.p):'';
     const ch=document.createElement('span');ch.className='ch';if(t){const i=document.createElement('i');i.textContent=(t.c>=0?'+':'')+t.c.toFixed(2)+'%';i.style.background=t.c>=0?'var(--up)':'var(--dn)';ch.append(i)}
     go.append(nm,px,ch);row.append(st,go);el.append(row)});
-  $('symInfo').textContent=!list.length?(symTab==='all'&&!q?'불러오는 중…':'찾는 종목이 없어요'):(symTab==='fav'&&!q?'☆를 누르면 즐겨찾기에 넣고 빼요 · 최근 본 종목도 여기 보여요':'')}
-function symOpen(on,fromPop){const pg=$('symPage'),was=!pg.hidden;if(!on)mcPick=null;pg.hidden=!on;document.body.classList.toggle('setOn',on||!$('setPage').hidden||!$('anPage').hidden);
-  if(on&&!was){$('symQ').value='';symDraw();pg.scrollTop=0;ovPush('sym',()=>symOpen(false,true));symTickers().then(()=>{if(!pg.hidden)symDraw()})}
+  $('symInfo').textContent=!list.length?(tab==='all'&&!q?'불러오는 중…':'찾는 종목이 없어요'):(tab==='fav'&&!q?'☆를 누르면 즐겨찾기에 넣고 빼요 · 최근 본 종목도 여기 보여요':'')}
+function symOpen(on,fromPop){const pg=$('symPage'),was=!pg.hidden;if(!on){mcPick=null;symAdd=false}pg.hidden=!on;document.body.classList.toggle('setOn',on||!$('setPage').hidden||!$('anPage').hidden);
+  if(on&&!was){$('symQ').value='';$('symTitle').textContent=symAdd?'관심 종목 추가':'종목';$('symTabs').hidden=symAdd;$('symClose').textContent=symAdd?'완료':'닫기';symDraw();pg.scrollTop=0;ovPush('sym',()=>symOpen(false,true));symTickers().then(()=>{if(!pg.hidden)symDraw()})}
   if(!on&&was&&!fromPop)ovPop('sym')}
 
 function uxInit(){
@@ -3853,10 +3884,10 @@ function uxInit(){
   // 종목 시트
   $('symBtn').addEventListener('click',()=>symOpen(true));$('symClose').addEventListener('click',()=>symOpen(false));
   $('symPage').addEventListener('click',e=>{if(e.target===e.currentTarget){symOpen(false);return}
-    const f=e.target.closest('[data-fav]');if(f){const s=f.dataset.fav;symFav=symFav.includes(s)?symFav.filter(x=>x!==s):[...symFav,s];try{lsSet('btcFav',JSON.stringify(symFav))}catch(e){}symDraw();return}
-    const g=e.target.closest('[data-s]');if(g){const k=mcPick;mcPick=null;symOpen(false);if(k){mcPicked(k,g.dataset.s);return}homeOpen(false);if(g.dataset.s!==symbol)setSymbol(g.dataset.s)}});
+    const f=e.target.closest('[data-fav]');if(f){favFlip(f.dataset.fav);symDraw();return}
+    const g=e.target.closest('[data-s]');if(g&&symAdd){favFlip(g.dataset.s);symDraw();return}if(g){const k=mcPick;mcPick=null;symOpen(false);if(k){mcPicked(k,g.dataset.s);return}homeOpen(false);if(g.dataset.s!==symbol)setSymbol(g.dataset.s)}});
   $('symQ').addEventListener('input',symDraw);
-  $('symQ').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const g=$('symList').querySelector('[data-s]');if(g){$('symQ').blur();g.click()}});
+  $('symQ').addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(symAdd){$('symQ').blur();return}const g=$('symList').querySelector('[data-s]');if(g){$('symQ').blur();g.click()}});
   $('symTabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;symTab=b.dataset.t;symDraw();if(symTab==='all')symTickers().then(symDraw)});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('symPage').hidden)symOpen(false)});
 }
