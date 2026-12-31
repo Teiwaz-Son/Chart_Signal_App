@@ -2040,7 +2040,7 @@ function alarmTick(){if(!alarmOn)return;const P=ivSec(modeIv()),now=Date.now()/1
   if(alarmLast!==lc&&now-lc>=8){alarmLast=lc;alarmScan()}
   if(dayOn&&nearCfg.on&&now-nearLast>=180&&now-lc>=30){nearLast=now;nearScan()}
   {const q=Math.floor(now/900)*900;if(volaCfg.on&&volaLast!==q&&now-q>=8){volaLast=q;volaScan()}}}
-function alarmSet(on){alarmOn=on;$('alarmBtn').setAttribute('aria-pressed',on);$('alarmBtn').textContent=on?'🔔 알람 끄기':'🔔 알람 켜기';try{lsSet('btcAlarm',on?'1':'0')}catch(e){}
+function alarmSet(on){alarmOn=on;alBell();$('alarmBtn').setAttribute('aria-pressed',on);$('alarmBtn').textContent=on?'🔔 알람 끄기':'🔔 알람 켜기';try{lsSet('btcAlarm',on?'1':'0')}catch(e){}
   clearInterval(alarmTimer);if(on){
     try{alarmCtx=alarmCtx||new (window.AudioContext||window.webkitAudioContext)();alarmCtx.resume&&alarmCtx.resume()}catch(e){}
     if('Notification' in window&&Notification.permission==='default')alarmPerm();
@@ -2951,7 +2951,7 @@ let anEqC=null,anEqS=null,anDdS=null,anMoC=null,anMoS=null,trC=null,trCur=-1;
 const AN_OPT=()=>({...CH_OPT,autoSize:true,localization:{locale:'ko-KR',timeFormatter:t=>koTime(t,true)},rightPriceScale:{borderColor:'#2b3139'},timeScale:{borderColor:'#2b3139',timeVisible:true,tickMarkFormatter:koTick},crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}});
 function anOpen(on,fromPop){const pg=$('anPage'),was=!pg.hidden;pg.hidden=!on;document.body.classList.toggle('setOn',on||!$('setPage').hidden||!$('symPage').hidden);
   if(on&&!was){pg.scrollTop=0;anSub();ovPush('an',()=>anOpen(false,true));requestAnimationFrame(anCharts)}
-  if(!on&&was){if(!$('trPage').hidden)trOpen(-1);if(!fromPop)ovPop('an')}}
+  if(!on&&was){if(!$('trPage').hidden)trOpen(-1);if(!fromPop)ovPop('an')}navUi()}
 function anSub(){const el=$('anSub');if(el)el.textContent=`${base()} · ${dayOn?'단타 15분봉':'스윙 일봉'} · ${ruleOf()}`}
 // 규칙·필터가 바뀌면 지난 분석 결과는 지금 설정과 맞지 않으니 지우고, 버튼을 다시 누르라고 알림 (분석은 버튼으로만)
 function btStale(){if(!lastData)return;lastData=null;anList=[];['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);anTabs();anClear();compUi();
@@ -3396,7 +3396,7 @@ const homeSyms=()=>[...new Set(symFav)].slice(0,HOME_MAX);
 const homeKey=(sym,day)=>[Math.floor((Date.now()/1000-8)/(day?900:86400)),...['btcCfg','btcAdxCfg','btcMa30','btcMa30d'].map(k=>lsGetIv(k,sym,'1d')),lsGet('btcSymStrat'),lsGet('btcSymChop'),lsGetIv('btcTa',sym,'1d')].join('|');
 function homeOpen(on,fromPop){if(on===homeOn)return;homeOn=on;$('homePage').hidden=!on;document.body.classList.toggle('homeOn',on);clearInterval(homeTm);homeTm=null;
   if(on){if(!fromPop)ovPop('chart');$('homePage').scrollTop=0;homeN=0;homeTick();homeTm=setInterval(homeTick,2000)}
-  else{ovPush('chart',()=>homeOpen(true,true));setTimeout(chartFit,0)}setTimeout(mwTick,0)}
+  else{ovPush('chart',()=>homeOpen(true,true));setTimeout(chartFit,0)}navUi();setTimeout(mwTick,0)}
 function homeTick(){if(!homeOn||document.hidden)return;if(homeN++%5===0){if(pos.length)posPrices().then(homeDraw);homePrices()}homeDraw();homeScan()}
 async function homePrices(){try{const r=await fetch('https://fapi.binance.com/fapi/v1/ticker/price');if(!r.ok)return;const s=new Set(homeSyms());(await r.json()).forEach(x=>{if(s.has(x.symbol))homePx[x.symbol]=+x.price});homeDraw()}catch(e){}}
 // 분석 결과에서 화면에 쓸 것만: 지금 신호, 작은 선에 그릴 가격 (스윙 최근 1년 · 단타 최근 2일)
@@ -3419,7 +3419,7 @@ function homeRow(sym){const b=sym.replace(/USDT$/,''),r=homeGet(sym,dayOn),s=r&&
   const m=T&&px!=null?(T.d==='up'?1:-1)*(px-T.en)/T.en*100:null,col=m==null?'#7f8898':m>=0?'#2fd39a':'#ff6b78';
   const v=m!=null?jnSign(m,2)+'%':!s?(r&&r.err?'못 불러옴':'…'):s.few?'자료 부족':'대기';
   return `<button type="button" class="homeK" data-s="${jnEsc(sym)}"><span class="ic">${HOME_IC.has(b)?`<img src="icons/coins/${b.toLowerCase()}.svg" alt="">`:jnEsc(b[0])}</span><span><b>${jnEsc(NAMES[b]||b)}</b><small>${px==null?'…':pfmt(px)}</small></span><span>${s?homeSpark(s.P,col):''}</span><span class="v"><b style="color:${m==null?'#9aa3b2':col}">${v}</b>${T?`<small>${T.d==='up'?'롱':'숏'} 신호</small>`:''}</span></button>`}
-let homeHtml='',homeAlOn=null;
+let homeHtml='';
 function homeDraw(){if(!homeOn)return;const S=homeSyms();
   // 내 포지션
   const e=$('homePos'),P=pos.map(posCalc).filter(c=>c.pnl!=null),sum=P.reduce((q,c)=>q+c.pnl,0),s=$('homePosS');e.classList.toggle('none',!pos.length);
@@ -3429,14 +3429,13 @@ function homeDraw(){if(!homeOn)return;const S=homeSyms();
   [['homeSw',false],['homeDay',true]].forEach(([id,day])=>{const b=$(id),G=S.map(x=>homeGet(x,day)),n=G.filter(g=>g&&g.sum&&g.sum.T).length;b.classList.toggle('on',day===dayOn);b.querySelector('em').textContent=G.some(g=>!g)?'신호 확인 중':n?`신호 ${n}개`:G.some(g=>!g.sum)?'신호 못 불러옴':'신호 기다리는 중'});
   $('homeMd').textContent=(dayOn?'단타':'스윙')+' 신호';
   const h=S.length?S.map(homeRow).join(''):'<p class="homeNo">돋보기로 종목을 찾아 ☆를 누르면 여기에 모여요.</p>';if(h!==homeHtml){homeHtml=h;$('homeList').innerHTML=h}
-  if(homeAlOn!==alarmOn){homeAlOn=alarmOn;const b=$('homeAl');b.setAttribute('aria-label',alarmOn?'알람 켜짐':'알람 꺼짐');b.innerHTML=`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>${alarmOn?'':'<path d="M3 3l18 18"/>'}</svg>`}
   // 경제 일정(econ.js, app.js보다 늦게 불림): 24시간 안에 주의할 것이 있을 때만
   if(typeof evHot!=='function')return;const now=Date.now()/1000,hot=evHot(now),n=hot[0],eb=$('homeEvBox');eb.hidden=!n;
   if(n)eb.replaceChildren(...[EV_INFO[n.k].n.replace(/\s*\(.*\)/,'')+(hot.length>1?` 외 ${hot.length-1}개`:''),n.t0&&n.t0<=now&&n.t>now?'진행 중':evLeft((n.t0||n.t)-now)].map(t=>{const x=document.createElement('span');x.textContent=t;return x}))}
 function homeInit(skip){
   [['homeSw',false],['homeDay',true]].forEach(([id,day])=>$(id).addEventListener('click',()=>{homeOpen(false);setMode(day);scrollTo(0,0)}));
   $('homeList').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;homeOpen(false);if(b.dataset.s!==symbol)setSymbol(b.dataset.s);scrollTo(0,0)});
-  $('homeSym').addEventListener('click',()=>symOpen(true));$('homeAl').addEventListener('click',()=>pgOpen('pgAlarm'));$('homeBtn').addEventListener('click',()=>homeOpen(true));
+  $('homeSym').addEventListener('click',()=>symOpen(true));$('homeBtn').addEventListener('click',()=>homeOpen(true));
   $('homePosBox').addEventListener('click',()=>{ptSet('pgJournal','pos',true);pgOpen('pgJournal')});$('homeEvBox').addEventListener('click',()=>pgOpen('pgMkt'));
   document.addEventListener('visibilitychange',homeTick);
   {const m=document.querySelector('meta[name=theme-color]'),c=document.body.classList,f=()=>{const v=c.contains('homeOn')&&!c.contains('setOn')?'#15181e':'#0b0e11';if(m&&m.content!==v)m.content=v};new MutationObserver(f).observe(document.body,{attributes:true,attributeFilter:['class']})} // 폰 맨 위 상태 줄 색도 홈 바탕과 같게
@@ -3446,12 +3445,17 @@ function toast(m){const t=$('toast');if(!t)return;t.textContent=m;t.hidden=false
 function menuGo(el){if(!el)return;if($('chartWrap').classList.contains('fs'))setFs(false);
   const y=el.getBoundingClientRect().top+scrollY-$('stick').offsetHeight-8;scrollTo({top:Math.max(0,y),behavior:'smooth'});
   el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
+// 오른쪽 위 종: 홈·차트·메뉴 페이지에 모두 있고, 알람이 꺼져 있으면 빗금
+function alBell(){const l=alarmOn?'알람 켜짐':'알람 꺼짐';document.querySelectorAll('.albtn').forEach(b=>{b.setAttribute('aria-label',l);b.innerHTML=`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>${alarmOn?'':'<path d="M3 3l18 18"/>'}</svg>`})}
+// 지금 보고 있는 화면의 메뉴를 노랗게
+function navUi(){const an=!$('anPage').hidden,g=an?'an':pgCur?{pgCalc:'calc',pgTrend:'trend',pgMkt:'mkt',pgTop:'top',pgJournal:'jn',pgPos:'jn'}[pgCur]:homeOn?'home':'';
+  document.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.go===g));document.querySelectorAll('.albtn').forEach(b=>b.setAttribute('aria-pressed',!an&&pgCur==='pgAlarm'))}
 // 메뉴 페이지: 한 번에 하나만 열림, 휴대폰 뒤로 가기로 닫힘
 let pgCur=null;
 function pgOpen(id,fromPop){if(pgCur===id)return;const prev=pgCur;
   if(prev){$(prev).hidden=true;pgCur=null;if(!fromPop)ovPop('pg');if(prev==='pgJournal'){clearInterval(posTm);posTm=null}if(prev==='pgPos')pzHide();if(prev==='pgMkt'||prev==='pgTrend'){if(prev==='pgTrend')whStop(true);clearTimeout(mkTm);mkTm=null}}
   if(id){if($('chartWrap').classList.contains('fs'))setFs(false);const pg=$(id);pg.hidden=false;pg.scrollTop=0;pgCur=id;pgSub();ovPush('pg',()=>{pgOpen(null,true);if(id==='pgPos')pzBack()});if(id==='pgPos')pzShow();if(id==='pgTrend'){prepDraw(true);ciLoad();mktLoad()}if(id==='pgMkt')mktLoad();if(id==='pgJournal'){jnOpen=null;jnDraw();posDraw();posRun()}}
-  document.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-pressed',!!id&&b.dataset.go===({pgCalc:'calc',pgTrend:'trend',pgMkt:'mkt',pgTop:'top',pgAlarm:'alarm',pgJournal:'jn',pgPos:'jn'})[id]));
+  navUi();
   document.body.classList.toggle('setOn',!!id||!$('setPage').hidden||!$('anPage').hidden);setTimeout(mwTick,0)}
 function pgSub(){document.querySelectorAll('.pg .pgsub').forEach(el=>el.textContent=pgCur==='pgTop'?'바이낸스 선물 · 종목을 누르면 그 차트로 가요':`${(NAMES[base()]?NAMES[base()]+' ':'')+base()} · ${dayOn?'단타 15분봉':'스윙 일봉'} 기준`)}
 // 휴대폰 세로: 차트가 아래 탭 바 바로 위까지 남은 높이를 꽉 채움 (거래소 앱처럼)
@@ -3461,9 +3465,11 @@ function chartFit(){const c=$('chart'),w=$('chartWrap');if(!c||!w)return;
   c.style.height=Math.max(300,Math.round(innerHeight-top-below-nav-6))+'px'}
 function menuInit(){
   addEventListener('resize',chartFit);if('ResizeObserver' in window){const ro=new ResizeObserver(()=>requestAnimationFrame(chartFit));['ind','taPanes','stick'].forEach(id=>$(id)&&ro.observe($(id)));ro.observe(document.querySelector('header.pxhead'))}setTimeout(chartFit,0);
+  document.querySelectorAll('.anhead').forEach(h=>{const b=document.createElement('button');b.type='button';b.className='ico albtn';b.title='신호 알람 기록';(h.querySelector('.helpbtn')||h.querySelector('b')).after(b)});alBell();
+  document.querySelectorAll('.albtn').forEach(b=>b.addEventListener('click',()=>{if(!$('anPage').hidden)$('anClose').click();pgOpen('pgAlarm')}));
   $('menuBar').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
     if(g!=='an'&&!$('anPage').hidden)$('anClose').click();
-    if(g==='an'){pgOpen(null);nav('bt')}else if(g==='calc')pgOpen('pgCalc');else if(g==='trend')pgOpen('pgTrend');else if(g==='mkt')pgOpen('pgMkt');else if(g==='alarm')pgOpen('pgAlarm');else if(g==='jn')pgOpen('pgJournal');else if(g==='top')nav('top')});
+    if(g==='home'){if(homeOn&&!pgCur)$('homePage').scrollTop=0;pgOpen(null);homeOpen(true)}else if(g==='an'){pgOpen(null);nav('bt')}else if(g==='calc')pgOpen('pgCalc');else if(g==='trend')pgOpen('pgTrend');else if(g==='mkt')pgOpen('pgMkt');else if(g==='jn')pgOpen('pgJournal');else if(g==='top')nav('top')});
   document.querySelectorAll('.pg').forEach(pg=>{pg.querySelector('[data-close]').addEventListener('click',()=>pgOpen(null))});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pgCur&&$('setPage').hidden&&$('symPage').hidden)pgOpen(null)});
   $('pgTop').addEventListener('click',e=>{if(e.target.closest('.toprow:not(.tophead)'))setTimeout(()=>pgOpen(null),0)}); // Top10에서 종목을 고르면 차트로
