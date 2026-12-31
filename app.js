@@ -1658,14 +1658,15 @@ function whCDraw(){if(!whCOn())return;whCInit();$('whCRng').querySelectorAll('[d
 // ── 메인 차트의 고래 매수·매도 (Son 결정 12/30: 봉 위 원은 지저분해서 빼고, 아래 막대 + 고래 매수가 크게 몰린 봉만 색칠)
 // 1시간봉까지(선물): 고래 체결(whMin 이상)의 봉별 순매수. 최신 15분 조각부터 화면에 보이는 만큼, 최대 24시간 전까지 받고 그보다 앞은 기기에 저장된 것만.
 // 그보다 긴 봉(또는 현물): 개별 체결을 받을 수 없어 봉 데이터의 전체 시장가 매수 - 매도.
-// 크게 몰림 = 순매수·순매도 크기가 최근 100개 봉 중 위 20%. 색은 노랑: 초록·빨강(오르내림)·하늘·보라(롱·숏 진입 봉)와 겹치지 않게
-const MW_BUY='#fcd535',MW_NET=24*3600e3,MW_MAX=72*3600e3,MW_WIN=100;
-let mwOn=true,mwS=null,mwHot=new Set(),mwPaint={},mwKey='',mwScan=null,mwT=null,mwVol=null;
+// 크게 몰린 봉 색: 매수는 노랑, 매도는 파랑 (Son 결정 12/31). 초록·빨강(오르내림)·하늘·보라(롱·숏 진입 봉)와 겹치지 않게
+const MW_BUY='#fcd535',MW_SELL='#2f6bff',MW_NET=24*3600e3,MW_MAX=72*3600e3,MW_WIN=100;
+let mwOn=true,mwS=null,mwHot=new Map(),mwPaint={},mwKey='',mwScan=null,mwT=null,mwVol=null;
 const mwWhale=()=>market==='futures'&&ivSec(interval)<=3600;
 const mwWant=()=>mwOn&&mwWhale()&&bars.length>0&&!homeOn&&!pgCur&&$('anPage').hidden&&!document.hidden;
-const mwRow=b=>{const o={time:b.t,open:b.o,high:b.h,low:b.l,close:b.c},p=mwPaint[b.t]||(mwHot.has(b.t)?MW_BUY:null);if(p){o.color=p;o.wickColor=p;o.borderColor=p}return o};
+const mwRow=b=>{const o={time:b.t,open:b.o,high:b.h,low:b.l,close:b.c},p=mwPaint[b.t]||mwHot.get(b.t);if(p){o.color=p;o.wickColor=p;o.borderColor=p}return o};
 // 봉별 순매수. 체결을 아직 다 받지 못한 봉은 빼서 반쪽 합계를 보이지 않게 함
-function mwNets(){const N=new Map();if(!mwWhale()){for(const b of bars)if(b.qv>0&&b.bv>=0)N.set(b.t,2*b.bv-b.qv);return N}
+const mwTot=b=>b.qv>0&&b.bv>=0?2*b.bv-b.qv:null; // 전체 시장가 매수 - 매도
+function mwNets(){const N=new Map();if(!mwWhale()){for(const b of bars){const n=mwTot(b);if(n!=null)N.set(b.t,n)}return N}
   const sec=ivSec(interval)*1000,now=Date.now(),min=whMin(),live=whSym===symbol&&whWs&&whConn,Q=new Map();
   const chunk=t=>{if(Q.has(t))return Q.get(t);const x=whHRes.get(whQKey(symbol,t));let o=null;
     if(x&&x.L)o={L:x.L,to:x.to};else if(live&&whSince&&whConn<=t)o={L:[],to:t-1};
@@ -1674,25 +1675,31 @@ function mwNets(){const N=new Map();if(!mwWhale()){for(const b of bars)if(b.qv>0
     for(let t=Math.floor(a/WHQ)*WHQ;t<e&&t<=now;t+=WHQ){const c=chunk(t);if(!c){ok=false;break}for(const q of c.L)if(q.t>=a&&q.t<e)n+=q.buy?q.v:-q.v}
     if(ok)N.set(bars[i].t,n)}
   return N}
-// 노란 봉 기준 (Son 요청 12/30: 설정에서 직접). k: 'net' 순매수 금액 · 'all' 봉 전체 거래금액, v: 달러(0 = 자동, 최근 100개 봉 중 위 20%). 종목·봉마다 따로 저장
-let mwCfg={k:'net',v:0};
-function mwLoadCfg(){let c=null;try{c=JSON.parse(lsGet('btcMwCfg')||'null')}catch(e){}mwCfg={k:c&&c.k==='all'?'all':'net',v:c&&c.v>0&&isFinite(c.v)?+c.v:0};mwUi()}
+// 색칠 기준 (Son 요청 12/30: 설정에서 직접, 12/31: 매도도 같은 기준으로). 종목·봉마다 따로 저장. v: 달러(0 = 자동)
+// k: 'tk' 전체 시장가 매수·매도 차이(기본) · 'net' 아래 막대 값(1시간봉까지 고래만) · 'all' 봉 전체 거래금액
+// 자동: 'tk'는 비트코인 선물이면 MW_BTC(2025.1~2026.12 봉 중 차이가 큰 위 1%, 15분봉 1.5억 달러), 그 밖에는 불러온 봉 중 위 1%. 'net'·'all'은 최근 100개 봉 중 위 20%
+const MW_BTC={'15m':1.5e8,'30m':2.2e8,'1h':3.2e8,'2h':4.5e8,'4h':6.2e8,'6h':8e8,'12h':11e8,'1d':18e8,'3d':50e8,'1w':70e8};
+const mwFix=()=>mwCfg.v||(mwCfg.k==='tk'&&market==='futures'&&symbol==='BTCUSDT'&&MW_BTC[interval])||0;
+let mwCfg={k:'tk',v:0};
+function mwLoadCfg(){let c=null;try{c=JSON.parse(lsGet('btcMwCfg')||'null')}catch(e){}
+  const v=c&&c.v>0&&isFinite(c.v)?+c.v:0,k=c&&['tk','net','all'].includes(c.k)?c.k:'tk';mwCfg={k:k==='net'&&!v&&!c.m?'tk':k,v};mwUi()} // m 없는 'net' 자동은 예전 기본값이라 새 기본으로. 직접 넣은 금액은 그대로
 function mwUi(){const v=$('mwAmt');if(!v)return;$('mwKind').value=mwCfg.k;v.value=mwCfg.v?String(+(mwCfg.v/1e4).toFixed(4)):''}
-function mwCfgSet(c){mwCfg=c;try{lsSet('btcMwCfg',JSON.stringify(c))}catch(e){}mwUi();mwDraw();mwNote()}
-function mwCalc(){const hot=new Set();if(!mwS)return hot;if(!mwOn||!bars.length){mwS.setData([]);return hot}
-  const N=mwNets(),all=mwCfg.k==='all',B=bars.filter(b=>all?b.qv>0:N.has(b.t)),A=B.map(b=>all?b.qv:Math.abs(N.get(b.t))),big=new Set(),D=[];
-  for(let j=0;j<B.length;j++){let ok=A[j]>=mwCfg.v;
-    if(!mwCfg.v){const e=Math.min(A.length,Math.max(j+1,20)),s=Math.max(0,e-MW_WIN);let up=0;for(let k=s;k<e;k++)if(A[k]>A[j])up++;ok=e-s>=10&&up<(e-s)*0.2}
-    if(!ok||!A[j])continue;const b=B[j];big.add(b.t);if((all?2*b.bv-b.qv:N.get(b.t))>0)hot.add(b.t)}
+function mwCfgSet(c){mwCfg=c;try{lsSet('btcMwCfg',JSON.stringify({...c,m:1}))}catch(e){}mwUi();mwDraw();mwNote()}
+function mwCalc(){const hot=new Map();if(!mwS)return hot;if(!mwOn||!bars.length){mwS.setData([]);return hot}
+  const N=mwNets(),k=mwCfg.k,net=b=>k==='net'?N.get(b.t):mwTot(b),B=bars.filter(b=>net(b)!=null),A=B.map(b=>k==='all'?b.qv:Math.abs(net(b))),big=new Set(),D=[];
+  let fix=mwFix();if(!fix&&k==='tk')fix=A.length>=100?[...A].sort((x,y)=>y-x)[Math.floor(A.length/100)-1]:Infinity;
+  for(let j=0;j<B.length;j++){let ok=A[j]>=fix;
+    if(!fix){const e=Math.min(A.length,Math.max(j+1,20)),s=Math.max(0,e-MW_WIN);let up=0;for(let i=s;i<e;i++)if(A[i]>A[j])up++;ok=e-s>=10&&up<(e-s)*0.2}
+    if(!ok||!A[j])continue;const b=B[j],n=net(b);if(!n)continue;big.add(b.t);hot.set(b.t,n>0?MW_BUY:MW_SELL)}
   for(const b of bars){const n=N.get(b.t);D.push(n?{time:b.t,value:n,color:`rgba(${n>0?'14,203,129':'246,70,93'},${big.has(b.t)?.85:.35})`}:{time:b.t})}
   mwS.setData(D);return hot}
 function mwLayout(){if(!mwS)return;const v=!!window.TA&&taSt.some(s=>s.on&&(TA.byId(s.id)||{}).vol),k=mwOn+'|'+v;if(k===mwVol)return;mwVol=k; // 거래량을 켰으면 그 위 칸으로
   chart.priceScale('right').applyOptions({scaleMargins:mwOn?{top:0.08,bottom:v?0.4:0.24}:{top:0.2,bottom:0.1}});
   chart.priceScale('mw').applyOptions({scaleMargins:v?{top:0.64,bottom:0.21}:{top:0.82,bottom:0.01},visible:false})}
 function mwDraw(){if(!mwS||mwKey!==symbol+interval||!bars.length)return;mwLayout();const h=mwCalc();
-  if(h.size!==mwHot.size||[...h].some(t=>!mwHot.has(t))){mwHot=h;candle.setData(bars.map(mwRow))}mwNote()}
-function mwNote(){const e=$('mwSt');if(!e)return;const S=mwScan,w=mwWhale(),all=mwCfg.k==='all',v=mwCfg.v?whUsd(mwCfg.v).replace(/\.?0+억$/,m=>m[0]==='.'?'억':m)+' 달러 이상':'최근 100개 봉 중 위 20%(자동)';
-  $('mwBox').hidden=!mwOn;$('mwRule').textContent=`${ivNm(interval)}봉에서 ${all?'매수가 더 많고 봉 전체 거래금액이':w?'고래 순매수(매수 - 매도)가':'시장가 순매수(매수 - 매도)가'} ${v}인 봉을 노란색으로 칠해요. 지금 ${mwHot.size}개`;
+  if(h.size!==mwHot.size||[...h].some(([t,c])=>mwHot.get(t)!==c)){mwHot=h;candle.setData(bars.map(mwRow))}mwNote()}
+function mwNote(){const e=$('mwSt');if(!e)return;const S=mwScan,w=mwWhale(),k=mwCfg.k,f=mwFix(),v=f?whUsd(f).replace(/(\.\d*?)0+억$/,(m,d)=>(d==='.'?'':d)+'억')+` 달러 이상${mwCfg.v?'':'(자동)'}`:k==='tk'?'불러온 봉 중 위 1%(자동)':'최근 100개 봉 중 위 20%(자동)',C=[...mwHot.values()],nb=C.filter(c=>c===MW_BUY).length;
+  $('mwBox').hidden=!mwOn;$('mwRule').textContent=`${ivNm(interval)}봉에서 ${k==='all'?'봉 전체 거래금액이':k==='net'&&w?'고래 매수와 매도의 차이가':'시장가 매수와 매도의 차이가'} ${v}인 봉을 칠해요. 매수가 많으면 노란색 ${nb}개, 매도가 많으면 파란색 ${C.length-nb}개`;
   e.textContent=!mwOn?'':!w?'이 봉은 고래만이 아니라 전체 시장가 매수·매도로 막대를 그려요. 바이낸스가 하나하나의 체결은 최근 48시간 것만 줘요.':S?`고래 체결을 최신 봉부터 받는 중… ${Math.round((S.i+S.p)/S.n*100)}%`:`막대는 ${whUsd(whMin())} 달러 이상 고래 체결로 그려요. 이 금액은 종목 분석 > 고래 체결에서 바꿔요.`}
 function mwSoon(){if(mwT||!mwWant())return;mwT=setTimeout(()=>{mwT=null;mwDraw()},2000)}
 function mwLast(){if(mwT)return;mwT=setTimeout(()=>{mwT=null;mwDraw()},2000)} // 긴 봉: 지금 봉의 합계가 바뀐 것만 반영
@@ -1710,7 +1717,7 @@ function mwTick(){if(mwWant()){whStart();mwRun()}else{mwStop();if($('pgTrend').h
 function mwSet(on){mwOn=on;$('mwBtn').setAttribute('aria-pressed',on);mwLayout();mwDraw();mwTick();mwNote()}
 function mwInit(){mwS=chart.addHistogramSeries({priceScaleId:'mw',priceLineVisible:false,lastValueVisible:false,priceFormat:{type:'custom',formatter:v=>whUsd(Math.abs(v))}});
   try{mwOn=lsGet('btcMw')!=='0'}catch(e){}mwLoadCfg();$('mwBtn').setAttribute('aria-pressed',mwOn);mwLayout();
-  $('mwKind').addEventListener('change',e=>mwCfgSet({k:e.target.value==='all'?'all':'net',v:0})); // 기준이 바뀌면 금액 뜻도 달라지므로 자동으로
+  $('mwKind').addEventListener('change',e=>mwCfgSet({k:e.target.value,v:0})); // 기준이 바뀌면 금액 뜻도 달라지므로 자동으로
   $('mwAmt').addEventListener('change',e=>{const raw=e.target.value.replace(/,/g,'').trim(),v=+raw;if(raw&&!(v>=0&&isFinite(v))){mwUi();return}mwCfgSet({...mwCfg,v:Math.min(v,1e8)*1e4})});
   $('mwAuto').addEventListener('click',()=>mwCfgSet({...mwCfg,v:0}));
   let q=null;chart.timeScale().subscribeVisibleLogicalRangeChange(()=>{clearTimeout(q);q=setTimeout(mwRun,1200)});
@@ -3478,7 +3485,7 @@ function setSymbol(v){if(allV){if(allV.go)allV.go=false;else allOff()}scaleSync(
   // 앞 종목·모드의 신호가 새로 계산될 때까지(또는 신호 봉을 못 받았을 때) 남지 않게 모두 지움: 차트의 진입가·손절 가로선, 신호 봉 POC, 상태·점수 카드
   lastA=lastAn=sigCtx=null;plines.forEach(p=>candle.removePriceLine(p));plines=[];lqDraw();['nowSum','psSum'].forEach(id=>{$(id).textContent='계산 중…';$(id).style.color='var(--mute)'});['nowRows','psRows'].forEach(id=>$(id).replaceChildren());
   $('psL').textContent='롱 —';$('psS').textContent='숏 —';$('psBL').style.width=$('psBS').style.width='0%';calc();
-  $('px').textContent='—';$('chg').textContent='';mwStop();mwKey='';mwHot=new Set();mwPaint={};mwS&&mwS.setData([]);candle.setData([]);candle.setMarkers([]);$('ohlc').innerHTML='';stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);mpS&&mpS.setData([]);taDraw();['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
+  $('px').textContent='—';$('chg').textContent='';mwStop();mwKey='';mwHot=new Map();mwPaint={};mwS&&mwS.setData([]);candle.setData([]);candle.setMarkers([]);$('ohlc').innerHTML='';stopS.setData([]);d180S.setData([]);adxDraw();entS.setData([]);maS.setData([]);myS.forEach(x=>x.setData([]));weekly=[];vwS.setData([]);mpS&&mpS.setData([]);taDraw();['rMa','rVw','rPos'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});
   if(topList.length)topDraw();
   homeDraw();load();
 }
