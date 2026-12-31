@@ -3429,13 +3429,13 @@ function symStratSet(){const s=symbol,ss=symStrat(),v={e180:$('symE180').checked
   if(!!v.e180===ss.def.e180&&!!v.ebo===ss.def.ebo)delete symStratV[s];else symStratV[s]=v;try{localStorage.setItem('btcSymStrat',JSON.stringify(symStratV))}catch(e){}
   symStratUi();if(bars.length){render();head();btStale()}}
 function profUi(){symStratUi()}
-// ── 홈: 앱을 열면 먼저 보이는 화면. 내 포지션 손익 · 스윙/단타 버튼 · 관심 종목(즐겨찾기 ☆)의 지금 신호.
-// 스윙/단타 버튼을 누르면 그 모드의 신호 목록(hsOpen)이 열리고, 거기서 종목을 누르면 차트로. 관심 종목 목록은 마지막에 쓴 모드(노란 버튼) 기준이고, 누르면 그 종목 차트로 들어감
+// ── 홈: 앱을 열면 먼저 보이는 화면. 스윙/단타 버튼과 하루 안의 경제 일정만.
+// 버튼을 누르면 그 모드 화면(hsOpen)이 열림: 내 포지션 손익 + 신호 / 관심 종목(즐겨찾기 ☆) 탭. 거기서 종목을 누르면 그 모드 차트로
 const HOME_MAX=8,HOME_IC=new Set(['BTC','ETH','SOL','XRP','BNB','DOGE','ADA','AVAX','LINK','DOT','LTC','TRX','BCH']);
 let homeOn=false,homeTm=null,homeN=0,homeBusy=false,homePx={};const homeRes=new Map(); // homeRes: '종목|모드' → {key,sum} 또는 {key,err:시각}
 const homeSyms=()=>[...new Set(symFav)].slice(0,HOME_MAX);
-const hsSyms=()=>[...new Set([...homeSyms(),...alarmCfg.syms])]; // 신호 목록에서 보는 종목: 홈의 관심 종목 + 알람 감시 종목
-let hsDay=null,hsHtml=''; // 열려 있는 신호 목록: null 닫힘 · false 스윙 · true 단타
+const hsSyms=()=>[...new Set([...homeSyms(),...alarmCfg.syms])]; // 신호 목록에서 보는 종목: 관심 종목 앞 8개 + 알람 감시 종목
+let hsDay=null,hsTab='sig',hsHtml=''; // 열려 있는 신호 목록: null 닫힘 · false 스윙 · true 단타
 // 봉이 새로 닫히거나 그 종목 설정이 바뀌면 달라지는 값
 const homeKey=(sym,day)=>[Math.floor((Date.now()/1000-8)/(day?900:86400)),...['btcCfg','btcAdxCfg','btcMa30','btcMa30d'].map(k=>lsGetIv(k,sym,'1d')),lsGet('btcSymStrat'),lsGet('btcSymChop'),lsGetIv('btcTa',sym,'1d')].join('|');
 function homeOpen(on,fromPop){if(on===homeOn)return;homeOn=on;$('homePage').hidden=!on;document.body.classList.toggle('homeOn',on);clearInterval(homeTm);homeTm=null;
@@ -3463,19 +3463,25 @@ const homeIc=b=>`<span class="ic">${HOME_IC.has(b)?`<img src="icons/coins/${b.to
 const homeGet=(sym,day)=>{if(sym===symbol&&day===dayOn&&lastAn&&SB().length)return{sum:homeSum(lastAn,SB(),day)};const o=homeRes.get(sym+'|'+day);return o?{sum:o.sum||o.old,err:!!o.err}:null};
 function homeSpark(P,c){const n=Math.max(1,Math.floor(P.length/60)),Q=P.filter((v,i)=>i%n===0||i===P.length-1);if(Q.length<2)return '';const lo=Math.min(...Q),hi=Math.max(...Q),L=Q.map((v,i)=>[2+i/(Q.length-1)*66,30-(v-lo)/(hi-lo||1)*26].map(z=>z.toFixed(1))),e=L[L.length-1];
   return `<svg viewBox="0 0 72 34" fill="none" aria-hidden="true"><polyline points="${L.map(z=>z.join()).join(' ')}" stroke="${c}" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${e[0]}" cy="${e[1]}" r="2.6" fill="${c}"/></svg>`}
-function homeRow(sym){const b=sym.replace(/USDT$/,''),r=homeGet(sym,dayOn),s=r&&r.sum,T=s&&s.T,px=homePx1(sym,s);
+function homeRow(sym){const b=sym.replace(/USDT$/,''),r=homeGet(sym,hsDay),s=r&&r.sum,T=s&&s.T,px=homePx1(sym,s);
   const m=T&&px!=null?(T.d==='up'?1:-1)*(px-T.en)/T.en*100:null,col=m==null?'#7f8898':m>=0?'#2fd39a':'#ff6b78';
   const v=m!=null?jnSign(m,2)+'%':!s?(r&&r.err?'못 불러옴':'…'):s.few?'자료 부족':'대기';
   return `<button type="button" class="homeK" data-s="${jnEsc(sym)}">${homeIc(b)}<span><b>${jnEsc(NAMES[b]||b)}</b><small>${px==null?'…':pfmt(px)}</small></span><span>${s?homeSpark(s.P,col):''}</span><span class="v"><b style="color:${m==null?'#9aa3b2':col}">${v}</b>${T?`<small>${T.d==='up'?'롱':'숏'} 신호</small>`:''}</span></button>`}
-let homeHtml='';
 // ── 신호 목록: 홈에서 스윙·단타를 누르면. 방금 난 신호와 전에 나서 이어지는 신호를 나눠 보여 줌. 시각은 신호가 확정된 때(봉 마감)
 const HS_NEW=day=>day?3600:86400,HS_END=day=>day?86400:30*86400; // 새 신호로 볼 시간 · 끝난 신호를 보여 줄 시간 (단타 / 스윙)
 const hsAgo=s=>s<60?'방금':s<3600?`${Math.floor(s/60)}분 전`:s<86400?`${Math.floor(s/3600)}시간 전`:`${Math.floor(s/86400)}일 전`;
 const hsAt=(t,day)=>{const d=new Date(t*1000),y=d.getUTCFullYear(),D=`${y!==new Date(Date.now()+KST*1000).getUTCFullYear()?y+'년 ':''}${d.getUTCMonth()+1}월 ${d.getUTCDate()}일`;if(!day)return D+' 일봉';const e=new Date((t+900)*1000);return `${e.getUTCMonth()+1}월 ${e.getUTCDate()}일 ${p2(e.getUTCHours())}:${p2(e.getUTCMinutes())}`}; // 스윙은 차트 화살표와 같은 봉 날짜, 단타는 봉이 닫힌 시각
 const hsPct=(d,en,p)=>(d==='up'?1:-1)*(p-en)/en*100,hsCol=m=>m==null?'#9aa3b2':m>=0?'#2fd39a':'#ff6b78';
 function hsOpen(day,fromPop){if(day===hsDay)return;const was=hsDay;hsDay=day;const on=day!=null;$('homeMain').hidden=on;$('homeSig').hidden=!on;$('homePage').scrollTop=0;
-  if(on){if(was==null)ovPush('sig',()=>hsOpen(null,true));hsHtml='';homeDraw();homeScan()}else if(!fromPop)ovPop('sig')}
-function hsDraw(){const day=hsDay,bar=day?900:86400,now=Date.now()/1000+KST,S=hsSyms(),R=S.map(sym=>({sym,b:sym.replace(/USDT$/,''),r:homeGet(sym,day)})),nm=x=>jnEsc(NAMES[x.b]||x.b),mode=day?'단타':'스윙';
+  if(on){if(was==null)ovPush('sig',()=>hsOpen(null,true));hsTabSet('sig');homeScan()}else if(!fromPop)ovPop('sig')}
+function hsTabSet(t){hsTab=t;document.querySelectorAll('.hsTabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));homeDraw()}
+// 내 포지션 한 줄: 일지에 적은 포지션 전부의 손익 합 (모드와 상관없이 같음). 누르면 일지
+function hsPos(){const e=$('homePos'),P=pos.map(posCalc).filter(c=>c.pnl!=null),sum=P.reduce((q,c)=>q+c.pnl,0);e.classList.toggle('none',!pos.length);
+  e.textContent=!pos.length?'없음':P.length?jnSign(sum,2)+' USDT':'…';e.style.color=!P.length?'':sum>=0?'var(--up)':'var(--dn)';
+  $('homePosS').textContent=!pos.length?'일지에 적으면 손익이 보여요':`${pos.length}개${P.length?'':' · 가격 불러오는 중'}`}
+function hsDraw(){hsPos();$('hsTi').textContent=hsDay?'단타':'스윙';$('hsGo').textContent=`${NAMES[base()]||base()} ${hsDay?'단타':'스윙'} 차트 바로 보기`;
+  const h=hsTab==='fav'?homeSyms().map(homeRow).join('')||'<p class="homeNo">홈의 돋보기로 종목을 찾아 ☆를 누르면 여기에 모여요.</p>':hsSigHtml();if(h!==hsHtml){hsHtml=h;$('hsList').innerHTML=h}}
+function hsSigHtml(){const day=hsDay,bar=day?900:86400,now=Date.now()/1000+KST,S=hsSyms(),R=S.map(sym=>({sym,b:sym.replace(/USDT$/,''),r:homeGet(sym,day)})),nm=x=>jnEsc(NAMES[x.b]||x.b),mode=day?'단타':'스윙';
   const age=t=>Math.max(0,now-t-bar),O=R.flatMap(x=>x.r&&x.r.sum?x.r.sum.O.map(q=>({...x,q,px:homePx1(x.sym,x.r.sum)})):[]).sort((a,b)=>b.q.t-a.q.t);
   const E=R.flatMap(x=>x.r&&x.r.sum?x.r.sum.E.filter(q=>age(q.xt)<HS_END(day)).map(q=>({...x,q})):[]).sort((a,b)=>b.q.xt-a.q.xt);
   const wait=R.filter(x=>x.r&&x.r.sum&&!x.r.sum.O.length),bad=R.filter(x=>x.r&&!x.r.sum),left=R.filter(x=>!x.r).length;
@@ -3490,24 +3496,18 @@ function hsDraw(){const day=hsDay,bar=day?900:86400,now=Date.now()/1000+KST,S=hs
   h+=sec('끝난 신호',day?'최근 하루':'최근 30일',E.map(x=>{const m=hsPct(x.q.d,x.q.en,x.q.ex);return `<button type="button" class="hsE" data-s="${jnEsc(x.sym)}">${homeIc(x.b)}<span><b>${nm(x)}</b><small><i class="${x.q.d}">${x.q.d==='up'?'롱':'숏'}</i> ${hsAt(x.q.xt,day)}에 끝남</small></span><b style="color:${hsCol(m)}">${jnSign(m,2)}%</b></button>`}).join(''));
   const chips=L=>`<div class="hsN">${L.map(x=>`<button type="button" data-s="${jnEsc(x.sym)}">${nm(x)}</button>`).join('')}</div>`;
   if(wait.length)h+=sec('신호 없는 종목','누르면 차트',chips(wait));if(bad.length)h+=sec('못 불러온 종목','잠시 뒤 다시 확인',chips(bad));
-  $('hsTi').textContent=mode+' 신호';$('hsGo').textContent=`${NAMES[base()]||base()} ${mode} 차트 바로 보기`;if(h!==hsHtml){hsHtml=h;$('hsList').innerHTML=h}}
+  return h}
 function hsGo(sym){const day=hsDay;homeOpen(false);if(day!==dayOn)setMode(day);if(sym&&sym!==symbol)setSymbol(sym);scrollTo(0,0)} // 목록은 열어 둔 채 차트만 위로: 뒤로 가면 목록, 한 번 더 가면 홈
-function homeDraw(){if(!homeOn)return;if(hsDay!=null)return hsDraw();const S=homeSyms();
-  // 내 포지션
-  const e=$('homePos'),P=pos.map(posCalc).filter(c=>c.pnl!=null),sum=P.reduce((q,c)=>q+c.pnl,0),s=$('homePosS');e.classList.toggle('none',!pos.length);
-  if(!pos.length){e.textContent='없음';s.textContent='들어간 포지션을 일지에 적으면 여기에 손익이 보여요';s.style.color=''}
-  else{e.textContent=P.length?jnSign(sum,2)+' ':'… ';const u=document.createElement('i');u.textContent='USDT';e.append(u);s.textContent=`포지션 ${pos.length}개 ${!P.length?'가격 불러오는 중':sum>=0?'이익 중':'손실 중'}`;s.style.color=!P.length?'':sum>=0?'var(--up)':'var(--dn)'}
+function homeDraw(){if(!homeOn)return;if(hsDay!=null)return hsDraw();
   // 모드 버튼: 신호 목록에 나올, 아직 안 끝난 신호 수
   [['homeSw',false],['homeDay',true]].forEach(([id,day])=>{const b=$(id),G=hsSyms().map(x=>homeGet(x,day)),n=G.reduce((q,g)=>q+(g&&g.sum?g.sum.O.length:0),0);b.classList.toggle('on',day===dayOn);b.querySelector('em').textContent=G.some(g=>!g)?'신호 확인 중':n?`신호 ${n}개`:G.some(g=>!g.sum)?'신호 못 불러옴':'신호 기다리는 중'});
-  $('homeMd').textContent=(dayOn?'단타':'스윙')+' 신호';
-  const h=S.length?S.map(homeRow).join(''):'<p class="homeNo">돋보기로 종목을 찾아 ☆를 누르면 여기에 모여요.</p>';if(h!==homeHtml){homeHtml=h;$('homeList').innerHTML=h}
   // 경제 일정(econ.js, app.js보다 늦게 불림): 24시간 안에 주의할 것이 있을 때만
   if(typeof evHot!=='function')return;const now=Date.now()/1000,hot=evHot(now),n=hot[0],eb=$('homeEvBox');eb.hidden=!n;
   if(n)eb.replaceChildren(...[EV_INFO[n.k].n.replace(/\s*\(.*\)/,'')+(hot.length>1?` 외 ${hot.length-1}개`:''),n.t0&&n.t0<=now&&n.t>now?'진행 중':evLeft((n.t0||n.t)-now)].map(t=>{const x=document.createElement('span');x.textContent=t;return x}))}
 function homeInit(skip){
   [['homeSw',false],['homeDay',true]].forEach(([id,day])=>$(id).addEventListener('click',()=>hsOpen(day)));
   $('hsBack').addEventListener('click',()=>hsOpen(null));$('hsGo').addEventListener('click',()=>hsGo());$('hsList').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)hsGo(b.dataset.s)});
-  $('homeList').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;homeOpen(false);if(b.dataset.s!==symbol)setSymbol(b.dataset.s);scrollTo(0,0)});
+  document.querySelectorAll('.hsTabs button').forEach(b=>b.addEventListener('click',()=>hsTabSet(b.dataset.t)));
   $('homeSym').addEventListener('click',()=>symOpen(true));$('homeBtn').addEventListener('click',()=>{homeOpen(true);hsOpen(null)});
   $('homePosBox').addEventListener('click',()=>{ptSet('pgJournal','pos',true);pgOpen('pgJournal')});$('homeEvBox').addEventListener('click',()=>pgOpen('pgMkt'));
   document.addEventListener('visibilitychange',homeTick);
