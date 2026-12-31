@@ -995,6 +995,7 @@ function render(){
   $('pstat').textContent=done.length?`${done.length}번 중 이익 ${win} · 손실 ${done.length-win} · ${sumR>=0?'+':''}${sumR.toFixed(1)}R`:'—';
   const s=$('state');s.textContent=a.state==null?'자료 부족':a.state==='up'?'상승 추세':'하락 추세';s.style.color=a.state==null?'var(--mute)':a.state==='up'?'var(--up)':'var(--dn)';
   sigLog(a,closed);
+  try{vfChip()}catch(e){}
 }
 
 // ── 지금 상황 분석: 마감된 봉 기준으로 추세·필터·돌파 힘·보유 중 거래 상태를 한눈에 (봉이 닫힐 때마다 갱신) ──
@@ -2871,7 +2872,7 @@ function yearTable(a){
 function tableText(id,raw){return [...document.querySelectorAll(raw?'#'+id:'#'+id+' tr')].map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join(' | ')).join('\n')}
 function summaryText(){
   const d=lastData&&lastData['4h'],from=d&&d.length?fmtD(d[0].t):'—';
-  return `[${base()} ${dayOn?'15분봉 단타':'일봉 스윙'} 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}\n\n## 수익금 결과 (시드 ${compSimple?'단리':'복리'} · 시작 시드 ${$('compSeed').value} USDT · ${$('compMode').value==='size'?'진입 비율 '+$('compSize').value+'%':'1회 위험 '+$('compPct').value+'%'} · 레버리지 ${$('compLev').value}배 · 분석 기간 ${$('compPer').selectedOptions[0].textContent} · ${$('perInfo').textContent})\n${$('compInfo').textContent}\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab tr:not(.mo):not(.td)',1).replace(/[▸▾] /g,'')}\n\n## 월별 (신호가 난 달 기준·한국 시각, 거래 | 승률 | 누적 | 수익률 | 수익금, 아래 줄은 그달 거래: 방향 신호 시각 | 진입 | 손절 | 청산가 | 종료가 종료 시각 사유 | R | 수익금 | 진입 금액)${monthText}`;
+  return `[${base()} ${dayOn?'15분봉 단타':'일봉 스윙'} 과거 데이터 분석 ${new Date().toLocaleString('ko-KR')}]\n적용 규칙: ${ruleOf()}\n기간: ${from}부터 ${d?d.length:0}봉 · 수수료 왕복 ${FEE*100}% 반영\n\n## 전체 성적\n${tableText('rkTab')}${vfText?'\n'+vfText:''}\n\n## 수익금 결과 (시드 ${compSimple?'단리':'복리'} · 시작 시드 ${$('compSeed').value} USDT · ${$('compMode').value==='size'?'진입 비율 '+$('compSize').value+'%':'1회 위험 '+$('compPct').value+'%'} · 레버리지 ${$('compLev').value}배 · 분석 기간 ${$('compPer').selectedOptions[0].textContent} · ${$('perInfo').textContent})\n${$('compInfo').textContent}\n${tableText('compTab')}\n\n## 연도별\n${tableText('btTab tr:not(.mo):not(.td)',1).replace(/[▸▾] /g,'')}\n\n## 월별 (신호가 난 달 기준·한국 시각, 거래 | 승률 | 누적 | 수익률 | 수익금, 아래 줄은 그달 거래: 방향 신호 시각 | 진입 | 손절 | 청산가 | 종료가 종료 시각 사유 | R | 수익금 | 진입 금액)${monthText}`;
 }
 function saveData(){
   if(!lastData)return;
@@ -2923,7 +2924,7 @@ function compTable(){
     compG.set(x,gg);compA.set(x,{seed,after:aft,pnl:seed*base*gg,pos:seed*base*pos,liq:L>1&&mv<=-liqD,liqP:L>1?x.en*(x.d==='up'?1-liqD:1+liqD):null});if(x.open){opG+=base*gg;return}eq=aft;peak=Math.max(peak,eq);mdd=Math.max(mdd,1-eq/peak);mddA=Math.max(mddA,peak-eq)});
   const gain=(eq-1)*100,gP=`${gain>=0?'+':'−'}${Math.abs(gain).toFixed(1)}%`;
   $('compTab').innerHTML=`<thead><tr><th>최종 금액</th><th>총 수익</th><th>최대 낙폭</th><th>청산</th></tr></thead><tbody><tr><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${seed?f(seed*eq)+' USDT<br><small>':''}${eq.toFixed(2)}배${seed?'</small>':''}</td><td style="color:${eq>=1?'var(--up)':'var(--dn)'}">${seed?fU(seed*(eq-1))+' USDT<br><small>'+gP+'</small>':gP}</td><td style="color:var(--dn)">−${(mdd*100).toFixed(1)}%${seed?`<br><small>−${f(seed*mddA)} USDT</small>`:''}</td><td style="color:${nLiq?'var(--dn)':''}">${nLiq}회</td></tr>${OP.length?opSum(eq+opG,seed,f):''}</tbody>`;
-  rkDraw();yearTable(lastData.a);opDraw();anCharts();
+  rkDraw();vfDraw();yearTable(lastData.a);opDraw();anCharts();
   const pc=x=>(x*100).toFixed(x<0.1?2:1)+'%';
   const perLab=$('compPer').selectedOptions[0].textContent;
   const nOp=anPer?anPer.open.length:0;
@@ -2945,6 +2946,47 @@ function rkDraw(){ // 전체 성적: 분석 기간의 거래만
   const k=riskStats({trades:anList});
   $('rkTab').innerHTML=`<thead><tr><th>거래</th><th>승률</th><th>누적</th><th>1회 손절 폭<br><small>평균 / 최대</small></th><th>최장 연속 손절</th><th>최대 낙폭</th></tr></thead><tbody><tr><td>${k.n}회</td><td>${k.win}%</td><td>${fR(k.sum)}</td><td>${k.spAvg.toFixed(1)}% / ${k.spMax.toFixed(1)}%</td><td>${k.maxRun}회</td><td style="color:var(--dn)">−${k.mdd.toFixed(1)}R</td></tr></tbody>`;
 }
+// ── 매매주의: 과거 성적이 충분히 확인됐는지. 아래 기준에 하나라도 걸리면 이유를 돌려줌 (빈 목록 = 기준 통과) ──
+// ① 끝난 거래 30회 미만 ② 합계가 손실 ③ 거래를 시간순으로 반씩 나눴을 때 한쪽이라도 손실 ④ 가장 큰 이익 3번을 빼면 손실
+const VF_MIN=30,VF_TOP=3;
+function vfWhy(T){const t=T.slice().sort((a,b)=>a.t-b.t),r=t.map(rOf),n=r.length,sum=a=>a.reduce((s,v)=>s+v,0),R=sum(r),o=[],f=v=>fS(v,1,'R');
+  if(n<VF_MIN)o.push(n?`거래가 ${n}회뿐이에요 (${VF_MIN}회 미만)`:'끝난 거래가 없어요');
+  if(!n)return o;
+  if(R<=0){o.push(`모두 더하면 손실이에요 (${f(R)})`);return o}
+  if(n<10)return o; // 너무 적으면 나눠 보는 게 뜻이 없음
+  const h=n>>1,A=sum(r.slice(0,h)),B=R-A;if(A<=0||B<=0)o.push(`앞 절반과 뒤 절반 결과가 달라요 (${fmtD(t[h].t)} 전 ${f(A)}, 뒤 ${f(B)})`);
+  const top=R-sum(r.slice().sort((a,b)=>b-a).slice(0,VF_TOP));if(top<=0)o.push(`큰 이익 ${VF_TOP}번을 빼면 손실이에요 (${f(top)})`);
+  return o}
+const vfTag='<span class="etag vftag">⚠ 매매주의</span>';
+// 진입 종류·방향별로 나눈 성적 (신호 과거 성적과 같은 나누기)
+function vfItems(T,day=dayOn){const g=new Map();T.forEach(x=>{const k=ssKind(x,day)+'|'+x.d;if(!g.has(k))g.set(k,[]);g.get(k).push(x)});
+  const O=['sw','full','early','bo','vb'];return[...g].map(([k,a])=>{const[c,d]=k.split('|'),r=a.map(rOf);return{c,d,name:`${ssName(c)} ${d==='up'?'롱':'숏'}`,n:a.length,win:ssPct(r.filter(v=>v>0).length,a.length),R:r.reduce((s,v)=>s+v,0),why:vfWhy(a)}})
+    .sort((p,q)=>O.indexOf(p.c)-O.indexOf(q.c)||(p.d==='up'?-1:1))}
+// 차트 화면의 작은 표시: 저장해 둔 전체 기간 성적(sigStat)으로 판단. 봉을 안 가리게 가격 옆(전체 화면에선 도구 줄)에 두고, 누르면 이유가 열림
+const vfPack=(T,day)=>{const t=T.filter(x=>x.res&&x.exit!=null);return{all:vfWhy(t),it:Object.fromEntries(vfItems(t,day).filter(x=>x.why.length).map(x=>[x.c+'|'+x.d,x.why]))}};
+let vfTm=0,vfTmK='';
+function vfChip(){const c=$('vfChip'),i=$('vfIco'),box=$('vfBox');if(!c)return;const k=ssK(symbol,dayOn),S=sigStat[k],V=S&&S.vf&&S.sig===ssSig(symbol,dayOn)?S.vf:null;
+  if(box.dataset.k!==k){box.dataset.k=k;box.hidden=true}
+  // 5초 넘게 보고 있는 차트는 전체 기간 성적을 뒤에서 준비 (데이터 절약 모드면 안 받음)
+  if(vfTmK!==k&&ssStale(symbol,dayOn)&&!(navigator.connection&&navigator.connection.saveData)){vfTmK=k;clearTimeout(vfTm);const s=symbol,d=dayOn;vfTm=setTimeout(()=>{vfTmK='';if(s===symbol&&d===dayOn)ssQueue(s,d)},5000)}
+  const nm=q=>{const[a,d]=q.split('|');return `${ssName(a)} ${d==='up'?'롱':'숏'}`},T=lastA&&lastA.cur,cur=V&&T&&!T.res?ssKind(T,dayOn)+'|'+T.d:'',ks=V?Object.keys(V.it):[],now=!!cur&&!!V.it[cur],md=`${base()} ${dayOn?'단타':'스윙'}`;
+  const bad=V&&(V.all.length||now),t=!V?'성적 확인 전':bad?'⚠ 매매주의':ks.length?'⚠ 일부 주의':'';
+  c.hidden=!t;c.textContent=t;c.classList.toggle('wait',!V);i.hidden=!V||!t;if(!t)box.hidden=true;
+  const li=a=>`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+  box.innerHTML=!V?`<b>${md} · 성적 확인 전</b><p>과거 전체 기간 성적을 아직 계산하지 않았어요. 계산이 끝나면 표시가 바뀌어요. 바로 보려면 데이터 분석을 눌러 주세요.</p>`
+    :V.all.length?`<b>⚠ ${md} · 검증되지 않은 성적이에요</b>${li(V.all)}<p>이 신호만 믿고 실제 돈으로 들어가지 마세요.</p>`
+    :now?`<b>⚠ 지금 신호(${nm(cur)})는 검증되지 않았어요</b>${li(V.it[cur])}<p>이 신호만 믿고 실제 돈으로 들어가지 마세요.</p>`
+    :ks.length?`<b>⚠ ${md} · 이 진입은 검증되지 않았어요</b>${li(ks.map(q=>`${nm(q)}: ${V.it[q].join(' · ')}`))}`:''}
+function vfTap(){const b=$('vfBox');b.hidden=!b.hidden}
+let vfText='';
+function vfDraw(){const W=vfWhy(anList),I=vfItems(anList),bad=I.filter(x=>x.why.length),el=$('anWarn'),part=!W.length&&bad.length;
+  el.hidden=!W.length&&!bad.length;el.classList.toggle('part',!!part);
+  const pn=$('compPer').value!=='all'?' 지금은 고른 기간의 거래만 본 결과예요.':'',names=bad.map(x=>x.name).join(', ');
+  el.innerHTML=W.length?`<b>⚠ 매매주의 · 검증되지 않은 성적이에요</b><ul>${W.map(s=>`<li>${s}</li>`).join('')}</ul><p>이 승률과 수익만 믿고 실제 돈으로 들어가지 마세요.${pn}</p>`
+    :part?`<b>⚠ 매매주의 · 검증되지 않은 진입이 섞여 있어요</b><p>${names}. 이유는 성적 탭의 진입 종류별 성적에 있어요.${pn}</p>`:'';
+  $('vfTab').innerHTML=`<thead><tr><th>진입</th><th>거래</th><th>승률</th><th>누적</th></tr></thead><tbody>${I.map(x=>`<tr><td>${x.name}${x.why.length?' '+vfTag:''}${x.why.map(s=>`<br><small>${s}</small>`).join('')}</td><td>${x.n}회</td><td>${x.win}%</td><td>${fR(x.R)}</td></tr>`).join('')||'<tr><td colspan="4">끝난 거래 없음</td></tr>'}</tbody>`;
+  vfText=W.length?`매매주의 (검증되지 않은 성적): ${W.join(' · ')}`:'';
+  if(bad.length)vfText+=(vfText?'\n':'')+'매매주의 진입: '+bad.map(x=>`${x.name} (${x.why.join(' · ')})`).join(' / ')}
 const fmtD=t=>{const d=new Date(t*1000);return `${d.getUTCFullYear()}.${String(d.getUTCMonth()+1).padStart(2,'0')}.${String(d.getUTCDate()).padStart(2,'0')}`};
 // 분석 페이지: 차트 페이지와 따로 열리는 전체 화면. 자산 곡선 · 월별 수익 · 거래별 캔들 차트
 let anEqC=null,anEqS=null,anDdS=null,anMoC=null,anMoS=null,trC=null,trCur=-1;
@@ -2954,7 +2996,7 @@ function anOpen(on,fromPop){const pg=$('anPage'),was=!pg.hidden;pg.hidden=!on;do
   if(!on&&was){if(!$('trPage').hidden)trOpen(-1);if(!fromPop)ovPop('an')}navUi()}
 function anSub(){const el=$('anSub');if(el)el.textContent=`${base()} · ${dayOn?'단타 15분봉':'스윙 일봉'} · ${ruleOf()}`}
 // 규칙·필터가 바뀌면 지난 분석 결과는 지금 설정과 맞지 않으니 지우고, 버튼을 다시 누르라고 알림 (분석은 버튼으로만)
-function btStale(){if(!lastData)return;lastData=null;anList=[];['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);anTabs();anClear();compUi();
+function btStale(){if(!lastData)return;lastData=null;anList=[];['btTab','btAll','rk','save','anWarn'].forEach(id=>$(id).hidden=true);anTabs();anClear();compUi();
   $('btMsg').textContent='규칙 설정이 바뀌었어요. 과거 데이터 분석을 눌러 다시 계산해 주세요.';$('btRun').textContent='과거 데이터 분석'}
 function anClear(){[anEqS,anDdS,anMoS].forEach(x=>x&&x.setData([]));if(!$('trPage').hidden)trOpen(-1)}
 function anCharts(){
@@ -3182,7 +3224,7 @@ function anExport(){
     period:{from:D&&D.length?fmtDT(D[0].t):null,to:D&&D.length?fmtDT(D[D.length-1].t):null,bars:D?D.length:0},
     analysisPeriod:{choice:$('compPer').selectedOptions[0].textContent,text:$('perInfo').textContent},
     compounding:{seedKind:compSimple?'simple':'compound',seedUSDT:parseFloat(String($('compSeed').value).replace(/,/g,''))||0,mode:$('compMode').value,entryPct:+$('compSize').value||null,riskPct:+$('compPct').value||null,leverage:L0,result:$('compInfo').textContent+' | '+tableText('compTab').replace(/\n/g,' / ')},
-    summary:{trades:M.length,wins:W.length,losses:Ls.length,winRate:num(M.length?W.length/M.length:null),text:$('wlSum').textContent},
+    summary:{trades:M.length,wins:W.length,losses:Ls.length,winRate:num(M.length?W.length/M.length:null),text:$('wlSum').textContent,caution:vfText||null},
     winVsLoss:{win:grp(W),loss:grp(Ls)},observations:wlNotes,
     monthly:monthText.trim().split('\n').filter(l=>!/^\s/.test(l)),
     openTrades:anMo.map(m=>{const x=m.x,c=compA.get(x)||{};return{dir:m.up?'long':'short',signalTime:fmtDT(x.t+iv),priceTime:fmtDT(lastData.now.t),holdHours:num(m.hrs),entry:num(x.en),stopInitial:num(m.st0),stopNow:num(x.st),priceNow:num(x.exit),R:num(m.r),movePct:num(m.move),pnlUSDT:num(c.pnl),positionUSDT:num(c.pos),liqPrice:num(c.liqP),mfeR:num(m.mfe),maeR:num(m.mae)}}),
@@ -3243,9 +3285,9 @@ function ssBuild(trades,day){const g={},add=(k,x,r)=>{const o=g[k]||(g[k]={n:0,w
     o.n++;o.r+=r;o.best=Math.max(o.best,r);o.worst=Math.min(o.worst,r);if(r>0){o.w++;o.run=0}else{o.run++;o.mr=Math.max(o.mr,o.run)}if(x.t>=SS_T2){o.n2++;o.r2+=r;if(r>0)o.w2++}};
   trades.filter(x=>x.res&&x.exit!=null).sort((p,q)=>p.t-q.t).forEach(x=>{const r=rOf(x);if(!isFinite(r))return;const k=ssKind(x,day);add(k+'|'+x.d,x,r);if(k==='early'&&x.cf)add('ecf|'+x.d,x,r)});
   for(const k in g){const o=g[k];delete o.run;['r','r2','best','worst'].forEach(f=>o[f]=+o[f].toFixed(2))}return g}
-function ssSave(sym,day,trades,from,to,sig){if(!trades)return;sigStat[ssK(sym,day)]={at:Date.now(),sig:sig!=null?sig:ssSig(sym,day),from,to,g:ssBuild(trades,day)};
+function ssSave(sym,day,trades,from,to,sig){if(!trades)return;sigStat[ssK(sym,day)]={at:Date.now(),sig:sig!=null?sig:ssSig(sym,day),from,to,g:ssBuild(trades,day),vf:vfPack(trades,day)};
   try{localStorage.setItem(SS_KEY,JSON.stringify(sigStat))}catch(e){}ssDone(sym,day)}
-const ssStale=(sym,day)=>{const S=sigStat[ssK(sym,day)];return !S||Date.now()-S.at>SS_TTL||(!day&&FUT0[sym]&&S.from<Date.parse(FUT0[sym])/1000-30*86400)||S.sig!==ssSig(sym,day)};
+const ssStale=(sym,day)=>{const S=sigStat[ssK(sym,day)];return !S||!S.vf||Date.now()-S.at>SS_TTL||(!day&&FUT0[sym]&&S.from<Date.parse(FUT0[sym])/1000-30*86400)||S.sig!==ssSig(sym,day)};
 // 신호(e: {k,d,early} 또는 거래 x)의 과거 성적. kind로 직접 고를 수도 (확정 알림은 'ecf')
 function ssGet(sym,day,e,kind){const S=sigStat[ssK(sym,day)];if(!S)return null;const k=kind||ssKind(e,day),o=S.g[k+'|'+e.d];
   return{S,k,o,name:`${ssName(k)} ${e.d==='up'?'롱':'숏'}`,stale:ssStale(sym,day)}}
@@ -3269,7 +3311,7 @@ async function ssCalc(sym,day){const mk=sym===symbol?market:'futures';
   const data=all.slice(0,-1);if(data.length<300||!D.length)return;await new Promise(r=>setTimeout(r,30));
   let a=null,sig='';ssWith(sym,day,D,()=>{a=dayAnalyse(data);sig=ruleOf()});
   if(a)ssSave(sym,day,a.trades,data[0].t,data[data.length-1].t,sig)}
-function ssDone(sym,day){try{if(sigCtx&&sym===symbol&&day===dayOn)sigLog(sigCtx.a,sigCtx.B)}catch(e){}try{alarmDraw()}catch(e){}try{jnDraw()}catch(e){}}
+function ssDone(sym,day){try{if(sym===symbol&&day===dayOn)vfChip()}catch(e){}try{if(sigCtx&&sym===symbol&&day===dayOn)sigLog(sigCtx.a,sigCtx.B)}catch(e){}try{alarmDraw()}catch(e){}try{jnDraw()}catch(e){}}
 async function backtest(){
   const btn=$('btRun'),msg=$('btMsg');btn.disabled=true;
   const my=++btTok,sym=symbol,dm=dayOn,btIv=modeIv(),btNm=dm?'15분봉':'일봉',key=sym+'|'+market+'|'+btIv;
@@ -3517,7 +3559,7 @@ function setSymbol(v){if(allV){if(allV.go)allV.go=false;else allOff()}scaleSync(
   $('symBtnT').textContent=(NAMES[base()]?NAMES[base()]+' ':'')+base();symRecent(v);
   $('symName').textContent=NAMES[base()]||base();
   document.title=(NAMES[base()]||base())+' · Chart Signal';
-  btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];sbars=[];daily=[];vpMap=new Map();sigVp=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save'].forEach(id=>$(id).hidden=true);anClear();anTabs();optDraw();$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석'; // 결과를 지웠으니 탭도 '설정'으로 (안 그러면 빈 성적 탭만 남음)
+  btTok++;$('btRun').disabled=false;lastData=null;plan=null;bars=[];sbars=[];daily=[];vpMap=new Map();sigVp=new Map();fundT=[];fundR=[];$('vpWhy').hidden=true;['btTab','btAll','rk','save','anWarn'].forEach(id=>$(id).hidden=true);anClear();anTabs();optDraw();$('btMsg').textContent='';$('btRun').textContent='과거 데이터 분석'; // 결과를 지웠으니 탭도 '설정'으로 (안 그러면 빈 성적 탭만 남음)
   ['plan','pal','pen','pst','pres','pstat','rAdx','rNext','state'].forEach(id=>{$(id).textContent='—';$(id).style.color=''});$('log').innerHTML='';
   // 앞 종목·모드의 신호가 새로 계산될 때까지(또는 신호 봉을 못 받았을 때) 남지 않게 모두 지움: 차트의 진입가·손절 가로선, 신호 봉 POC, 상태·점수 카드
   lastA=lastAn=sigCtx=null;plines.forEach(p=>candle.removePriceLine(p));plines=[];lqDraw();['nowSum','psSum'].forEach(id=>{$(id).textContent='계산 중…';$(id).style.color='var(--mute)'});['nowRows','psRows'].forEach(id=>$(id).replaceChildren());
@@ -4275,7 +4317,7 @@ function optDraw(){const S=optSt,box=$('optRes');
   const G={good:['믿을 만함','var(--up)'],mid:['보통','var(--warn)'],bad:['과최적화 의심','var(--dn)']};
   $('optTab').innerHTML=S.rows.length?`<thead><tr><th>설정</th><th>지금</th><th>추천</th><th>이 값의 몫<br><small>앞 / 뒤</small></th><th>믿음</th><th>적용</th></tr></thead><tbody>${S.rows.map(r=>{const g=G[r.grade],
       nb=r.ns.length?r.ns.map(x=>`${optFmt(r.c,x.v)} ${x.s.R>r.drop.R?'✓':'✗'}`).join(' · '):'이웃 값 없음';
-      return `<tr><td>${r.no?`<em class="cfgno">${r.no}</em>`:''}${optL(r.c)}<br><small>이웃 값: ${nb}</small></td><td>${optFmt(r.c,r.v0)}</td><td><b>${optFmt(r.c,r.v)}</b></td><td>${optC(r.dA)} / ${optC(r.dB)}</td><td style="color:${g[1]}">${g[0]}</td><td><input type="checkbox" data-k="${r.c.k}" ${S.sel.has(r.c.k)?'checked':''} aria-label="${r.c.l} 적용"></td></tr>`}).join('')}</tbody>`:'';
+      return `<tr><td>${r.no?`<em class="cfgno">${r.no}</em>`:''}${optL(r.c)}<br><small>이웃 값: ${nb}</small></td><td>${optFmt(r.c,r.v0)}</td><td><b>${optFmt(r.c,r.v)}</b></td><td>${optC(r.dA)} / ${optC(r.dB)}</td><td style="color:${g[1]}">${g[0]}${r.grade==='bad'?'<br>'+vfTag:''}</td><td><input type="checkbox" data-k="${r.c.k}" ${S.sel.has(r.c.k)?'checked':''} aria-label="${r.c.l} 적용"></td></tr>`}).join('')}</tbody>`:'';
   const os=S.oneSide.filter(t=>!(t.c.k in S.ch)),osK=[...new Set(os.map(t=>t.c.k))];
   $('optNote').innerHTML=(S.rows.length?'':`<b style="color:var(--ink)">지금 설정보다 앞·뒤 기간 둘 다 나아지는 값을 못 찾았어요.</b> 지금 값이 이미 좋은 자리이거나, 나아 보이는 값이 한쪽 기간에서만 좋아졌다는 뜻이에요. `)+
     (osK.length?`전체 R은 늘었지만 한쪽 기간에서만 좋아져서 뺀 값 ${osK.length}개: ${os.filter((t,i)=>os.findIndex(o=>o.c.k===t.c.k)===i).slice(0,4).map(t=>`${optNos(S.dm?'day':'sw')[t.c.k]||''} ${optL(t.c).replace(/^.*? · /,'')} ${optFmt(t.c,t.v0)}→${optFmt(t.c,t.v)} (앞 ${optR(t.s.A-b.A)} / 뒤 ${optR(t.s.B-b.B)})`).join(' · ')}${osK.length>4?' 등':''}.`:'');
@@ -4292,6 +4334,7 @@ function optApply(){const S=optSt;if(!S||!S.sel.size||optBusy)return;// 최적�
 function optUndo(){if(!optPrev||optPrev.sym!==symbol){$('optUndo').hidden=true;return}cfgApply(optPrev.v,true);optPrev=null; // 적용 전 값으로 되돌림
   $('optUndo').hidden=true;
   $('optMsg').textContent='적용 전 설정으로 되돌렸어요. 과거 데이터 분석을 다시 계산하고 있어요.';toast('최적화 전 설정으로 되돌렸어요');backtest()}
+['vfChip','vfIco'].forEach(i=>$(i)&&$(i).addEventListener('click',vfTap));
 (function optInit(){const r=$('optRun');if(!r)return;r.addEventListener('click',optRun);$('optApply').addEventListener('click',optApply);$('optUndo').addEventListener('click',optUndo);
   $('optTab').addEventListener('change',e=>{const i=e.target.closest('input[data-k]');if(i)optToggle(i.dataset.k,i.checked)})})();
 init();

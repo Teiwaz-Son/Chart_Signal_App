@@ -308,6 +308,11 @@ body.setOn{overflow:hidden}
 .etag{display:inline-block;font-size:11px;line-height:1.3;padding:1px 6px;border:1px solid;border-radius:6px;margin-left:4px;vertical-align:1px}.etag.full{background:var(--up);border-color:var(--up);color:#0b0e11}
 .wlnote{font-size:13px;line-height:1.6;color:var(--ink);background:rgba(255,255,255,.04);border-radius:8px;padding:10px 12px;margin-top:10px}
 .wlnote li{margin:2px 0}
+.anwarn{font-size:13px;line-height:1.55;color:var(--ink);background:rgba(240,185,11,.13);border:1px solid var(--warn);border-radius:8px;padding:10px 12px;margin-top:12px}.anwarn b{color:var(--warn);font-size:15px}.anwarn.part b{font-size:14px}.anwarn ul{margin:4px 0;padding-left:18px}.anwarn p{margin:4px 0 0}
+.vfchip{font:inherit;font-size:10px;line-height:1.3;color:var(--warn);background:none;border:1px solid var(--warn);border-radius:6px;padding:2px 5px;vertical-align:1px;cursor:pointer;white-space:nowrap;position:relative}.vfchip::after{content:"";position:absolute;inset:-9px -4px}.vfchip.wait{color:var(--mute);border-color:var(--line)}
+.vfbox{flex:none;margin:0 4px 8px;font-size:12px}.vfbox b{font-size:13px}#vfIco{color:var(--warn);font-size:16px}#chartWrap:not(.fs) #vfIco{display:none}
+@media(orientation:landscape) and (max-height:520px){#chartWrap.fs .vfbox{position:absolute;top:4px;left:60px;z-index:5;max-width:min(420px,60vw);background:#1f1b0d}}
+.etag.vftag{color:var(--warn);border-color:var(--warn);white-space:nowrap}#vfTab td:first-child{word-break:keep-all}
 .wlnote ul{margin:4px 0 0;padding-left:18px}
 .tran h3{font-size:15px;margin:16px 0 4px}
 .tran .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;font-variant-numeric:tabular-nums}
@@ -471,7 +476,7 @@ body.fsOn .stick{visibility:hidden}
 /* 가격 블록 */
 header.pxhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:start;margin:2px 0 8px;padding-bottom:10px;border-bottom:1px solid var(--hair)}
 .pxhead .price{font-family:var(--num);font-size:30px;font-weight:700;line-height:1.1;letter-spacing:-.02em}
-.pxsub{margin-top:4px;font-family:var(--num);font-size:14px}
+.pxsub{display:flex;flex-wrap:wrap;align-items:center;gap:2px 3px;margin-right:-14px;margin-top:4px;font-family:var(--num);font-size:14px}
 .pxhead .chg{font-size:14px}
 .pxhead .close{font-size:12px;margin-top:4px;line-height:1.45;color:var(--mute)}
 .stats{display:grid;grid-template-columns:auto auto;gap:3px 12px;margin:4px 0 0;font-size:12px;line-height:1.4}
@@ -686,12 +691,16 @@ body.homeOn{overflow:hidden}
       <span id="saveMsg" class="live"></span>
       <span id="anSaveMsg" class="live"></span>
     </div>
+    <div id="anWarn" class="anwarn" role="note" data-ptab="res eq td wl tr yr" hidden></div>
     <div id="rk" hidden>
       <h2 style="margin-top:18px">진행 중인 거래</h2>
       <div id="opList" class="wllist"></div>
       <p class="btd" id="opNote" style="margin-top:8px"></p>
       <h2 style="margin-top:18px">전체 성적</h2>
       <div class="scroll"><table id="rkTab" class="tab"></table></div>
+      <h2 style="margin-top:18px">진입 종류별 성적</h2>
+      <div class="scroll"><table id="vfTab" class="tab"></table></div>
+      <p class="btd" style="margin-top:8px">⚠ 매매주의는 거래가 30회보다 적거나, 합계가 손실이거나, 앞 절반과 뒤 절반 중 한쪽이 손실이거나, 가장 큰 이익 3번을 빼면 손실일 때 떠요. 표시가 없어도 앞으로의 수익을 보장하지는 않아요.</p>
       <h2 style="margin-top:18px">수익금 결과</h2>
       <div class="scroll"><table id="compTab" class="tab"></table></div>
       <p class="btd" id="compInfo" style="color:var(--ink)"></p>
@@ -1113,7 +1122,7 @@ body.homeOn{overflow:hidden}
     <h1 hidden><span id="symName" hidden>비트코인</span><span id="tfName">스윙 신호 (일봉)</span></h1>
     <div class="pxl">
       <div class="price" id="px">—</div>
-      <div class="pxsub"><span class="chg" id="chg"></span></div>
+      <div class="pxsub"><span class="chg" id="chg"></span> <button type="button" id="vfChip" class="vfchip" title="눌러서 이유 보기" hidden></button></div>
       <div class="close" id="close">—</div>
     </div>
     <dl class="stats">
@@ -1126,9 +1135,11 @@ body.homeOn{overflow:hidden}
   <button type="button" id="pzBar" hidden></button>
   <div class="grid">
     <div id="chartWrap">
+      <div id="vfBox" class="anwarn vfbox" role="note" hidden></div>
       <div class="tfrow" id="tfRow">
         <div class="ivbar" id="ivBar" role="group" aria-label="차트 시간대 (노란 점 = 지금 모드의 신호를 계산하는 봉)"></div>
         <div class="tftools" id="tfTools">
+          <button class="ico" id="vfIco" type="button" title="매매주의: 눌러서 이유 보기" aria-label="매매주의" hidden>⚠</button>
           <button class="ico" id="allBtn" type="button" aria-pressed="false" title="전 구간 보기: 상장 때부터 지금까지 한눈에" aria-label="전 구간 보기"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5v14M20.5 5v14M7 12h10M9.5 9.5 7 12l2.5 2.5M14.5 9.5 17 12l-2.5 2.5"/></svg></button>
           <button class="ico" data-a="split" id="splitBtn" aria-pressed="false" title="멀티차트: 여러 종목·시간대 차트를 같이 보기" aria-label="멀티차트"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M12 4v16M3.5 12h17"/></svg></button>
           <button class="ico" data-a="fs" id="fsBtn" aria-pressed="false" title="차트를 화면 가득 보기" aria-label="전체 화면"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -1180,7 +1191,7 @@ body.homeOn{overflow:hidden}
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=11"></script>
 <script src="taopt.js?v=1"></script>
-<script src="app.js?v=206"></script>
+<script src="app.js?v=207"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
