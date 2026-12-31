@@ -1,6 +1,21 @@
 {
 const KST=9*3600, WINDOW=40;
 const $=id=>document.getElementById(id);
+// 바이낸스 선물 요청: 이번 1분(시계 기준)에 쓴 양(가중치)을 세고, 25초 동안 답이 없으면 끊음 (휴대폰이 끊긴 연결을 붙잡고 끝없이 기다리지 않게)
+// 바이낸스 한도는 한 인터넷 주소에서 1분에 2400. 남은 양은 브라우저가 읽을 수 없어서 직접 셈. 새로고침·다른 탭에서 쓴 것도 이어서 세려고 기기에 둠
+let bnM=0,bnN=0,bnHold=0; // bnHold: 한도에 걸려 이 시각까지 쉬어야 함
+const bnW=u=>{const q=u.searchParams,p=u.pathname,one=q.has('symbol');if(p.startsWith('/futures/data'))return 0;
+  if(p.endsWith('/klines')){const l=+q.get('limit')||500;return l<100?1:l<500?2:l<=1000?5:10}
+  return p.endsWith('/aggTrades')?20:one?1:p.endsWith('/ticker/24hr')?40:p.endsWith('/premiumIndex')?10:2};
+const bnUsed=()=>{const m=Math.floor(Date.now()/6e4);if(bnM!==m){bnM=m;bnN=0}try{const[a,b]=(localStorage.getItem('bnUse')||'').split(',').map(Number);if(a===m&&b>bnN)bnN=b}catch(e){}return bnN};
+const bnAdd=w=>{bnN=bnUsed()+w;try{localStorage.setItem('bnUse',bnM+','+bnN)}catch(e){}};
+const fetch=async(u,o)=>{if(!String(u).startsWith('https://fapi.binance.com/'))return window.fetch(u,o);
+  bnAdd(bnW(new URL(u)));
+  const r=await window.fetch(u,{...(AbortSignal.timeout?{signal:AbortSignal.timeout(25e3)}:{}),...o});
+  if(r.status===429||r.status===418){const ra=+r.headers.get('retry-after');bnHold=Math.max(bnHold,Date.now()+(ra>0?ra*1e3:6e4-Date.now()%6e4+1e3))}
+  return r};
+// 봉을 많이 받을 때 한 묶음마다 먼저 부름: 이번 1분 사용량이 max()를 넘거나 한도에 걸렸으면 풀릴 때까지 기다림
+async function bnGate(max,live){while(live()&&(Date.now()<bnHold||bnUsed()+5>max()))await new Promise(z=>setTimeout(z,500))}
 let symbol='BTCUSDT',viewSym='BTCUSDT',PD=2,plan=null,interval='1h', bars=[], daily=[], ws=null, chart, candle, stopS, entS, maS, weekly=[], vwS, token=0, plines=[];
 interval='4h';
 // 종목별 설정: 모든 종목이 아래 키(필터·보조지표·이평선·그물망·표시 켜기)를 늘 'btcP.<종목>.<키>'에 따로 저장.
@@ -1532,9 +1547,9 @@ async function whHLoad(more){if(!whHOn())return;if(whH.key!==symbol+whH.iv)whHRe
   if(my!==whHTok)return;H.busy=0;H.err=!Array.isArray(r);
   if(!H.err){const m=new Map(H.L.map(x=>[x.t,x]));r.forEach(k=>m.set(k[0],whHRow(k)));H.L=[...m.values()].sort((a,b)=>b.t-a.t);if((more||!first)&&r.length<n)H.done=true}
   whHDraw()}
-// 요청 한도(1분 2400, aggTrades 한 번에 20)를 앱의 다른 요청과 나눠 쓰려고 1분에 80번까지만
+// 요청 한도(1분 2400, aggTrades 한 번에 20)를 앱의 다른 요청과 나눠 쓰려고 1분에 80번까지만. 과거 데이터 분석이 봉을 받는 동안은 쉼 (같이 받으면 한도에 걸려 봉을 못 불러옴)
 async function whHReq(u,S){for(let k=0;k<5;k++){
-  for(;;){if(S.off)return null;const now=Date.now();whReqT=whReqT.filter(x=>now-x<60e3);if(whReqT.length<80)break;S.wait=true;S.tick();await new Promise(z=>setTimeout(z,1000))}
+  for(;;){if(S.off)return null;const now=Date.now();whReqT=whReqT.filter(x=>now-x<60e3);if(whReqT.length<80&&now>=bnHold&&bnUsed()<=1400&&!btFg())break;S.wait=true;S.tick();await new Promise(z=>setTimeout(z,1000))}
   S.wait=false;whReqT.push(Date.now());
   try{const r=await fetch('https://fapi.binance.com/fapi/v1/aggTrades?'+u);if(r.ok)return await r.json();
     if(r.status===418)return null;
@@ -3301,45 +3316,56 @@ function ssQueue(sym,day){if(navigator.webdriver||!/^[A-Z0-9]+USDT$/.test(sym||'
 async function ssRun(){if(ssBusy)return;ssBusy=true;try{while(ssQ.length){ssNow=ssQ.shift();try{await ssCalc(ssNow.sym,ssNow.day)}catch(e){console.warn("과거 성적 계산 실패",e)}ssNow=null}}finally{ssBusy=false;ssNow=null}}
 async function ssCalc(sym,day){const mk=sym===symbol?market:'futures';
   if(!day){const k=await swingK(sym,mk);if(!k)return;const A=k.filter(x=>x[6]<Date.now()).map(toBar);if(A.length<300)return;let a=null,sig='';ssWith(sym,false,A,()=>{a=analyse(A);sig=ruleOf()});if(a)ssSave(sym,false,a.trades,A[0].t,A[A.length-1].t,sig);return}
-  const iv='15m',key=sym+'|'+mk+'|'+iv,nap=()=>new Promise(r=>setTimeout(r,120));
-  let all=(btCache[key]||[]).slice();
-  if(all.length){let st=(all[all.length-1].t-KST)*1000;all.pop();
-    for(let k=0;k<400;k++){const d=await klinesR(`&startTime=${st}`,iv,5,sym,mk);if(!d)return;if(!d.length)break;all=all.concat(d.map(toBar));st=d[d.length-1][0]+1;if(d.length<1000)break;await nap()}}
-  else{let end='';for(let k=0;k<400;k++){const d=await klinesR(end,iv,5,sym,mk);if(!d)return;if(!d.length)break;all=d.map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break;await nap()}
-    if(all.length&&!Object.keys(btCache).length)btCache={[key]:all}} // 비어 있을 때만 (과거 데이터 분석이 받아 둔 다른 종목을 지우지 않게)
+  const iv='15m',{all,ok,old}=await btBars(sym,mk,iv);if(!ok||old)return;
   let D=[],end='';for(let k=0;k<10;k++){const d=await klinesR(end,'1d',3,sym,mk);if(!d||!d.length)break;D=d.filter(x=>x[6]<Date.now()).map(toBar).concat(D);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}
   const data=all.slice(0,-1);if(data.length<300||!D.length)return;await new Promise(r=>setTimeout(r,30));
   let a=null,sig='';ssWith(sym,day,D,()=>{a=dayAnalyse(data);sig=ruleOf()});
   if(a)ssSave(sym,day,a.trades,data[0].t,data[data.length-1].t,sig)}
 function ssDone(sym,day){try{if(sym===symbol&&day===dayOn)vfChip()}catch(e){}try{if(sigCtx&&sym===symbol&&day===dayOn)sigLog(sigCtx.a,sigCtx.B)}catch(e){}try{alarmDraw()}catch(e){}try{jnDraw()}catch(e){}}
+// 단타 전체 기간 봉 (상장 때부터, 1000봉씩). 과거 데이터 분석과 뒤에서 도는 성적 계산이 같은 봉을 따로 두 번 받아 바이낸스 한도에 걸리던 것을 막으려고, 같은 종목은 한 번만 받아 함께 씀
+// 끊기면 받은 데까지 btHalf에 두고 다음에 이어받음. see: 화면에 보여 줄 때 {n: 받은 봉 수, t: 가장 오래된 봉, wait}. gone: 더 필요 없으면 true (뒤에서 도는 계산은 없음)
+// 결과 {all,ok,old}: ok=전부 받음, old=예전 봉은 있지만 새 봉을 못 받음
+const btJob={},btFg=()=>Object.values(btJob).some(J=>J.fg&&J.u.some(g=>!g()));let btHalf={};
+function btBars(sym,mk,iv,gone,see){const key=sym+'|'+mk+'|'+iv;let J=btJob[key];
+  if(!J){J=btJob[key]={u:[],fg:0,st:{n:0,t:0,wait:false}};J.p=Promise.resolve().then(()=>btGet(J,sym,mk,iv,key)).finally(()=>{delete btJob[key]})}
+  J.u.push(gone||(()=>false));if(gone)J.fg++;if(see)see(J.st);return J.p}
+async function btGet(J,sym,mk,iv,key){
+  const live=()=>J.u.some(g=>!g()),st=J.st;
+  // 뒤에서 도는 계산은 한도를 더 남겨 두어서, 화면에서 누른 분석이 먼저 가게 함. 실패하면 20초씩 쉬며 3번 더 (새 봉만 받을 때는 1번 더)
+  const page=async(q,m=4)=>{for(let k=0;k<m&&live();k++){if(k){st.wait=true;for(let i=0;i<40&&live();i++)await new Promise(z=>setTimeout(z,500))}
+      await bnGate(()=>J.fg?2200:1700,live);if(!live())break;const d=await klinesR(q,iv,3,sym,mk);st.wait=false;if(d)return d}return null};
+  const see=a=>{st.n=a.length;st.t=a.length?a[0].t:0};
+  let all=btCache[key],fresh=false;
+  if(!all){let P=[];const h=btHalf[key]||[];fresh=!h.length; // 봉 묶음을 모아 두었다가 마지막에 한 번만 이어 붙임
+    let n=h.length,t0=n?h[0].t:0,end=n?`&endTime=${(t0-KST)*1000-1}`:'',fail=false;st.n=n;st.t=t0;
+    for(let k=0;k<400;k++){const d=await page(end);if(!d){fail=true;break}if(!d.length)break;
+      const B=d.map(toBar);P.push(B);n+=B.length;st.n=n;st.t=B[0].t;end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break}
+    all=P.reverse().flat().concat(h);
+    if(fail){if(all.length)btHalf={[key]:all};return{all,ok:false}}
+    delete btHalf[key];if(!all.length)return{all,ok:true};
+    if(J.fg||!Object.keys(btCache).length)btCache={[key]:all}} // 한 종목만 보관 (메모리 절약). 뒤에서 받은 것은 비어 있을 때만
+  see(all);if(fresh)return{all,ok:true};
+  // 마지막 봉부터 지금까지만 새로 받기
+  let s0=(all[all.length-1].t-KST)*1000,N=all.slice(0,-1);
+  for(let k=0;k<400;k++){const d=await page(`&startTime=${s0}`,2);if(!d)return{all,ok:true,old:true};if(!d.length)break;N=N.concat(d.map(toBar));s0=d[d.length-1][0]+1;if(d.length<1000)break}
+  if(btCache[key])btCache[key]=N;return{all:N,ok:true}}
 async function backtest(){
   const btn=$('btRun'),msg=$('btMsg');btn.disabled=true;
-  const my=++btTok,sym=symbol,dm=dayOn,btIv=modeIv(),btNm=dm?'15분봉':'일봉',key=sym+'|'+market+'|'+btIv;
+  const my=++btTok,sym=symbol,dm=dayOn,btIv=modeIv(),btNm=dm?'15분봉':'일봉';
   const gone=()=>my!==btTok||sym!==symbol||dm!==dayOn;
-  let all=(btCache[key]||[]).slice(),fail=false;
+  let all=[],fail=false,old=false;
   if(!dm){msg.textContent='일봉 불러오는 중…';const d=await swingK(sym,market,5);if(gone())return;if(d)all=d.map(toBar);else fail=true}
-  else if(all.length){ // 마지막 봉부터 지금까지만 새로 받기
-    let st=(all[all.length-1].t-KST)*1000;all.pop();
-    for(let k=0;k<400;k++){msg.textContent=`${btNm} 새 봉 확인 중…`;
-      const d=await klinesR(`&startTime=${st}`,btIv);if(gone())return;if(!d){fail=true;break}
-      if(!d.length)break;all=all.concat(d.map(toBar));st=d[d.length-1][0]+1;if(d.length<1000)break}
-    if(fail){all=btCache[key].slice();fail=false}
-  }else{ // 상장 시점까지 전부 (1000봉씩, 마지막 묶음이 1000개보다 적으면 끝)
-    let end='';
-    for(let k=0;k<400;k++){
-      msg.textContent=`${btNm} 불러오는 중… ${all.length.toLocaleString('en-US')}봉${all.length?' ('+fmtD(all[0].t)+'까지)':''}`;
-      const d=await klinesR(end,btIv);if(gone())return;if(!d){fail=true;break}
-      if(!d.length)break;all=d.map(toBar).concat(all);end=`&endTime=${d[0][0]-1}`;if(d.length<1000)break;
-    }
-    if(!fail&&all.length)btCache={[key]:all}; // 끝까지 다 받았을 때만 보관 (한 종목·한 봉 단위만, 메모리 절약)
-  }
-  if(fail){msg.textContent=all.length?`바이낸스 연결이 중간에 끊겨 ${fmtD(all[0].t)}까지만 불러왔어요. 잠시 뒤 다시 실행해 주세요`:'바이낸스에 연결하지 못했어요. 잠시 뒤 다시 실행해 주세요';btn.disabled=false;btn.textContent='다시 실행';return}
+  else{let st=null;const tell=()=>{if(gone()||!st)return;const w=Math.ceil((bnHold-Date.now())/1000),n=st.n?`${st.n.toLocaleString('en-US')}봉 (${fmtD(st.t)}까지)`:'';
+      msg.textContent=w>0?`바이낸스 요청 한도에 걸려 ${w}초 쉬었다가 이어받아요 ${n}`:st.wait?`연결이 끊겨 잠시 뒤 이어받아요 ${n}`:bnUsed()+5>2200?`바이낸스 요청 한도를 넘지 않게 잠시 쉬는 중… ${n}`:`${btNm} 불러오는 중… ${n}`},tm=setInterval(tell,300);
+    let r;try{r=await btBars(sym,market,btIv,gone,x=>{st=x;tell()})}finally{clearInterval(tm)}
+    if(gone())return;all=r.all;fail=!r.ok;old=!!r.old}
+  if(fail){msg.textContent=all.length?`바이낸스 연결이 중간에 끊겨 ${fmtD(all[0].t)}까지만 불러왔어요. ${dm?'1분쯤 뒤 다시 실행하면 이어서 받아요':'잠시 뒤 다시 실행해 주세요'}`:'바이낸스에 연결하지 못했어요. 잠시 뒤 다시 실행해 주세요';btn.disabled=false;btn.textContent='다시 실행';return}
   const data=all.slice(0,-1);
   {msg.textContent='일봉 불러오는 중…';const d=await loadDaily(10);if(gone())return;if(d.length>daily.length)daily=d}
   msg.textContent=`계산 중… (${data.length.toLocaleString('en-US')}봉)`;await new Promise(r=>setTimeout(r,30));if(gone())return;
   const ok=data.length>=300;
   if(ok){const lb=all[all.length-1],lt=lb.t+ivSec(btIv);lastData={'4h':data,now:{p:lb.c,t:Math.min(lt,Math.floor(Date.now()/1000)+KST)},a:dm?dayAnalyse(data):analyse(data)};try{ssSave(sym,dm,lastData.a.trades,data[0].t,data[data.length-1].t)}catch(e){}yrOpen=null;moOpen=new Set();compG=new Map();compA=new Map();riskTable();$('save').hidden=false}
-  msg.textContent=ok?`완료 · ${fmtD(data[0].t)}부터 ${data.length.toLocaleString('en-US')}봉`:'바이낸스에 연결하지 못했어요';btn.disabled=false;btn.textContent='다시 실행';
+  msg.textContent=ok?`완료 · ${fmtD(data[0].t)}부터 ${data.length.toLocaleString('en-US')}봉${old?` · 새 봉을 못 받아 ${fmtDT(data[data.length-1].t)}까지만 계산했어요. 잠시 뒤 다시 실행해 주세요`:''}`:all.length?'봉이 300개보다 적어 분석할 수 없어요':'바이낸스에 연결하지 못했어요';btn.disabled=false;btn.textContent='다시 실행';
 }
 
 // 추세 강한 종목 TOP 10: 바이낸스 USDT 무기한 선물 중 24시간 거래대금 상위 60종목의 4시간봉으로
