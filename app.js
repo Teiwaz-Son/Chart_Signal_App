@@ -422,7 +422,7 @@ function foldSec(key,title,nodes,sub){const w=document.createElement('section');
 function foldPages(){const rk=$('rk');if(rk&&!rk.dataset.fold){rk.dataset.fold=1;const kids=[...rk.children];let cur=null,nodes=[];const out=[];
     const flush=()=>{if(cur)out.push(foldSec('an:'+cur.textContent,cur.textContent,nodes))};
     kids.forEach(e=>{if(e.tagName==='H2'){flush();cur=e;nodes=[]}else if(cur)nodes.push(e);else out.push(e)});flush();rk.replaceChildren(...out)}
-  document.querySelectorAll('#pgTrend .card:not(#prepCard):not(#nowCard):not(#infoCard):not(#psCard):not(#vbCard):not(#mktCard):not(#whCard):not(#whHCard):not(#whCCard)').forEach(c=>{if(c.dataset.fold)return;c.dataset.fold=1;const h=c.querySelector(':scope>h2');if(!h)return;
+  document.querySelectorAll('#pgTrend .card:not(#prepCard):not(#nowCard):not(#infoCard):not(#psCard):not(#tkCard):not(#vbCard):not(#mktCard):not(#whCard):not(#whHCard):not(#whCCard)').forEach(c=>{if(c.dataset.fold)return;c.dataset.fold=1;const h=c.querySelector(':scope>h2');if(!h)return;
     const b=document.createElement('div');b.className='cfgsecb';b.append(...[...c.children].filter(e=>e!==h));c.classList.add('cfgsec','pgcard');c.replaceChildren(foldHead(c,'tr:'+h.textContent,h.textContent),b)})}
 // ── 스크롤 줄이기 ──
 // 페이지 안 탭: 묶음을 탭으로 나눠 한 번에 하나만 보여 줌 (고른 탭은 기기에 기억). data-ptab="키 키" 인 요소가 그 탭에서 보임
@@ -435,7 +435,7 @@ function ptSet(id,k,user){const pg=$(id),bar=pg&&pg.querySelector('.ptabs');if(!
   if(!bar.querySelector(`[data-pt="${k}"]:not([hidden])`)){const f=bar.querySelector('[data-pt]:not([hidden])');if(!f)return;k=f.dataset.pt}
   pg.dataset.pt=k;bar.querySelectorAll('[data-pt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pt===k));ptApply(pg);
   if(user){ptSel[id]=k;try{lsSet('btcPgTab',JSON.stringify(ptSel))}catch(e){}const top=bar.offsetTop-4;if(pg.scrollTop>top)pg.scrollTop=top}
-  if(id==='pgTrend'&&k==='vp')vbLoad();if(id==='pgTrend'){if(k==='wh'){whHDraw();whHLoad();whCLoad()}else{whHStop();whCStop()}}
+  if(id==='pgTrend'&&k==='vp')vbLoad();if(id==='pgTrend'&&k==='pos'&&user)tkDraw();if(id==='pgTrend'){if(k==='wh'){whHDraw();whHLoad();whCLoad()}else{whHStop();whCStop()}}
   if(id==='pgTop'&&user)topTab();
   if(id==='pgJournal'&&typeof posRun==='function'){posRun();if(k==='pos')posDraw()}
   if(id==='anPage')requestAnimationFrame(()=>[anEqC,anMoC,tdC,tdRC,tdMC].forEach(x=>x&&x.timeScale().fitContent()))}
@@ -1181,6 +1181,34 @@ function posScore(B){const box=$('psRows'),sum=$('psSum');if(!box||!sum)return;b
   if(ex.length)box.append(foldSec('ps:x','함께 볼 것',ex));
 }
 
+// ── 종목 분석 > 포지션 분석: 추세 유지 확률 ──
+// 추세 = 20봉·50봉 지수이평 중 어느 쪽이 위인지. 확률 = 정한 기간 안에 두 선이 한 번도 안 뒤집힐 가능성
+// BTC 2017~2022로 만든 식(로지스틱). BTC 2023~2026.12와 코인 7개에서 예상과 실제 차이가 대부분 5%p 안. 가격 방향은 못 맞혀서(46~51%) up 칸으로 같이 보여 줌
+// w: 상수, 두 선 간격, 가격−20봉선, 간격 변화×10, ln(1+이어진 봉 수), ADX/10, 200봉선 거리/10, 간격², 간격×가격 거리, √간격 (거리는 모두 ATR 단위, 추세 쪽이 +)
+// up: 확률 50% 미만 · 50~80% · 80% 이상일 때 그 기간 뒤 가격이 추세 쪽으로 더 가 있던 비율 (코인 7개)
+const TK={'15m':{l:'15분',h:16,ht:'4시간',up:[50,49,47],w:[-1.142,.6467,.6156,.8183,-.1204,.1343,.1995,.143,-.3992,2.418]},
+  '1h':{l:'1시간',h:24,ht:'24시간',up:[51,48,46],w:[-1.127,-.05392,.4122,.7531,-.1427,.06671,.5809,.1313,-.3456,2.328]},
+  '4h':{l:'4시간',h:18,ht:'3일',up:[51,50,49],w:[-.8802,.2844,.5108,.8358,-.1668,.007462,.5868,.2519,-.4144,2.265]},
+  '1d':{l:'일',h:7,ht:'7일',up:[48,50,50],w:[-1.221,1.736,1.067,1.379,.1865,-.08758,-.3033,.3356,-.03423,3.898]}};
+let tkD=null,tkBusy='';
+function tkProb(B,k){const n=B.length-1;if(n<260)return null;const c=B.map(b=>b.c),a=ema(c,20),z=ema(c,50),m=smaFast(c,200)[n],ad=adx(B,14)[n];
+  let A=0;for(let i=0;i<=n;i++){const q=c[Math.max(0,i-1)],t=Math.max(B[i].h-B[i].l,Math.abs(B[i].h-q),Math.abs(B[i].l-q));A=i?A+(t-A)/14:t}
+  if(!(A>0)||ad==null)return null;const s=a[n]>=z[n]?1:-1;let i=n;while(i>0&&(a[i-1]>=z[i-1]?1:-1)===s)i--;
+  const g=(a[n]-z[n])/A*s,x=(c[n]-a[n])/A*s,d=((a[n]-z[n])-(a[n-1]-z[n-1]))/A*s*10,F=[1,g,x,d,Math.log1p(n-i),ad/10,s*(c[n]-m)/A/10,g*g,g*x,Math.sqrt(Math.max(g,0))];
+  const p=1/(1+Math.exp(-TK[k].w.reduce((q,w,j)=>q+w*F[j],0)));return Number.isFinite(p)?{s,p,age:n-i}:null}
+async function tkLoad(){const S=symbol,K=dayOn?['15m','1h','4h']:['1d','4h'],key=S+'|'+dayOn;if(tkBusy===key||(tkD&&tkD.key===key&&Date.now()-tkD.at<60000))return;tkBusy=key;
+  try{const R=await Promise.all(K.map(k=>klinesOf(S,k,900).catch(()=>null))),now=Date.now();if(symbol+'|'+dayOn!==key)return;
+    tkD={key,at:now,r:K.map((k,i)=>({k,err:!Array.isArray(R[i])||!R[i].length,v:Array.isArray(R[i])?tkProb(R[i].filter(q=>q[6]<now).map(toBar),k):null}))}}
+  finally{if(tkBusy===key)tkBusy=''}tkDraw()}
+function tkDraw(){const box=$('tkRows'),sum=$('tkSum');if(!box||$('pgTrend').hidden||$('pgTrend').dataset.pt!=='pos')return;tkLoad();
+  $('tkSub').textContent=`${base()} · 닫힌 봉 기준`;const D=tkD&&tkD.key===symbol+'|'+dayOn?tkD:null;
+  if(!D){sum.hidden=false;sum.textContent='계산 중…';sum.style.color='var(--mute)';box.replaceChildren();return}
+  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},pc=p=>p>.95?'95% 이상':p<.05?'5% 이하':Math.round(p*100)+'%',nm=v=>v.s>0?'상승':'하락',col=v=>v.s>0?'var(--up)':'var(--dn)';
+  sum.hidden=true;
+  box.replaceChildren(...D.r.map(({k,v,err})=>{const T=TK[k],w=el('div','tkrow'),h=el('div','tkh'),b=el('b',null,`${T.l}봉 ${v?nm(v)+' 추세':''}`);h.append(b,el('span',null,v?`${T.ht} 동안 유지 ${pc(v.p)}`:err?'자료를 못 받음':'자료 부족'));w.append(h);if(!v)return w;b.style.color=col(v);
+    const g=el('div','psbar'),i=el('i');i.style.width=Math.round(v.p*100)+'%';i.style.background=col(v);g.append(i);
+    w.append(g,el('small',null,`${T.ht} 뒤 가격이 지금보다 ${v.s>0?'위':'아래'}일 확률은 ${T.up[v.p<.5?0:v.p<.8?1:2]}%`));return w}))}
+
 // ── 종목 분석 > 종목 정보: 코인게코(안 되면 코인파프리카)의 기본 정보·시가총액·공급량·상장 거래소, 바이낸스 선물 시세, cryptocurrency.cv 뉴스 ──
 // 시가총액·공급량은 기기에 30분, 뉴스는 10분 저장. 종목 분석이 열려 있을 때만 받음
 const CG_ID={BTC:'bitcoin',ETH:'ethereum',SOL:'solana',XRP:'ripple',BNB:'binancecoin',DOGE:'dogecoin',ADA:'cardano',AVAX:'avalanche-2',LINK:'chainlink',TRX:'tron',DOT:'polkadot',LTC:'litecoin',BCH:'bitcoin-cash',SUI:'sui',TON:'the-open-network',PEPE:'pepe',SHIB:'shiba-inu',UNI:'uniswap',NEAR:'near',APT:'aptos',ARB:'arbitrum',OP:'optimism',ETC:'ethereum-classic',FIL:'filecoin',ATOM:'cosmos',XLM:'stellar',HBAR:'hedera-hashgraph',WIF:'dogwifcoin',BONK:'bonk',FLOKI:'floki',INJ:'injective-protocol',SEI:'sei-network',TIA:'celestia',AAVE:'aave',ENA:'ethena',ONDO:'ondo-finance',WLD:'worldcoin-wld',TAO:'bittensor',HYPE:'hyperliquid',RENDER:'render-token',FET:'fetch-ai',ICP:'internet-computer'};
@@ -1918,7 +1946,7 @@ function liveAn(fresh){const sb=SB(),lb=bars[bars.length-1];if(sb.length<DAY_N+3
   if(!fresh&&liveA&&k===liveKey&&Date.now()-liveAt<2500)return liveA;
   const B=sb.slice(0,-1).concat({...f,c:px,h:Math.max(f.h,px),l:Math.min(f.l,px)});let a=null;try{a=dayAnalyse(B,{live:true,score:true})}catch(e){}
   liveA=a?{a,B,f,px}:null;liveAt=Date.now();liveKey=k;return liveA}
-function prepDraw(force){if($('pgTrend').hidden)return;const now=Date.now();
+function prepDraw(force){if($('pgTrend').hidden)return;tkDraw();const now=Date.now();
   if(!force&&now-prepAt<3000){if(!prepTm)prepTm=setTimeout(()=>{prepTm=null;prepDraw(true)},3000-(now-prepAt));return}prepAt=now;
   const st=$('prepSt'),box=$('prepSides');$('prepSub').textContent=`${base()} · ${dayOn?'단타 15분봉':'스윙 일봉'}`;box.replaceChildren();
   $('prepHelp').textContent=`신호가 나기 전에 ${dayOn?'단타 180선':'스윙'} 진입 조건을 하나씩 보여 줘요. 지금 만들어지는 봉 기준이라 ${dayOn?'봉이':'일봉이 오전 9시에'} 닫힐 때까지 바뀔 수 있어요.`;

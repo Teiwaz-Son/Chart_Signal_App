@@ -653,7 +653,7 @@ body.homeOn{overflow:hidden}
 .vbr .vbt{font-size:10px;padding-left:4px;color:var(--brand);font-weight:700;white-space:nowrap}.vbr.poc .vbp{color:var(--brand);font-weight:700}.vbr.cur .vbp{color:var(--ink);font-weight:700}.vbr.cur{outline:1px dashed var(--mute);outline-offset:-1px}
 .vblg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:6px 0 0;font-size:11px}.vblg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:4px}.vblg i.b{background:#0ecb81}.vblg i.s{background:#f6465d}.vblg i.va{background:rgba(252,213,53,.25)}.vblg i.poc{background:var(--brand)}
 .psgauge{margin:6px 0 4px}.pslab{display:flex;justify-content:space-between;font-size:13px;font-weight:700}.pslab span:first-child{color:#00e5ff}.pslab span:last-child{color:#c13cff}
-.psbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--in);margin-top:4px}.psbar i{display:block;height:100%;transition:width .3s}.psbar i.L{background:#00e5ff}.psbar i.S{background:#c13cff}
+.tkrow{margin-top:12px}.tkh{display:flex;justify-content:space-between;gap:8px;font-size:14px}.tkrow small{display:block;margin-top:4px;color:var(--mute);font-size:12px}.psbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--in);margin-top:4px}.psbar i{display:block;height:100%;transition:width .3s}.psbar i.L{background:#00e5ff}.psbar i.S{background:#c13cff}
 .psrow small{display:block;color:var(--mute);font-size:11px}.psrow .pt{font-weight:700;margin-left:6px;white-space:nowrap}
 .whbar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--in);margin:6px 0 2px}.whbar i{display:block;height:100%}
 #whLog li,.whl li{grid-template-columns:auto 1fr auto}.whv{font-weight:700}.whv small{color:var(--mute);font-size:11px;margin-left:6px;font-weight:400}#whLog li.big,.whl li.big{background:color-mix(in srgb,var(--warn) 10%,transparent)}
@@ -777,6 +777,13 @@ body.homeOn{overflow:hidden}
         <p class="btd" id="ciMsg" style="margin:6px 0 0"></p>
         <div id="ciRows"></div>
         <p class="btd help" style="margin:10px 0 0">기본 정보·시가총액·공급량·상장 거래소는 코인게코(안 되면 코인파프리카), 시세는 바이낸스 선물, 뉴스는 cryptocurrency.cv 에서 받아요. 시가총액·공급량은 30분, 뉴스는 10분마다 새로 받아요.</p>
+      </div>
+      <div class="card" id="tkCard" data-ptab="pos">
+        <h2>추세 유지 확률 <small id="tkSub"></small></h2>
+        <div class="state" id="tkSum" style="font-size:18px">—</div>
+        <div id="tkRows"></div>
+        <p class="btd" style="margin:10px 0 0">추세가 안 꺾일 확률이지 <b>돈을 벌 확률이 아니에요.</b> 유지 확률이 높아도 가격이 그쪽으로 더 간 경우는 절반쯤이라, 진입 근거로 쓰지 마세요.</p>
+        <p class="btd help" style="margin:8px 0 0">추세는 20봉·50봉 지수이평 중 어느 쪽이 위인지로 봐요. 확률은 적힌 기간 안에 두 선이 한 번도 안 뒤집힐 가능성이에요. 비트코인 2017~2022년 기록으로 식을 만들고 2023~2026년과 다른 코인 7개로 확인했어요 (예상과 실제 차이는 대부분 5%p 안, 일봉은 8%p까지). 가격 확률은 그 코인 7개에서 실제로 나온 비율이에요. 스윙 트릭스 신호나 단타 180선 규칙과는 따로예요.</p>
       </div>
       <div class="card" id="psCard" data-ptab="pos">
         <h2>롱/숏 점수 <small id="psSub">봉이 닫힐 때마다 갱신</small></h2>
@@ -1198,7 +1205,7 @@ body.homeOn{overflow:hidden}
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=11"></script>
 <script src="taopt.js?v=1"></script>
-<script src="app.js?v=210"></script>
+<script src="app.js?v=211"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
