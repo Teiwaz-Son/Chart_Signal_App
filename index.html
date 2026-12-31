@@ -308,6 +308,8 @@ body.setOn{overflow:hidden}
 .etag{display:inline-block;font-size:11px;line-height:1.3;padding:1px 6px;border:1px solid;border-radius:6px;margin-left:4px;vertical-align:1px}.etag.full{background:var(--up);border-color:var(--up);color:#0b0e11}
 .wlnote{font-size:13px;line-height:1.6;color:var(--ink);background:rgba(255,255,255,.04);border-radius:8px;padding:10px 12px;margin-top:10px}
 .wlnote li{margin:2px 0}
+.anwarn{font-size:13px;line-height:1.55;color:var(--ink);background:rgba(240,185,11,.13);border:1px solid var(--warn);border-radius:8px;padding:10px 12px;margin-top:12px}.anwarn b{color:var(--warn);font-size:15px}.anwarn.part b{font-size:14px}.anwarn ul{margin:4px 0;padding-left:18px}.anwarn p{margin:4px 0 0}
+.etag.vftag{color:var(--warn);border-color:var(--warn);white-space:nowrap}#vfTab td:first-child{word-break:keep-all}
 .wlnote ul{margin:4px 0 0;padding-left:18px}
 .tran h3{font-size:15px;margin:16px 0 4px}
 .tran .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;font-variant-numeric:tabular-nums}
@@ -673,12 +675,16 @@ body.homeOn{overflow:hidden}
       <span id="saveMsg" class="live"></span>
       <span id="anSaveMsg" class="live"></span>
     </div>
+    <div id="anWarn" class="anwarn" role="note" data-ptab="res eq td wl tr yr" hidden></div>
     <div id="rk" hidden>
       <h2 style="margin-top:18px">진행 중인 거래</h2>
       <div id="opList" class="wllist"></div>
       <p class="btd" id="opNote" style="margin-top:8px"></p>
       <h2 style="margin-top:18px">전체 성적</h2>
       <div class="scroll"><table id="rkTab" class="tab"></table></div>
+      <h2 style="margin-top:18px">진입 종류별 성적</h2>
+      <div class="scroll"><table id="vfTab" class="tab"></table></div>
+      <p class="btd" style="margin-top:8px">⚠ 매매주의는 거래가 30회보다 적거나, 합계가 손실이거나, 앞 절반과 뒤 절반 중 한쪽이 손실이거나, 가장 큰 이익 3번을 빼면 손실일 때 떠요. 표시가 없어도 앞으로의 수익을 보장하지는 않아요.</p>
       <h2 style="margin-top:18px">수익금 결과</h2>
       <div class="scroll"><table id="compTab" class="tab"></table></div>
       <p class="btd" id="compInfo" style="color:var(--ink)"></p>
@@ -1161,7 +1167,7 @@ body.homeOn{overflow:hidden}
 <script src="vendor/lightweight-charts-4.1.3.js"></script>
 <script src="ta.js?v=11"></script>
 <script src="taopt.js?v=1"></script>
-<script src="app.js?v=203"></script>
+<script src="app.js?v=204"></script>
 <script src="econ.js?v=1"></script>
 
 </html>
