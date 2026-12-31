@@ -3479,7 +3479,7 @@ function hsTabSet(t){hsTab=t;document.querySelectorAll('.hsTabs button').forEach
 function hsPos(){const e=$('homePos'),P=pos.map(posCalc).filter(c=>c.pnl!=null),sum=P.reduce((q,c)=>q+c.pnl,0);e.classList.toggle('none',!pos.length);
   e.textContent=!pos.length?'없음':P.length?jnSign(sum,2)+' USDT':'…';e.style.color=!P.length?'':sum>=0?'var(--up)':'var(--dn)';
   $('homePosS').textContent=!pos.length?'일지에 적으면 손익이 보여요':`${pos.length}개${P.length?'':' · 가격 불러오는 중'}`}
-function hsDraw(){hsPos();$('hsTi').textContent=hsDay?'단타':'스윙';$('hsGo').textContent=`${NAMES[base()]||base()} ${hsDay?'단타':'스윙'} 차트 바로 보기`;
+function hsDraw(){hsPos();$('hsTi').textContent=hsDay?'단타':'스윙';
   const h=hsTab==='fav'?homeSyms().map(homeRow).join('')||'<p class="homeNo">홈의 돋보기로 종목을 찾아 ☆를 누르면 여기에 모여요.</p>':hsSigHtml();if(h!==hsHtml){hsHtml=h;$('hsList').innerHTML=h}}
 function hsSigHtml(){const day=hsDay,bar=day?900:86400,now=Date.now()/1000+KST,S=hsSyms(),R=S.map(sym=>({sym,b:sym.replace(/USDT$/,''),r:homeGet(sym,day)})),nm=x=>jnEsc(NAMES[x.b]||x.b),mode=day?'단타':'스윙';
   const age=t=>Math.max(0,now-t-bar),O=R.flatMap(x=>x.r&&x.r.sum?x.r.sum.O.map(q=>({...x,q,px:homePx1(x.sym,x.r.sum)})):[]).sort((a,b)=>b.q.t-a.q.t);
@@ -3497,7 +3497,7 @@ function hsSigHtml(){const day=hsDay,bar=day?900:86400,now=Date.now()/1000+KST,S
   const chips=L=>`<div class="hsN">${L.map(x=>`<button type="button" data-s="${jnEsc(x.sym)}">${nm(x)}</button>`).join('')}</div>`;
   if(wait.length)h+=sec('신호 없는 종목','누르면 차트',chips(wait));if(bad.length)h+=sec('못 불러온 종목','잠시 뒤 다시 확인',chips(bad));
   return h}
-function hsGo(sym){const day=hsDay;homeOpen(false);if(day!==dayOn)setMode(day);if(sym&&sym!==symbol)setSymbol(sym);scrollTo(0,0)} // 목록은 열어 둔 채 차트만 위로: 뒤로 가면 목록, 한 번 더 가면 홈
+function hsGo(sym){const day=hsDay;homeOpen(false);if(day!==dayOn)setMode(day);if(sym!==symbol)setSymbol(sym);scrollTo(0,0)} // 목록은 열어 둔 채 차트만 위로: 뒤로 가면 목록, 한 번 더 가면 홈
 function homeDraw(){if(!homeOn)return;if(hsDay!=null)return hsDraw();
   // 모드 버튼: 신호 목록에 나올, 아직 안 끝난 신호 수
   [['homeSw',false],['homeDay',true]].forEach(([id,day])=>{const b=$(id),G=hsSyms().map(x=>homeGet(x,day)),n=G.reduce((q,g)=>q+(g&&g.sum?g.sum.O.length:0),0);b.classList.toggle('on',day===dayOn);b.querySelector('em').textContent=G.some(g=>!g)?'신호 확인 중':n?`신호 ${n}개`:G.some(g=>!g.sum)?'신호 못 불러옴':'신호 기다리는 중'});
@@ -3506,7 +3506,7 @@ function homeDraw(){if(!homeOn)return;if(hsDay!=null)return hsDraw();
   if(n)eb.replaceChildren(...[EV_INFO[n.k].n.replace(/\s*\(.*\)/,'')+(hot.length>1?` 외 ${hot.length-1}개`:''),n.t0&&n.t0<=now&&n.t>now?'진행 중':evLeft((n.t0||n.t)-now)].map(t=>{const x=document.createElement('span');x.textContent=t;return x}))}
 function homeInit(skip){
   [['homeSw',false],['homeDay',true]].forEach(([id,day])=>$(id).addEventListener('click',()=>hsOpen(day)));
-  $('hsBack').addEventListener('click',()=>hsOpen(null));$('hsGo').addEventListener('click',()=>hsGo());$('hsList').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)hsGo(b.dataset.s)});
+  $('hsBack').addEventListener('click',()=>hsOpen(null));$('hsList').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)hsGo(b.dataset.s)});
   document.querySelectorAll('.hsTabs button').forEach(b=>b.addEventListener('click',()=>hsTabSet(b.dataset.t)));
   $('homeSym').addEventListener('click',()=>symOpen(true));$('homeBtn').addEventListener('click',()=>{homeOpen(true);hsOpen(null)});
   $('homePosBox').addEventListener('click',()=>{ptSet('pgJournal','pos',true);pgOpen('pgJournal')});$('homeEvBox').addEventListener('click',()=>pgOpen('pgMkt'));
