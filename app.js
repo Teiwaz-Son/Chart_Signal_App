@@ -1333,11 +1333,20 @@ function ciDraw(){const box=$('ciRows');if(!box||$('pgTrend').hidden)return;cons
 // (BTC 2020~2026: 일봉으로 나눈 것과 1시간봉으로 나눈 것의 차이는 거래량의 약 2%, 큰 매물대 위치는 같음)
 const VB_P={'7':{iv:'15m',n:672,l:'7일'},'30':{iv:'1h',n:720,l:'30일'},'90':{iv:'4h',n:540,l:'90일'},all:{iv:'1d',l:'전체',N:120}},VB_N=32;
 let vbPer=(()=>{const v=lsGet('btcVbPer');return VB_P[v]?v:'30'})(),vbC=new Map(),vbBusy=false;
+// 닿을 확률: 지금 가격에서 매물대 가까운 끝까지의 거리를 하루 변동폭(σ, 최근 30일과 1년을 반씩)×√날수로 나눈 값 z → 그 기간 안에 한 번이라도 닿은 비율 (z 0.25 간격)
+// 코인 12개 ~2022 일봉으로 만들고 2023~2026.12의 실제 매물대로 확인: 예상과 실제 차이가 대부분 5%p 안 (30일은 실제가 조금 낮음, BTC 90일은 최대 13%p 낮음)
+const VB_TD=[7,30,90],VB_TP={7:[1,.793,.569,.404,.281,.197,.139,.097,.077,.056,.04,.027,.02],30:[1,.797,.602,.437,.317,.221,.167,.135,.097,.072,.047,.043,.035],90:[1,.803,.606,.455,.351,.255,.18,.165,.129,.1,.082,.06,.04]};
+// 닿은 뒤: 하루 평균 변동폭(ATR14)만큼 되돌아가는 게 먼저면 버팀, 그만큼 더 가는 게 먼저면 뚫림. [버팀 %, 매물대가 아닌 가격대의 버팀 %] (코인 8개 2020~2026.12 1시간봉, s 지지 r 저항)
+// 매물대라고 더 잘 버티지 않았고, 거래가 더 몰린 곳도 마찬가지(52~55%)라 매물대마다 따로 내지 않음
+const VB_HD={7:{s:[55,59],r:[54,55]},30:{s:[56,58],r:[53,55]},90:{s:[52,58],r:[52,56]},all:{s:[51,54],r:[52,52]}};
+function vbSig(H){const c=(H||[]).filter(x=>x[6]<Date.now()).map(x=>+x[4]),n=c.length;if(n<120)return null; // 닫힌 일봉만
+  const r=c.map((x,i)=>i?Math.min(Math.log(x/c[i-1])**2,.04):0);let e=r[0];for(let i=1;i<n;i++)e+=2/31*(r[i]-e);const y=r.slice(-365),s=Math.sqrt(.5*e+.5*y.reduce((p,q)=>p+q,0)/y.length);return s>0?s:null}
+const vbTouch=(lp,lv,sg,d)=>{const z=Math.abs(Math.log(lv/lp))/sg/Math.sqrt(d)*4,T=VB_TP[d],i=Math.floor(z);return i>=T.length-1?T[T.length-1]:T[i]+(T[i+1]-T[i])*(z-i)};
 async function vbLoad(force){const pg=$('pgTrend');if(!pg||pg.hidden||pg.dataset.pt!=='vp')return;
   const P=VB_P[vbPer],k=symbol+'|'+vbPer,c=vbC.get(k);if(!force&&c&&Date.now()-c.at<300000)return vbDraw();
-  if(vbBusy)return;vbBusy=true;vbDraw();const sym=symbol,per=vbPer;let d=null;let iv=P.iv;try{if(per==='all')[d,iv]=await vbAll(sym,market);else d=await klines('',P.iv)}catch(e){}vbBusy=false;
+  if(vbBusy)return;vbBusy=true;vbDraw();const sym=symbol,per=vbPer;let d=null;let iv=P.iv,sg=null;try{const mk=market,H=swingK(sym,mk).catch(()=>null);if(per==='all')[d,iv]=await vbAll(sym,mk);else d=await klines('',P.iv);sg=vbSig(await H)}catch(e){}vbBusy=false;
   if(sym!==symbol||per!==vbPer)return vbLoad();
-  if(Array.isArray(d)&&d.length>20){const B=(P.n?d.slice(-P.n):d).map(x=>({h:+x[2],l:+x[3],c:+x[4],v:+x[5],bv:+x[9]||0}));vbC.set(k,{at:Date.now(),B,iv,t0:d[0][0]})}else vbC.set(k,{at:Date.now()-240000,B:null});vbDraw()}
+  if(Array.isArray(d)&&d.length>20){const B=(P.n?d.slice(-P.n):d).map(x=>({h:+x[2],l:+x[3],c:+x[4],v:+x[5],bv:+x[9]||0}));vbC.set(k,{at:Date.now(),B,iv,sg,t0:d[0][0]})}else vbC.set(k,{at:Date.now()-240000,B:null});vbDraw()}
 // 상장한 지 얼마 안 된 종목은 일봉이 적어 대략적이므로, 1000개 안에 다 들어오는 더 짧은 봉으로 받음
 async function vbAll(sym,mk){const H=await swingK(sym,mk);if(!H)return[null,'1d'];
   if(H.length<160){const iv=H.length<40?'1h':'4h',d=await klinesR('',iv,3,sym,mk);if(d&&d.length)return[d,iv]}
@@ -1359,6 +1368,7 @@ function vbDraw(){const box=$('vbRows');if(!box||$('pgTrend').hidden)return;box.
   const R=vbCalc(c.B,VB_N,all);if(!R){msg.textContent='계산할 봉이 모자라요.';return}msg.textContent='';
   const lp=bars.length?bars[bars.length-1].c:c.B[c.B.length-1].c,mid=k=>(R.at(k)+R.at(k+1))/2,rng=k=>`${fmt(R.at(k))} ~ ${fmt(R.at(k+1))}`,pc=x=>(x>=0?'+':'')+x.toFixed(2)+'%',sh=k=>R.v[k]/R.tot*100;
   const cur=R.ix(lp),pocP=mid(R.poc),vah=R.at(R.va[1]+1),val=R.at(R.va[0]);
+  const tp=k=>{if(!c.sg||k===cur)return'';const lv=k>cur?R.at(k):R.at(k+1);return'닿을 확률 '+VB_TD.map(d=>{const p=vbTouch(lp,lv,c.sg,d);return`${d}일 ${p<.05?'5% 이하':p>.95?'95% 이상':Math.round(p*100)+'%'}`}).join(' · ')};
   let above=0,below=0;for(let k=0;k<VB_N;k++){if(k>cur)above+=R.v[k];else if(k<cur)below+=R.v[k]}
   // 요약
   const pos=lp>vah?'가치 영역 위 (매물 적은 위쪽, 강세)':lp<val?'가치 영역 아래 (매물 적은 아래쪽, 약세)':'가치 영역 안 (거래가 몰린 박스권)';
@@ -1381,17 +1391,22 @@ function vbDraw(){const box=$('vbRows');if(!box||$('pgTrend').hidden)return;box.
   row('가치 영역 위 (VAH)',`${fmt(vah)} · 지금 ${pc((vah-lp)/lp*100)}`,'','거래량 70%가 몰린 구간의 위끝');
   row('가치 영역 아래 (VAL)',`${fmt(val)} · 지금 ${pc((val-lp)/lp*100)}`,'','거래량 70%가 몰린 구간의 아래끝');
   row('지금 가격 위 / 아래 매물',`${(above/R.tot*100).toFixed(0)}% / ${(below/R.tot*100).toFixed(0)}%`,above>below*1.5?'var(--dn)':below>above*1.5?'var(--up)':'','위 매물이 많으면 오를 때 팔려는 물량이 많아요');
+  const tpEl=k=>{const t=tp(k);if(!t)return null;const e=document.createElement('small');e.className='vbtp';e.textContent=t;return e},tpAdd=(r,e)=>{r.style.flexWrap='wrap';r.style.rowGap='1px';r.lastChild.style.flex='1 1 0';r.append(e)},tpRow=k=>{const e=k!=null&&tpEl(k);if(e)tpAdd(L[L.length-1],e)};
   const res=R.pk.filter(k=>k>cur).sort((a,b)=>a-b)[0],sup=R.pk.filter(k=>k<cur).sort((a,b)=>b-a)[0];
-  row('가장 가까운 위 매물대 (저항)',res!=null?`${fmt(mid(res))} · ${pc((mid(res)-lp)/lp*100)}`:'위에 큰 매물대 없음',res!=null?'var(--dn)':'var(--up)',res!=null?`거래량 ${sh(res).toFixed(1)}%`:'');
-  row('가장 가까운 아래 매물대 (지지)',sup!=null?`${fmt(mid(sup))} · ${pc((mid(sup)-lp)/lp*100)}`:'아래에 큰 매물대 없음',sup!=null?'var(--up)':'var(--dn)',sup!=null?`거래량 ${sh(sup).toFixed(1)}%`:'');
+  row('가장 가까운 위 매물대 (저항)',res!=null?`${fmt(mid(res))} · ${pc((mid(res)-lp)/lp*100)}`:'위에 큰 매물대 없음',res!=null?'var(--dn)':'var(--up)',res!=null?`거래량 ${sh(res).toFixed(1)}%`:'');tpRow(res);
+  row('가장 가까운 아래 매물대 (지지)',sup!=null?`${fmt(mid(sup))} · ${pc((mid(sup)-lp)/lp*100)}`:'아래에 큰 매물대 없음',sup!=null?'var(--up)':'var(--dn)',sup!=null?`거래량 ${sh(sup).toFixed(1)}%`:'');tpRow(sup);
   box.append(foldSec('vb:i','주요 매물대 정보',L));
   // 큰 매물대 목록 (전체는 아주 오래된 싼 가격대가 목록을 다 차지하지 않게, 지금 가격 위·아래로 나눠 5곳씩)
   const list=(id,ttl,K)=>{const T=[];K.slice(0,5).forEach((k,i)=>{const r=document.createElement('div');r.className='row';const a=document.createElement('span'),b=document.createElement('span');
     const up=k>cur,on=k===cur,bf=R.v[k]?R.bv[k]/R.v[k]*100:50;a.textContent=`${i+1}. ${rng(k)}`;a.style.whiteSpace='normal';
     const sm=document.createElement('small');sm.textContent=`거래량 ${sh(k).toFixed(1)}% · 시장가 매수 ${bf.toFixed(0)}%`;sm.style.cssText='display:block;color:var(--mute);font-size:11px';a.append(sm);
-    b.textContent=on?'지금 가격대':up?`저항 · ${pc((mid(k)-lp)/lp*100)}`:`지지 · ${pc((mid(k)-lp)/lp*100)}`;b.style.textAlign='right';b.style.whiteSpace='nowrap';b.style.color=on?'var(--brand)':up?'var(--dn)':'var(--up)';r.append(a,b);T.push(r)});
+    b.textContent=on?'지금 가격대':up?`저항 · ${pc((mid(k)-lp)/lp*100)}`:`지지 · ${pc((mid(k)-lp)/lp*100)}`;b.style.textAlign='right';b.style.whiteSpace='nowrap';b.style.color=on?'var(--brand)':up?'var(--dn)':'var(--up)';r.append(a,b);const e=tpEl(k);if(e)tpAdd(r,e);T.push(r)});
   if(T.length)box.append(foldSec(id,ttl,T,`${T.length}곳`))};
   if(all){list('vb:tu','지금 가격 위 큰 매물대 (거래 많은 순)',R.pk.filter(k=>k>=cur));list('vb:td','지금 가격 아래 큰 매물대 (거래 많은 순)',R.pk.filter(k=>k<cur))}else list('vb:t','큰 매물대 (거래 많은 순)',R.pk);
+  // 닿은 뒤 버틸지 뚫을지 (이 기간 매물대의 과거 비율)
+  const X=VB_HD[vbPer],W=[['s','아래 매물대 (지지)'],['r','위 매물대 (저항)']].map(([q,n])=>{const r=document.createElement('div');r.className='row';const a=document.createElement('span'),b=document.createElement('span'),sm=document.createElement('small');a.textContent=n;sm.textContent=`매물대가 아닌 가격대는 버팀 ${X[q][1]}%`;sm.style.cssText='display:block;color:var(--mute);font-size:11px';a.append(sm);b.textContent=`버팀 ${X[q][0]}% · 뚫림 ${100-X[q][0]}%`;b.style.whiteSpace='nowrap';r.append(a,b);return r});
+  const nt=document.createElement('p');nt.className='btd';nt.style.margin='6px 0 0';nt.textContent='거의 반반이고, 매물대라고 더 잘 버티지도 않았어요. 이 숫자만 보고 진입하지는 마세요.'+(c.sg?'':' 닿을 확률은 일봉이 120개보다 적거나 일봉을 못 받아서 계산하지 못했어요.');
+  box.append(foldSec('vb:h','닿은 뒤 버틸까, 뚫을까',[...W,nt],P.l));
 }
 function vbInit(){$('vbPer').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b||b.dataset.p===vbPer)return;vbPer=b.dataset.p;try{lsSet('btcVbPer',vbPer)}catch(x){}vbDraw();vbLoad()})}
 
